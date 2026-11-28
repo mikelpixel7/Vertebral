@@ -54,6 +54,7 @@ async function runProjectAgent(options: RunOptions): Promise<{ confirmCalls: num
 		]);
 
 		await harness.session.prompt("Delegate this task");
+		await harness.session.waitForIdle();
 
 		const toolResult = harness.session.messages.find((message) => message.role === "toolResult");
 		return {

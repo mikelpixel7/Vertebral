@@ -160,6 +160,7 @@ describe("AgentSession codemode tool", () => {
 		expect(description("codemode")).not.toContain("### `echo`");
 		harness.setResponses([record]);
 		await harness.session.prompt("on");
+		await harness.session.waitForIdle();
 		expect(requestTools[0]).toEqual(expect.arrayContaining(["read", "echo", "codemode"]));
 		expect(requestPrompts[0]).toContain("\n- read: ");
 
@@ -171,6 +172,7 @@ describe("AgentSession codemode tool", () => {
 		expect(description("codemode")).not.toContain("### `stats`");
 		harness.setResponses([record]);
 		await harness.session.prompt("only");
+		await harness.session.waitForIdle();
 		expect(requestTools[1]).toContain("codemode");
 		expect(requestTools[1]).not.toContain("echo");
 		expect(requestTools[1]).not.toContain("read");
@@ -289,6 +291,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(resultText(codemodeResult(harness))).toContain("- Use read to examine files instead of cat or sed.");
 	});
@@ -317,6 +320,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.isError).toBe(false);
@@ -374,6 +378,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		// Replacing content without replacing structured content drops the structured result.
@@ -407,6 +412,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.usage).toMatchObject({ input: 200, totalTokens: 200, cost: { total: 0.5 } });
@@ -439,6 +445,7 @@ describe("AgentSession codemode tool", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		expect(JSON.parse(resultText(codemodeResult(harness)))).toEqual({ files: 0, names: [] });
 	});
 
@@ -465,6 +472,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		// The same image shown twice is saved once, so both labels name one file.
@@ -498,6 +506,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		// Providers join adjacent text blocks with nothing or a newline, so the output is one block.
 		const result = codemodeResult(harness);
@@ -522,6 +531,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.isError).toBe(true);
@@ -557,6 +567,7 @@ describe("codemode options and store", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		return codemodeResult(harness);
 	}
 
@@ -880,6 +891,7 @@ describe("codemode models", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		return codemodeResult(harness);
 	}
 

@@ -121,6 +121,7 @@ describe("AgentSession queue characterization", () => {
 		extensionApi?.sendUserMessage("steer now", { deliverAs: "steer" });
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["start", "steer now"]);
 		expect(getAssistantTexts(harness)).toContain("saw steer");
@@ -153,6 +154,7 @@ describe("AgentSession queue characterization", () => {
 		await harness.session.followUp("after current run");
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["start", "after current run"]);
 		expect(assistantSeenBeforeFollowUp).toContain("");
@@ -223,6 +225,7 @@ describe("AgentSession queue characterization", () => {
 		await harness.session.steer("steer 2");
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["start", "steer 1", "steer 2"]);
 		expect(getAssistantTexts(harness)).toEqual(["", "handled steer 1", "handled steer 2"]);
@@ -245,6 +248,7 @@ describe("AgentSession queue characterization", () => {
 		await harness.session.followUp("follow-up 2");
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["start", "follow-up 1", "follow-up 2"]);
 		expect(getAssistantTexts(harness)).toEqual([
@@ -277,6 +281,7 @@ describe("AgentSession queue characterization", () => {
 		await harness.session.steer("steer 2");
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(batchedUserMessages).toEqual(["start", "steer 1", "steer 2"]);
 		expect(getAssistantTexts(harness)).toEqual(["", "batched steer response"]);
@@ -305,6 +310,7 @@ describe("AgentSession queue characterization", () => {
 		await harness.session.followUp("follow-up 2");
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(batchedUserMessages).toEqual(["start", "follow-up 1", "follow-up 2"]);
 		expect(getAssistantTexts(harness)).toEqual(["", "original turn complete", "batched follow-up response"]);
@@ -336,6 +342,7 @@ describe("AgentSession queue characterization", () => {
 		);
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(sawCustomMessage).toBe(true);
 		expect(
@@ -370,6 +377,7 @@ describe("AgentSession queue characterization", () => {
 		);
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(sawCustomMessage).toBe(true);
 		expect(
@@ -400,6 +408,7 @@ describe("AgentSession queue characterization", () => {
 		]);
 
 		await harness.session.prompt("normal prompt");
+		await harness.session.waitForIdle();
 
 		expect(sawCustomMessage).toBe(true);
 		expect(harness.session.messages.map((message) => message.role)).toEqual([
@@ -436,6 +445,7 @@ describe("AgentSession queue characterization", () => {
 		expect(harness.session.pendingMessageCount).toBe(1);
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(countsAtQueuedMessageStart).toEqual([0]);
 		expect(harness.session.pendingMessageCount).toBe(0);
@@ -464,6 +474,7 @@ describe("AgentSession queue characterization", () => {
 		expect(harness.session.pendingMessageCount).toBe(1);
 		releaseToolExecution();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(sawImage).toBe(true);
 		expect(harness.session.agent.hasQueuedMessages()).toBe(false);
@@ -524,7 +535,7 @@ describe("AgentSession queue characterization", () => {
 		harness.setResponses([fauxAssistantMessage("reply"), fauxAssistantMessage("follow-up reply")]);
 
 		await harness.session.prompt("hello");
-		await harness.session.agent.waitForIdle();
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["hello", "conflict report"]);
 	});

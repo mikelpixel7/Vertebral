@@ -382,6 +382,7 @@ describe("AgentSession concurrent prompt guard", () => {
 
 		// First prompt completes
 		await session.prompt("First message");
+		await session.waitForIdle();
 
 		// Should not be streaming anymore
 		expect(session.isStreaming).toBe(false);
@@ -562,7 +563,7 @@ describe("AgentSession concurrent prompt guard", () => {
 		};
 
 		await session.prompt("hi");
-		await session.agent.waitForIdle();
+		await session.waitForIdle();
 
 		expect(snapshots).toEqual([
 			["system", "user", "assistant"],
@@ -737,7 +738,7 @@ describe("AgentSession concurrent prompt guard", () => {
 		};
 
 		await session.prompt("hi");
-		await session.agent.waitForIdle();
+		await session.waitForIdle();
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
 		const messageEntries = sessionManager.getEntries().filter((entry) => entry.type === "message");

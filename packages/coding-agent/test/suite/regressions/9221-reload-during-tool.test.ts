@@ -90,6 +90,7 @@ describe("reload during an active session operation", () => {
 			} finally {
 				released.resolve();
 				await prompt;
+				await h.session.waitForIdle();
 			}
 
 			const persistedResults = h.sessionManager

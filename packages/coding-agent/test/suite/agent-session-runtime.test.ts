@@ -144,6 +144,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 
 		const sessionAssistant = runtime.session.messages.find((message) => message.role === "assistant");
 		expect(sessionAssistant?.role).toBe("assistant");
@@ -186,6 +187,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const firstSessionFile = runtime.session.sessionFile!;
 		await runtime.newSession();
 		await runtime.session.bindExtensions({});
@@ -290,6 +292,7 @@ describe("AgentSessionRuntime characterization", () => {
 		events.length = 0;
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const originalSessionFile = runtime.session.sessionFile;
 		const originalSession = runtime.session;
 
@@ -333,6 +336,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const originalSessionFile = runtime.session.sessionFile;
 
 		cancelReason = "new";
@@ -373,6 +377,7 @@ describe("AgentSessionRuntime characterization", () => {
 
 		events.length = 0;
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const userMessage = runtime.session.getUserMessagesForForking()[0]!;
 		const previousSessionFile = runtime.session.sessionFile;
 
@@ -417,7 +422,9 @@ describe("AgentSessionRuntime characterization", () => {
 	it("duplicates the current active branch when forking at the current position", async () => {
 		const { runtime } = await createRuntimeForTest(() => {});
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		await runtime.session.prompt("again");
+		await runtime.session.waitForIdle();
 
 		const beforeMessages = runtime.session.messages.map((message) => ({
 			role: message.role,
@@ -529,7 +536,9 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		await runtime.session.prompt("again");
+		await runtime.session.waitForIdle();
 
 		const beforeMessages = runtime.session.messages.map((message) => ({
 			role: message.role,
@@ -635,6 +644,7 @@ describe("AgentSessionRuntime characterization", () => {
 			await otherRuntime.dispose();
 		});
 		await otherRuntime.session.prompt("other");
+		await otherRuntime.session.waitForIdle();
 		const otherSessionFile = otherRuntime.session.sessionFile!;
 
 		await runtime.switchSession(otherSessionFile);
@@ -710,6 +720,7 @@ describe("AgentSessionRuntime characterization", () => {
 		await otherRuntime.session.setModel(faux.getModel("faux-2")!);
 		otherRuntime.session.setThinkingLevel("off");
 		await otherRuntime.session.prompt("hello");
+		await otherRuntime.session.waitForIdle();
 		const targetSessionFile = otherRuntime.session.sessionFile!;
 
 		await runtime.switchSession(targetSessionFile);

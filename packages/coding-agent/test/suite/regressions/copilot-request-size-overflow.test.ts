@@ -88,6 +88,7 @@ describe("Copilot request-size overflow recovery", () => {
 		]);
 
 		await harness.session.prompt(RECENT_PROMPT);
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(3);
 		expect(harness.eventsOfType("compaction_start")).toEqual([{ type: "compaction_start", reason: "overflow" }]);

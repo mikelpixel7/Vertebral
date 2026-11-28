@@ -117,6 +117,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 		try {
 			promptReleased.resolve();
 			await prompt;
+			await harness.session.waitForIdle();
 		} finally {
 			promptReleased.resolve();
 			treeReleased.resolve();
@@ -200,6 +201,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 		const targetId = seedHistory(harness);
 		harness.setResponses([fauxAssistantMessage("continued")]);
 		await harness.session.navigateTree(targetId);
+		await harness.session.waitForIdle();
 		expect(errors).toEqual([]);
 		expect(getUserTexts(harness)).toEqual(["first prompt", "continue on the selected branch"]);
 		expect(await harness.session.getLastAssistantText()).toBe("continued");
@@ -267,6 +269,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 		targetId = seedHistory(harness);
 		harness.setResponses([fauxAssistantMessage("done")]);
 		await harness.session.prompt(event === "command" ? "/rewind" : "finish then rewind");
+		await harness.session.waitForIdle();
 		expect(navigated).toBe(true);
 		expect(harness.sessionManager.getLeafId()).toBe(targetId);
 	});

@@ -39,7 +39,9 @@ async function createCompactionHarness(recorded: RecordedCompactionEvent[]): Pro
 	});
 	harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 	await harness.session.prompt("first");
+	await harness.session.waitForIdle();
 	await harness.session.prompt("second");
+	await harness.session.waitForIdle();
 	return harness;
 }
 

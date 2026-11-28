@@ -55,6 +55,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("discarded prompt");
+		await harness.session.waitForIdle();
 
 		const compaction = harness.sessionManager.getEntries().find((entry) => entry.type === "compaction");
 		expect(compaction).toMatchObject({ type: "compaction", summary: "exact handoff" });
@@ -107,6 +108,7 @@ describe("AgentSession actionable boundaries", () => {
 			]);
 
 			await harness.session.prompt("start");
+			await harness.session.waitForIdle();
 
 			expect(requests[0]).toContain("exact handoff");
 			if (queueKind === "steering") {
@@ -173,6 +175,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("original input");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start").length).toBeGreaterThan(0);
 		expect(requests).toHaveLength(1);
@@ -224,6 +227,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("old input ".repeat(500));
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start").length).toBeGreaterThan(0);
 		expect(requests).toHaveLength(1);
@@ -261,6 +265,7 @@ describe("AgentSession actionable boundaries", () => {
 		harness.setResponses([fauxAssistantMessage("done")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(snapshots).toHaveLength(2);
 		expect(snapshots.every((snapshot) => snapshot.includes("committed context"))).toBe(true);
@@ -300,6 +305,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(requests[0]).toContain("continue now");
 		expect(harness.sessionManager.getEntries()).toContainEqual(
@@ -344,6 +350,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(requests[0]).toContain("queued after agent end");
 		expect(harness.sessionManager.getEntries()).toContainEqual(
@@ -390,6 +397,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(3);
 		expect(requests[0]).toContain("boundary context");
@@ -425,6 +433,7 @@ describe("AgentSession actionable boundaries", () => {
 		harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(lifecycle).toEqual([
 			"start",
@@ -472,6 +481,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 	});
@@ -495,6 +505,7 @@ describe("AgentSession actionable boundaries", () => {
 		};
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(turnEnds).toBe(1);
 		expect(harness.faux.state.callCount).toBe(0);
@@ -533,6 +544,7 @@ describe("AgentSession actionable boundaries", () => {
 		harness.setResponses([fauxAssistantMessage("short response")]);
 
 		await harness.session.prompt("small prompt");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toEqual([]);
 		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_000);
@@ -570,6 +582,7 @@ describe("AgentSession actionable boundaries", () => {
 		harness.setResponses([fauxAssistantMessage("done")]);
 
 		await harness.session.prompt("large input that is later omitted");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toEqual([]);
 		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_000);
@@ -654,6 +667,7 @@ describe("AgentSession actionable boundaries", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(requests[0]).toContain("persist before continue");
@@ -697,6 +711,7 @@ describe("AgentSession actionable boundaries", () => {
 		harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("must not run")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(1);
 		expect(harness.session.pendingMessageCount).toBe(1);
@@ -770,6 +785,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(executed).toBe(false);
 		expect(harness.faux.state.callCount).toBe(2);
@@ -810,6 +826,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		const omittedIds = harness.sessionManager
 			.getEntries()
@@ -858,6 +875,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		const lengthIds = harness.sessionManager
 			.getEntries()
@@ -885,6 +903,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(harness.eventsOfType("auto_retry_end")).toContainEqual(
@@ -916,6 +935,7 @@ describe("durable length recovery", () => {
 		harness.setResponses([fauxAssistantMessage("new answer")]);
 
 		await harness.session.prompt("next prompt");
+		await harness.session.waitForIdle();
 
 		const edits = harness.sessionManager.getEntries().filter((entry) => entry.type === "context_edit");
 		expect(edits.filter((entry) => entry.targetId === partialId).at(-1)?.replacement).toBeNull();
@@ -965,6 +985,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5_000));
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(overflowId).toBeDefined();
@@ -1005,6 +1026,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(3);
 		expect(requests[0]).not.toContain("queued follow-up");
@@ -1023,6 +1045,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("agent_end").map((event) => event.willRetry)).toEqual([true, false]);
 		expect(harness.eventsOfType("auto_retry_end")).toContainEqual(
@@ -1046,6 +1069,7 @@ describe("durable length recovery", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		const entries = harness.sessionManager.getEntries();
 		expect(entries.some((entry) => entry.type === "context_edit")).toBe(true);

@@ -23,6 +23,7 @@ describe("tree navigation during an active response", () => {
 				},
 			]);
 			await harness.session.prompt("second");
+			await harness.session.waitForIdle();
 
 			expect(navigationResult).toEqual(
 				new Error("Wait for the current response to finish before navigating the session tree."),

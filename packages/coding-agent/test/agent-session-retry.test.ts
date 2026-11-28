@@ -167,6 +167,7 @@ describe("AgentSession retry", () => {
 		});
 
 		await created.session.prompt("Test");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(2);
 		expect(events).toEqual(["start:1", "end:success=true"]);
@@ -182,6 +183,7 @@ describe("AgentSession retry", () => {
 		});
 
 		await created.session.prompt("Test");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(3);
 		expect(events).toContain("start:1");
@@ -199,6 +201,7 @@ describe("AgentSession retry", () => {
 		});
 
 		await created.session.prompt("Test");
+		await created.session.waitForIdle();
 
 		expect(delays).toEqual([1, 2, 4, 5]);
 	});
@@ -207,6 +210,7 @@ describe("AgentSession retry", () => {
 		const created = await createSession({ failCount: 1, delayAssistantMessageEndMs: 40 });
 
 		await created.session.prompt("Test");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(2);
 		expect(created.session.isRetrying).toBe(false);
@@ -295,6 +299,7 @@ describe("AgentSession retry", () => {
 		});
 
 		await session.prompt("Test");
+		await session.waitForIdle();
 
 		expect(callCount).toBe(2);
 		expect(events).toEqual(["start:1", "end:success=true"]);
@@ -408,6 +413,7 @@ describe("AgentSession retry", () => {
 		});
 
 		await session.prompt("Test");
+		await session.waitForIdle();
 
 		// All three LLM calls must have completed
 		expect(callCount).toBe(3);
@@ -417,6 +423,7 @@ describe("AgentSession retry", () => {
 		expect(session.isStreaming).toBe(false);
 		// A follow-up prompt must work (no "Agent is already processing" error)
 		await session.prompt("Follow-up");
+		await session.waitForIdle();
 		expect(callCount).toBe(4);
 	});
 });

@@ -377,12 +377,15 @@ describe("createAgentSession with virtual models", () => {
 			const sessionManager = SessionManager.inMemory(tempDir);
 			const session = await open(sessionManager, before);
 			await session.prompt("one");
+			await session.waitForIdle();
 			const firstAnswer = sessionManager.getLeafId()!;
 			await session.setModel(after);
 			await session.prompt("two");
+			await session.waitForIdle();
 			// Navigating back to before the switch keeps `after` selected, but its model_change is on the old branch.
 			await session.navigateTree(firstAnswer);
 			await session.prompt("three");
+			await session.waitForIdle();
 			session.dispose();
 
 			const resumed = await open(sessionManager);
@@ -415,7 +418,9 @@ describe("createAgentSession with virtual models", () => {
 		const initial = modelChanges();
 
 		await session.prompt("one");
+		await session.waitForIdle();
 		await session.prompt("two");
+		await session.waitForIdle();
 
 		expect(session.messages.filter((message) => message.role === "assistant")).toMatchObject([
 			{ model: "small" },
@@ -438,6 +443,7 @@ describe("createAgentSession with virtual models", () => {
 		expect(lastModelChange()).toMatchObject({ provider: "router", modelId: "auto" });
 
 		await session.prompt("again");
+		await session.waitForIdle();
 		expect(lastModelChange()).toMatchObject({ provider: "faux", modelId: "small" });
 	});
 });

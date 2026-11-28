@@ -47,6 +47,7 @@ describe("#8537 custom messages injected during tool execution", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(roles(harness.session.messages)).toEqual([
 			"system",
@@ -85,6 +86,7 @@ describe("#8537 custom messages injected during tool execution", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const entryKinds = harness.sessionManager
 			.getBranch()
@@ -128,7 +130,9 @@ describe("#8537 custom messages injected during tool execution", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("and now?");
+		await harness.session.waitForIdle();
 
 		const llmMessages = convertToLlm(harness.session.messages);
 		const openToolCallIds = new Set<string>();

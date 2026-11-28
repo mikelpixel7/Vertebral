@@ -88,6 +88,7 @@ describe("AgentSession virtual models", () => {
 		]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		expect(reasons()).toEqual(["user", "retry", "continuation"]);
 		expect(requests[1].failed?.message.errorMessage).toBe("overloaded_error");
@@ -110,9 +111,11 @@ describe("AgentSession virtual models", () => {
 			fauxAssistantMessage("hard answer"),
 		]);
 		await harness.session.prompt("easy");
+		await harness.session.waitForIdle();
 		harness.session.setThinkingLevel("high");
 
 		await harness.session.prompt("hard");
+		await harness.session.waitForIdle();
 
 		expect(reasons()).toEqual(["user", "user", "retry"]);
 		// The retry reports the failed request on large next to the small response of the previous turn.
@@ -138,6 +141,7 @@ describe("AgentSession virtual models", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start").map((event) => event.reason)).toEqual(["overflow"]);
 		// Compaction may fold the prompt into the summary, so the retry is not a new user turn.
@@ -165,6 +169,7 @@ describe("AgentSession virtual models", () => {
 		harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		// The hidden custom message becomes a user message for the model, but the user did not write it.
 		expect(reasons()).toEqual(["user", "continuation"]);
@@ -183,7 +188,9 @@ describe("AgentSession virtual models", () => {
 		harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("again");
+		await harness.session.waitForIdle();
 
 		// The context ends with the extension message, but the request answers the user's prompt.
 		expect(harness.session.messages.at(-2)?.role).toBe("custom");
@@ -198,9 +205,11 @@ describe("AgentSession virtual models", () => {
 		});
 		harness.setResponses([fauxAssistantMessage("answer")]);
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		fail = true;
 		await harness.session.prompt("again");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.messages.at(-1)).toMatchObject({
 			role: "assistant",
@@ -218,9 +227,11 @@ describe("AgentSession virtual models", () => {
 		const { harness } = await createRoutedHarness();
 		harness.setResponses([fauxAssistantMessage("short answer"), fauxAssistantMessage("long answer")]);
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		// About 20k tokens exceed the virtual model's declared 1k window but fit the large model's 50k.
 		await harness.session.prompt("x".repeat(80_000));
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toHaveLength(0);
 	});
@@ -245,11 +256,13 @@ describe("AgentSession virtual models", () => {
 			},
 		]);
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 		expect(harness.eventsOfType("compaction_start")).toHaveLength(0);
 
 		// About 2k tokens fit the large model that answered last, but not the small model's 1k window.
 		harness.session.setThinkingLevel("low");
 		await harness.session.prompt("next");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start").map((event) => event.reason)).toEqual(["threshold"]);
 		expect(compactedBeforeSmall).toBe(true);
@@ -282,6 +295,7 @@ describe("AgentSession virtual models", () => {
 
 		// About 2k tokens fit the large model of the first turn, but not the small model of the second.
 		await harness.session.prompt("x".repeat(8000));
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start").map((event) => event.reason)).toEqual(["threshold"]);
 		expect(compactedBeforeSmall).toBe(true);
@@ -297,6 +311,7 @@ describe("AgentSession virtual models", () => {
 		const projections = vi.spyOn(harness.sessionManager, "buildSessionProjection");
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		// One per request, one between the turns, and one for the compaction check after the run.
 		expect(projections).toHaveBeenCalledTimes(4);
@@ -324,7 +339,9 @@ describe("AgentSession virtual models", () => {
 		]);
 
 		await harness.session.prompt("one");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("two");
+		await harness.session.waitForIdle();
 		const stored = () =>
 			harness.sessionManager
 				.getBranch()
@@ -360,7 +377,9 @@ describe("AgentSession virtual models", () => {
 		});
 		harness.setResponses([fauxAssistantMessage("first answer"), fauxAssistantMessage("second answer")]);
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 
 		const result = await harness.session.compact();
 
@@ -385,7 +404,9 @@ describe("AgentSession virtual models", () => {
 			summary,
 		]);
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 
 		const result = await harness.session.compact();
 

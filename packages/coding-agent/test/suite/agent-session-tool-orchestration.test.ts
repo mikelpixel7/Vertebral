@@ -90,6 +90,7 @@ describe("AgentSession tool orchestration", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		// echo stays active, but its declaration is left out of requests.
 		expect(requestTools[0]).toEqual(["run_tools"]);
@@ -139,6 +140,7 @@ describe("AgentSession tool orchestration", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		const result = harness.session.messages.find((message) => message.role === "toolResult");
 		expect(result && "nestedCalls" in result).toBe(false);
 	});

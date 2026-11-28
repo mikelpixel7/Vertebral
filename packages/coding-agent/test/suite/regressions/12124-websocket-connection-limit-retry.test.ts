@@ -43,6 +43,7 @@ describe("issue #12124 websocket connection lifetime retry", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(3);
 		expect(toolRuns).toBe(1);

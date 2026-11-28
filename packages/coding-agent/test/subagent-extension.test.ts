@@ -415,7 +415,10 @@ describe("subagent example extension", () => {
 				fauxAssistantMessage("done"),
 			]);
 
-			await withFixtureInvocation(() => harness.session.prompt("delegate"));
+			await withFixtureInvocation(async () => {
+				await harness.session.prompt("delegate");
+				await harness.session.waitForIdle();
+			});
 
 			const toolResult = harness.session.messages.find(
 				(message) => message.role === "toolResult" && message.toolName === "subagent",
@@ -445,6 +448,7 @@ describe("subagent example extension", () => {
 			]);
 
 			await harness.session.prompt("delegate");
+			await harness.session.waitForIdle();
 
 			const toolResult = harness.session.messages.find(
 				(message) => message.role === "toolResult" && message.toolName === "subagent",

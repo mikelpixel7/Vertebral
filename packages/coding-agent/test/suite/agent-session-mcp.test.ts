@@ -256,6 +256,7 @@ describe("AgentSession MCP integration", () => {
 		const { harness, servers } = await setup("direct", undefined, { allowedToolNames: [], waitForTools: false });
 		harness.setResponses([fauxAssistantMessage("done")]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(servers).toHaveLength(1);
 		expect(harness.session.getAllTools()).toEqual([]);
@@ -266,7 +267,9 @@ describe("AgentSession MCP integration", () => {
 		const first = await setup("direct");
 		first.harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await first.harness.session.prompt("first");
+		await first.harness.session.waitForIdle();
 		await first.harness.session.prompt("second");
+		await first.harness.session.waitForIdle();
 		expect(declaredToolNames(first.harness)).toContain("mcp__docs__search");
 
 		// Like `pi --tools read,codemode -c` followed by /tree.
@@ -294,6 +297,7 @@ describe("AgentSession MCP integration", () => {
 			fauxAssistantMessage("loaded"),
 		]);
 		await harness.session.prompt("load");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["tool_search", "mcp__docs__search"]);
 	});
@@ -352,6 +356,7 @@ describe("AgentSession MCP integration", () => {
 		]);
 
 		await harness.session.prompt("search the docs");
+		await harness.session.waitForIdle();
 
 		// Exec was activated for the codemode-exposed server; MCP tools are never declared.
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
@@ -390,7 +395,9 @@ describe("AgentSession MCP integration", () => {
 		const searchName = createMcpToolName("docs", "search");
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 		expect(nestedToolNames(harness)).toContain(searchName);
 
@@ -419,6 +426,7 @@ describe("AgentSession MCP integration", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(calls).toEqual(["read-file:{}", "read_file:{}"]);
 	});
@@ -433,6 +441,7 @@ describe("AgentSession MCP integration", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = toolResult(harness, "mcp__docs__search");
 		expect(result.isError).toBe(true);
@@ -448,6 +457,7 @@ describe("AgentSession MCP integration", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(declaredToolNames(harness)).toEqual(["mcp__docs__search", "mcp__docs__fail", "mcp__docs__shot"]);
 		expect(harness.session.getActiveToolNames()).not.toContain("codemode");
@@ -466,6 +476,7 @@ describe("AgentSession MCP integration", () => {
 			const { harness, servers } = await setup(exposure, () => tools);
 			harness.setResponses([fauxAssistantMessage("ready")]);
 			await harness.session.prompt("start");
+			await harness.session.waitForIdle();
 			// Direct tools are declared to the model, codemode tools are only callable from codemode.
 			const reachable = () =>
 				exposure === "direct" ? harness.session.getActiveToolNames() : nestedToolNames(harness);
@@ -506,6 +517,7 @@ describe("AgentSession MCP integration", () => {
 		]);
 
 		await harness.session.prompt("read");
+		await harness.session.waitForIdle();
 
 		// The resource tools take the exposure of the servers they reach.
 		expect(harness.session.getActiveToolNames()).toEqual(
@@ -547,6 +559,7 @@ return { uris: listed.resources.map((r) => r.uri), text: read.contents[0].text }
 		]);
 
 		await harness.session.prompt("read");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 		expect(JSON.parse(getMessageText(toolResult(harness, "codemode")).split("\n").at(-1) ?? "")).toEqual({
@@ -560,6 +573,7 @@ return { uris: listed.resources.map((r) => r.uri), text: read.contents[0].text }
 		const { harness } = await setup("hidden", undefined, { toolExposure: { search: "direct", "s*": "codemode" } });
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		// `search` is declared, `shot` is only callable from codemode, `fail` keeps the server's `hidden`.
 		expect(declaredToolNames(harness)).toEqual(["codemode", "mcp__docs__search"]);
@@ -590,6 +604,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		// The instructions stay out of every tool description.
 		const description = (name: string) =>
@@ -615,6 +630,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		harness.setResponses([fauxAssistantMessage("done")]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const section = serversSection(harness);
 		expect(section).toContain("- mcp__docs (tool_search): Docs search.\n");
@@ -625,6 +641,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const { harness, notifications } = await setup("codemode", undefined, { autoEnableCodemode: false });
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual([]);
 		expect(nestedToolNames(harness)).toContain("mcp__docs__search");
@@ -646,6 +663,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["tool_search", "mcp__docs__search"]);
 		expect(getMessageText(toolResult(harness, "mcp__docs__search"))).toBe("loaded guide\nloaded faq");
@@ -659,6 +677,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		});
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 		expect(nestedToolNames(harness)).toContain("mcp__docs__search");
@@ -669,6 +688,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const { harness, notifications } = await setup("deferred", undefined, { withoutToolSearch: true });
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual([]);
 		expect(notifications).toEqual([
@@ -704,6 +724,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const { harness } = await setup("codemode", undefined, { extensionFactories: [otherExec] });
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 	});
@@ -723,6 +744,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const { harness } = await setup("codemode", undefined, { extensionFactories: [otherExec] });
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual([]);
 	});
@@ -771,6 +793,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		harness.setResponses([fauxAssistantMessage("ready")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(getAssistantTexts(harness)).toEqual(["ready"]);
 		// Codemode is activated from the config, before the server connects.
@@ -791,8 +814,10 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		await vi.waitFor(() => expect(harness.session.getCallableToolNames()).toContain("mcp__slow__search"));
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 
 		const systemMessages = harness.session.messages.filter(
 			(message): message is SystemMessage => message.role === "system",
@@ -816,6 +841,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		harness.setResponses([fauxAssistantMessage("ready")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(serversSection(harness)).toContain("- mcp__slow (codemode): Slow docs.");
 	});
@@ -825,6 +851,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		harness.setResponses([fauxAssistantMessage("ready")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(serversSection(harness)).toBeUndefined();
 	});
@@ -844,6 +871,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = toolResult(harness, "codemode");
 		expect(result.isError).toBe(false);
@@ -868,6 +896,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(toolResult(harness, "codemode").isError).toBe(false);
 		expect(getMessageText(toolResult(harness, "codemode")).split("\n").at(-1)).toBe('["mcp__slow_docs"]');
@@ -882,6 +911,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(getMessageText(toolResult(harness, "codemode")).split("\n").at(-1)).toBe("2");
 	});
@@ -897,6 +927,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(getMessageText(toolResult(harness, "mcp__slow__search"))).toBe("late guide\nlate faq");
 	});
@@ -906,6 +937,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		harness.setResponses([fauxAssistantMessage("ready")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(declaredToolNames(harness)).toContain("mcp__slow__search");
 	});
@@ -915,6 +947,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		harness.setResponses([fauxAssistantMessage("ready")]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(getAssistantTexts(harness)).toEqual(["ready"]);
 		expect(harness.session.getActiveToolNames()).toEqual([]);
@@ -925,6 +958,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		const { harness } = await setup("direct");
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 		harness.session.setActiveToolsByName(["codemode", "mcp__docs__search"]);
 
 		expect(nestedToolNames(harness)).toEqual(["mcp__docs__search"]);
@@ -958,6 +992,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = toolResult(harness, "codemode");
 		expect(result.isError).toBe(false);
@@ -984,6 +1019,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("find a docs tool");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.getActiveToolNames()).toEqual(["tool_search", searchName]);
 		// The description does not depend on the connected servers.
@@ -1023,6 +1059,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		expect(getMessageText(toolResult(harness, "tool_search"))).toBe("No matching tools found.");
 	});
 });
@@ -1065,6 +1102,7 @@ describe("AgentSession MCP servers registered by extensions", () => {
 		});
 		harness.setResponses([fauxAssistantMessage("ready")]);
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(connected.map((entry) => [entry.name, entry.scope])).toEqual([["plugin", "extension"]]);
 		expect(harness.session.getActiveToolNames()).toContain("mcp__plugin__search");
@@ -1200,6 +1238,7 @@ describe("AgentSession MCP tools after resume and reload", () => {
 			fauxAssistantMessage("loaded"),
 		]);
 		await harness.session.prompt("load");
+		await harness.session.waitForIdle();
 		expect(harness.session.getActiveToolNames()).toContain("mcp__docs__search");
 	}
 
@@ -1215,6 +1254,7 @@ describe("AgentSession MCP tools after resume and reload", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await second.harness.session.prompt("use it");
+		await second.harness.session.waitForIdle();
 
 		expect(getMessageText(toolResult(second.harness, "mcp__docs__search"))).toBe("again guide\nagain faq");
 		const removals = second.harness.session.messages.filter(
@@ -1286,6 +1326,7 @@ describe("AgentSession MCP tools after resume and reload", () => {
 		const second = await setup(first.harness.sessionManager, [], 200);
 		second.harness.setResponses([fauxAssistantMessage("done")]);
 		await second.harness.session.prompt("go");
+		await second.harness.session.waitForIdle();
 		await vi.waitFor(() =>
 			expect(second.harness.session.getAllTools().some((tool) => tool.name === "mcp__docs__search")).toBe(true),
 		);

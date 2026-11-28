@@ -20,6 +20,7 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["hello world"] });
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(1);
 
@@ -35,8 +36,11 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["first", "second", "third"] });
 
 		await harness.session.prompt("a");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("b");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("c");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(3);
 
@@ -67,6 +71,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("use the tool");
+		await harness.session.waitForIdle();
 
 		expect(toolExecuted).toBe(true);
 		expect(harness.faux.callCount).toBe(2);
@@ -81,6 +86,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
@@ -95,6 +101,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
@@ -109,6 +116,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(2);
 
@@ -126,6 +134,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const msg = harness.session.messages.find((m): m is AssistantMessage => m.role === "assistant")!;
 		expect(msg.usage.input).toBe(100000);
@@ -136,6 +145,7 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["hello"] });
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const agentStarts = harness.eventsOfType("agent_start");
 		expect(agentStarts).toHaveLength(1);
@@ -151,6 +161,7 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["reply"] });
 
 		await harness.session.prompt("my question");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.contexts).toHaveLength(1);
 		const ctx = harness.faux.contexts[0];
@@ -162,8 +173,11 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["a", "b"] });
 
 		await harness.session.prompt("1");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("2");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("3");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(3);
 
@@ -178,6 +192,7 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["hello world"] });
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
 		const textDeltas = updates.filter((e) => e.assistantMessageEvent.type === "text_delta");
@@ -194,6 +209,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
 		const thinkingStarts = updates.filter((e) => e.assistantMessageEvent.type === "thinking_start");
@@ -224,6 +240,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("use tool");
+		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
 		const toolcallStarts = updates.filter((e) => e.assistantMessageEvent.type === "toolcall_start");
@@ -258,6 +275,7 @@ describe("test harness", () => {
 		});
 
 		await harness.session.prompt("do it");
+		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
 		const streamTypes = updates.map((e) => e.assistantMessageEvent.type);
@@ -327,6 +345,7 @@ describe("test harness", () => {
 		harness = await createHarness({ responses: ["persisted"] });
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const entries = harness.sessionManager.getEntries();
 		const messageEntries = entries.filter((e) => e.type === "message");

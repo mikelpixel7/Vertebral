@@ -305,6 +305,7 @@ describe("AgentSession model and extension characterization", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(getAssistantTexts(harness)).toContain("Blocked by test");
 		expect(
@@ -372,6 +373,7 @@ describe("AgentSession model and extension characterization", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(getAssistantTexts(harness)).toContain("patched result");
 		const toolResult = harness.session.messages.find(
@@ -418,6 +420,7 @@ describe("AgentSession model and extension characterization", () => {
 		]);
 
 		await harness.session.prompt("original");
+		await harness.session.waitForIdle();
 
 		expect(providerUserText).toBe("rewritten");
 		const storedUserMessage = harness.session.messages.find((message) => message.role === "user");
@@ -459,7 +462,9 @@ describe("AgentSession model and extension characterization", () => {
 		]);
 
 		await transformedHarness.session.prompt("hello");
+		await transformedHarness.session.waitForIdle();
 		await transformedHarness.session.prompt("ping");
+		await transformedHarness.session.waitForIdle();
 
 		expect(providerUserText).toBe("transformed:hello");
 		expect(transformedHarness.session.messages.filter((message) => message.role === "user")).toHaveLength(1);
@@ -527,6 +532,7 @@ describe("AgentSession model and extension characterization", () => {
 		]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		expect(providerSystemPrompt).toContain("extra instructions");
 		expect(sawInjectedUserMessage).toBe(true);

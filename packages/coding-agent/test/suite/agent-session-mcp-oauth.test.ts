@@ -77,6 +77,7 @@ describe("AgentSession MCP OAuth", () => {
 		]);
 		const before = harness.session.messages.length;
 		await harness.session.prompt("who am i");
+		await harness.session.waitForIdle();
 		const result = harness.session.messages
 			.slice(before)
 			.find((message): message is ToolResultMessage => message.role === "toolResult");

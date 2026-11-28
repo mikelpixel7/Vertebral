@@ -45,6 +45,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(retryEvents).toEqual(["start:1", "end:true"]);
 		expect(harness.eventsOfType("agent_end").map((event) => event.willRetry)).toEqual([true, false]);
@@ -68,6 +69,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(retryEvents).toEqual(["start:1", "start:2", "end:true"]);
 		expect(harness.faux.state.callCount).toBe(3);
@@ -89,6 +91,7 @@ describe("AgentSession retry and event characterization", () => {
 		});
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.retryAttempt).toBe(0);
 		expect(harness.eventsOfType("agent_end").at(-1)?.willRetry).toBe(false);
@@ -115,6 +118,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(retryEvents).toEqual(["start:1", "start:2", "end:false"]);
 		expect(harness.eventsOfType("agent_end").map((event) => event.willRetry)).toEqual([true, true, false]);
@@ -142,6 +146,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(harness.session.isRetrying).toBe(false);
@@ -153,6 +158,7 @@ describe("AgentSession retry and event characterization", () => {
 		harness.setResponses([fauxAssistantMessage("", { stopReason: "error", errorMessage: "overloaded_error" })]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(1);
 		expect(harness.eventsOfType("auto_retry_start")).toEqual([]);
@@ -164,6 +170,7 @@ describe("AgentSession retry and event characterization", () => {
 		harness.setResponses([fauxAssistantMessage("", { stopReason: "error", errorMessage: "invalid_api_key" })]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(1);
 		expect(harness.eventsOfType("auto_retry_start")).toEqual([]);
@@ -218,11 +225,13 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(3);
 		expect(toolRuns).toEqual(["hello"]);
 		expect(harness.session.isStreaming).toBe(false);
 		await harness.session.prompt("follow-up");
+		await harness.session.waitForIdle();
 		expect(harness.faux.state.callCount).toBe(4);
 	});
 
@@ -249,6 +258,7 @@ describe("AgentSession retry and event characterization", () => {
 		harness.setResponses([fauxAssistantMessage("done")]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(order).toEqual([
 			"extension:message_start:system",
@@ -272,6 +282,7 @@ describe("AgentSession retry and event characterization", () => {
 		harness.setResponses([fauxAssistantMessage("hello")]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(normalizeEventOrder(harness.events)).toEqual([
 			"agent_start",
@@ -310,6 +321,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(toolRuns).toEqual(["hello"]);
 		expect(normalizeEventOrder(harness.events)).toEqual([
@@ -350,6 +362,7 @@ describe("AgentSession retry and event characterization", () => {
 		]);
 
 		await harness.session.prompt("hi").catch(() => {});
+		await harness.session.waitForIdle();
 
 		const updateTypes = harness.eventsOfType("message_update").map((event) => event.assistantMessageEvent.type);
 		expect(updateTypes).toContain("thinking_delta");
@@ -363,6 +376,7 @@ describe("AgentSession retry and event characterization", () => {
 		harness.setResponses([fauxAssistantMessage("", { stopReason: "error", errorMessage: "broken" })]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("agent_end")).toHaveLength(1);
 		expect(harness.events[harness.events.length - 1]?.type).toBe("agent_settled");

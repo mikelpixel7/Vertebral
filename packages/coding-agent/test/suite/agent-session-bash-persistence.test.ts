@@ -102,11 +102,13 @@ describe("AgentSession bash and persistence characterization", () => {
 
 		releaseToolExecution?.();
 		await firstPrompt;
+		await harness.session.waitForIdle();
 
 		expect(harness.session.hasPendingBashMessages).toBe(false);
 		expect(harness.session.messages.some((message) => message.role === "bashExecution")).toBe(true);
 
 		await harness.session.prompt("next turn");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.hasPendingBashMessages).toBe(false);
 		expect(harness.session.messages.some((message) => message.role === "bashExecution")).toBe(true);
@@ -221,6 +223,7 @@ describe("AgentSession bash and persistence characterization", () => {
 			details: { a: 1 },
 		});
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		const entries = harness.sessionManager.getEntries();
 		// The prompt is declared by the first request, after the queued custom message.

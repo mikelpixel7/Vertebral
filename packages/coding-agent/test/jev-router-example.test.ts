@@ -112,8 +112,10 @@ describe("jev-router example", () => {
 
 		respond(call("read"), call("edit"), fauxAssistantMessage("done"));
 		await harness.session.prompt("Refactor the cache layer.");
+		await harness.session.waitForIdle();
 		respond(fauxAssistantMessage("added"));
 		await harness.session.prompt("Also add tests.");
+		await harness.session.waitForIdle();
 
 		// Sol reads and makes the first edit; the tool-result follow-up of the same turn goes to Luna.
 		expect(dispatched()).toEqual(["sol", "sol", "luna", "luna"]);
@@ -129,6 +131,7 @@ describe("jev-router example", () => {
 
 		respond(call("edit"), call("write"), fauxAssistantMessage("done"));
 		await harness.session.prompt("Add a verbose flag.");
+		await harness.session.waitForIdle();
 
 		expect(dispatched()).toEqual(["terra", "terra", "luna"]);
 		expect(phases()).toEqual(["planning", "implementation"]);

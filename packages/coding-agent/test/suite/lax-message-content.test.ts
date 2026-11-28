@@ -48,6 +48,7 @@ describe("lax message content handling", () => {
 			]);
 
 			await harness.session.prompt("search something");
+			await harness.session.waitForIdle();
 
 			const toolResults = harness.session.messages.filter((message) => message.role === "toolResult");
 			expect(toolResults).toHaveLength(1);
@@ -74,6 +75,7 @@ describe("lax message content handling", () => {
 		try {
 			harness.setResponses([fauxAssistantMessage("hello")]);
 			await harness.session.prompt("hi");
+			await harness.session.waitForIdle();
 
 			const assistantMessages = harness.session.messages.filter((message) => message.role === "assistant");
 			expect(assistantMessages).toHaveLength(1);

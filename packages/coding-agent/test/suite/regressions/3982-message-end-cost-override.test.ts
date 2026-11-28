@@ -38,6 +38,7 @@ describe("regression #3982: message_end cost override", () => {
 		harness.setResponses([fauxAssistantMessage("hello")]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		const assistantMessage = harness.session.messages.find((message) => message.role === "assistant");
 		expect(assistantMessage?.role).toBe("assistant");

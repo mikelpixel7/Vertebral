@@ -30,7 +30,9 @@ describe("system prompt updates", () => {
 		try {
 			harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 			await harness.session.prompt("one");
+			await harness.session.waitForIdle();
 			await harness.session.prompt("two");
+			await harness.session.waitForIdle();
 			const systemEntries = harness.sessionManager
 				.getEntries()
 				.filter((entry) => entry.type === "message" && entry.message.role === "system");
@@ -59,10 +61,12 @@ describe("system prompt updates", () => {
 		try {
 			harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 			await harness.session.prompt("one");
+			await harness.session.waitForIdle();
 			const before = harness.session.getActiveToolNames();
 			harness.session.setActiveToolsByName([...before].reverse());
 			expect(harness.session.getActiveToolNames()).toEqual(before);
 			await harness.session.prompt("two");
+			await harness.session.waitForIdle();
 			const systemMessages = harness.session.messages.filter((message) => message.role === "system");
 			expect(systemMessages).toHaveLength(1);
 		} finally {
@@ -143,7 +147,10 @@ describe("system prompt updates", () => {
 					return fauxAssistantMessage(text);
 				}),
 			);
-			for (const text of ["one", "two", "three", "four"]) await harness.session.prompt(text);
+			for (const text of ["one", "two", "three", "four"]) {
+				await harness.session.prompt(text);
+				await harness.session.waitForIdle();
+			}
 			const systemMessages = requests.map((request) =>
 				request.messages.filter((message) => message.role === "system"),
 			);
@@ -217,8 +224,10 @@ describe("system prompt updates", () => {
 				},
 			]);
 			await harness.session.prompt("first");
+			await harness.session.waitForIdle();
 			harness.session.setActiveToolsByName(["second"]);
 			await harness.session.prompt("second");
+			await harness.session.waitForIdle();
 			expect(requests).toHaveLength(3);
 
 			expect(Object.keys(requests[0] ?? {})).toEqual(["messages"]);
@@ -279,7 +288,9 @@ describe("system prompt updates", () => {
 				},
 			]);
 			await harness.session.prompt("first");
+			await harness.session.waitForIdle();
 			await harness.session.prompt("second");
+			await harness.session.waitForIdle();
 			expect(requests).toHaveLength(2);
 			const update = requests[1]?.messages.filter((message) => message.role === "system").at(-1);
 			expect(update?.toolsRemoved).toEqual([{ name: "first" }]);
@@ -302,6 +313,7 @@ describe("system prompt updates", () => {
 		try {
 			harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 			await harness.session.prompt("one");
+			await harness.session.waitForIdle();
 			const head = harness.session.messages[0];
 			if (head?.role !== "system") throw new Error("expected system message");
 			const declaration = head.toolsAdded?.[0];
@@ -312,6 +324,7 @@ describe("system prompt updates", () => {
 			// Simulate a resume: the persisted JSON must replay to the same declarations.
 			harness.session.agent.state.messages = JSON.parse(JSON.stringify(harness.session.messages));
 			await harness.session.prompt("two");
+			await harness.session.waitForIdle();
 			expect(harness.session.messages.filter((message) => message.role === "system")).toHaveLength(1);
 		} finally {
 			harness.cleanup();

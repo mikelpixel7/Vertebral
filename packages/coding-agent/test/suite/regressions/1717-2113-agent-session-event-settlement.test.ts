@@ -47,6 +47,7 @@ describe("regressions #1717/#2113: agent session event settlement", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("run tools");
+		await harness.session.waitForIdle();
 
 		const branchMessages = harness.sessionManager
 			.getBranch()
@@ -90,6 +91,7 @@ describe("regressions #1717/#2113: agent session event settlement", () => {
 		]);
 
 		await harness.session.prompt("run tool");
+		await harness.session.waitForIdle();
 
 		expect(branchRolesAtToolCall).toEqual([["system", "user", "assistant"]]);
 	});

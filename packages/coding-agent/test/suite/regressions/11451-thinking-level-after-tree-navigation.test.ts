@@ -20,12 +20,15 @@ describe("issue #11451 thinking level after tree navigation", () => {
 
 		session.setThinkingLevel("high");
 		await session.prompt("one");
+		await session.waitForIdle();
 		const firstAnswer = sessionManager.getLeafId()!;
 		session.setThinkingLevel("low");
 		await session.prompt("two");
+		await session.waitForIdle();
 		await session.navigateTree(firstAnswer);
 		expect(sessionManager.buildSessionContext().thinkingLevel).toBe("high");
 		await session.prompt("three");
+		await session.waitForIdle();
 
 		expect(session.thinkingLevel).toBe("low");
 		// Resume restores the thinking level from this context.
@@ -42,6 +45,7 @@ describe("issue #11451 thinking level after tree navigation", () => {
 		// As after resuming a session that requested xhigh on a model without it: the session runs at high.
 		sessionManager.appendThinkingLevelChange("xhigh");
 		await session.prompt("one");
+		await session.waitForIdle();
 
 		const levels = sessionManager
 			.getBranch()

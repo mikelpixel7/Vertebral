@@ -64,6 +64,7 @@ it("captures both provider requests around a single tool call", async () => {
 			capture(fauxAssistantMessage("hello back")),
 		]);
 		await harness.session.prompt(prompt);
+		await harness.session.waitForIdle();
 
 		expect(requests).toHaveLength(2);
 		expect(requests.map(({ model }) => [model.provider, model.id])).toEqual([
