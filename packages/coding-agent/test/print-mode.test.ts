@@ -12,11 +12,12 @@ type FakeExtensionRunner = {
 
 type FakeSession = {
 	sessionManager: { getHeader: () => object | undefined };
-	agent: { waitForIdle: () => Promise<void>; subscribe: ReturnType<typeof vi.fn> };
+	getMessages: () => Promise<AssistantMessage[]>;
+	waitForIdle: () => Promise<void>;
+	subscribe: ReturnType<typeof vi.fn>;
 	state: { messages: AssistantMessage[] };
 	extensionRunner: FakeExtensionRunner;
 	bindExtensions: ReturnType<typeof vi.fn>;
-	subscribe: ReturnType<typeof vi.fn>;
 	prompt: ReturnType<typeof vi.fn>;
 	reload: ReturnType<typeof vi.fn>;
 };
@@ -65,7 +66,9 @@ function createRuntimeHost(assistantMessage: AssistantMessage): FakeRuntimeHost 
 
 	const session: FakeSession = {
 		sessionManager: { getHeader: () => undefined },
-		agent: { waitForIdle: async () => {}, subscribe: vi.fn(() => () => {}) },
+		// AgentSession reads messages and idleness through its own async API, not through `agent`.
+		getMessages: async () => state.messages,
+		waitForIdle: async () => {},
 		state,
 		extensionRunner,
 		bindExtensions: vi.fn(async () => {}),

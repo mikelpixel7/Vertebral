@@ -15,7 +15,7 @@ type ExtensionChangelogUpdate = { name: string; version: string; markdown: strin
 
 type ExtensionChangelogContext = {
 	session: {
-		state: { messages: unknown[] };
+		getMessages(): Promise<unknown[]>;
 		resourceLoader: { getExtensions(): { extensions: Array<{ sourceInfo: SourceInfo }> } };
 	};
 	settingsManager: SettingsManager;
@@ -34,7 +34,7 @@ type StartupNoticesContext = {
 };
 
 const prototype = InteractiveMode.prototype as unknown as {
-	getExtensionChangelogUpdates(this: ExtensionChangelogContext): ExtensionChangelogUpdate[];
+	getExtensionChangelogUpdates(this: ExtensionChangelogContext): Promise<ExtensionChangelogUpdate[]>;
 	readPackageJson(packageRoot: string): { name?: string; version?: string } | undefined;
 	showStartupNoticesIfNeeded(this: StartupNoticesContext): void;
 };
@@ -72,7 +72,7 @@ describe("InteractiveMode extension changelog", () => {
 	function createContext(): ExtensionChangelogContext {
 		return {
 			session: {
-				state: { messages },
+				getMessages: async () => messages,
 				resourceLoader: {
 					getExtensions: () => ({
 						// Two extensions from the same package must only produce one changelog section.
@@ -85,7 +85,7 @@ describe("InteractiveMode extension changelog", () => {
 		};
 	}
 
-	function display(): ExtensionChangelogUpdate[] {
+	function display(): Promise<ExtensionChangelogUpdate[]> {
 		return prototype.getExtensionChangelogUpdates.call(createContext());
 	}
 
@@ -110,19 +110,19 @@ describe("InteractiveMode extension changelog", () => {
 		rmSync(tempDir, { recursive: true, force: true });
 	});
 
-	test("records the version on first launch without showing the changelog", () => {
+	test("records the version on first launch without showing the changelog", async () => {
 		writePackage("1.0.0");
 
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 		expect(settingsManager.getExtensionChangelogVersion(getSourcePackageKey(sourceInfo))).toBe("1.0.0");
 	});
 
-	test("shows entries newer than the last seen version, headed by package name", () => {
+	test("shows entries newer than the last seen version, headed by package name", async () => {
 		writePackage("1.0.0");
-		display();
+		await display();
 		writePackage("1.2.0");
 
-		expect(display()).toEqual([
+		expect(await display()).toEqual([
 			{
 				name: "pi-demo-extension",
 				version: "1.2.0",
@@ -131,48 +131,48 @@ describe("InteractiveMode extension changelog", () => {
 			},
 		]);
 		expect(settingsManager.getExtensionChangelogVersion(getSourcePackageKey(sourceInfo))).toBe("1.2.0");
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 	});
 
 	// #11703
-	test("does not repeat entries for a prerelease version", () => {
+	test("does not repeat entries for a prerelease version", async () => {
 		writePackage("1.0.0");
-		display();
+		await display();
 		writePackage("1.2.0-20261020.7");
 
-		expect(display()).toHaveLength(1);
-		expect(display()).toEqual([]);
+		expect(await display()).toHaveLength(1);
+		expect(await display()).toEqual([]);
 	});
 
-	test("shows nothing for an unreadable last seen version and records the current one", () => {
+	test("shows nothing for an unreadable last seen version and records the current one", async () => {
 		const key = getSourcePackageKey(sourceInfo);
 		settingsManager.setExtensionChangelogVersion(key, "latest");
 		writePackage("1.0.0");
 
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 		expect(settingsManager.getExtensionChangelogVersion(key)).toBe("1.0.0");
 
 		writePackage("1.2.0");
-		expect(display()).toHaveLength(1);
+		expect(await display()).toHaveLength(1);
 	});
 
-	test("skips resumed sessions", () => {
+	test("skips resumed sessions", async () => {
 		writePackage("1.0.0");
-		display();
+		await display();
 		writePackage("1.2.0");
 		messages.push({ role: "user", content: "hi" });
 
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 		expect(settingsManager.getExtensionChangelogVersion(getSourcePackageKey(sourceInfo))).toBe("1.0.0");
 	});
 
-	test("ignores non-package extensions and packages without a changelog", () => {
+	test("ignores non-package extensions and packages without a changelog", async () => {
 		writePackage("1.0.0");
 		sourceInfo = { ...sourceInfo, origin: "top-level" };
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 
 		sourceInfo = { ...sourceInfo, origin: "package", changelogPath: undefined };
-		expect(display()).toEqual([]);
+		expect(await display()).toEqual([]);
 		expect(settingsManager.getExtensionChangelogVersion(getSourcePackageKey(sourceInfo))).toBeUndefined();
 	});
 });

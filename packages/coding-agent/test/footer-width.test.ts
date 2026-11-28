@@ -1,7 +1,11 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { Usage } from "@earendil-works/pi-ai/compat";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../src/core/usage-totals.ts";
+import { findLatestResponse } from "../src/core/virtual-models.ts";
 import { FooterComponent, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
@@ -64,15 +68,23 @@ function createSession(options: {
 		});
 	}
 
+	const model = {
+		id: options.modelId ?? "test-model",
+		provider: options.provider ?? "test",
+		contextWindow: 200_000,
+		reasoning: options.reasoning ?? false,
+	};
+
 	const session = {
-		state: {
-			model: {
-				id: options.modelId ?? "test-model",
-				provider: options.provider ?? "test",
-				contextWindow: 200_000,
-				reasoning: options.reasoning ?? false,
-			},
-			thinkingLevel: options.thinkingLevel ?? "off",
+		// AgentSession exposes model and thinking level as accessors, not through `state`.
+		get model() {
+			return model;
+		},
+		get thinkingLevel() {
+			return options.thinkingLevel ?? "off";
+		},
+		get routedModel() {
+			return options.routedModel;
 		},
 		sessionManager: {
 			getEntries: () => entries,
@@ -82,8 +94,28 @@ function createSession(options: {
 			getSessionName: () => options.sessionName,
 			getCwd: () => "/tmp/project",
 		},
-		getContextUsage: () => ({ contextWindow: 200_000, percent: 12.3 }),
-		routedModel: options.routedModel,
+		// Synchronous snapshot methods the footer renders; totals and cache hit rate read the entries built above.
+		getUsageTotals(): UsageTotals {
+			const totals = createUsageTotals();
+			for (const entry of entries) {
+				if (entry.type === "message") {
+					const message = entry.message as { usage?: Usage };
+					if (message.usage) addUsageToTotals(totals, message.usage);
+				} else if (entry.usage) {
+					addUsageToTotals(totals, entry.usage as Usage);
+				}
+			}
+			return totals;
+		},
+		getContextUsageSnapshot: () => ({ tokens: 24_600, contextWindow: 200_000, percent: 12.3 }),
+		getLatestCacheHitRate(): number | undefined {
+			const messages = entries.flatMap((entry) => (entry.type === "message" ? [entry.message] : []));
+			const latest = findLatestResponse(messages as unknown as AgentMessage[]);
+			if (!latest) return undefined;
+			const { input, cacheRead, cacheWrite } = latest.usage;
+			const promptTokens = input + cacheRead + cacheWrite;
+			return promptTokens > 0 ? (cacheRead / promptTokens) * 100 : undefined;
+		},
 		modelRuntime: {
 			isUsingSubscription: () => options.usingSubscription ?? false,
 		},
