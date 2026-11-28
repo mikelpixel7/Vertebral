@@ -1,0 +1,84 @@
+// Bridges coding-agent extension hooks, prompt sections, and prepareLoadout wraps into durable's registry.
+import type { Context } from "@earendil-works/chord/context";
+import type { Message } from "@earendil-works/pi-ai";
+import {
+	defineExtension,
+	type Extension,
+	GenerationTask,
+	hook,
+	type JsonObject,
+	section,
+	type ToolExecutionResult,
+	type ToolHookCall,
+	ToolTask,
+	type Wrap,
+	wrapSection,
+} from "@earendil-works/pi-durable";
+
+export const HOOKS_BRIDGE_EXTENSION = "pi-coding-agent-hooks";
+
+export interface DurableHooksBridge {
+	/** Structured system prompt sections to render into durable SystemEntry patches. */
+	readonly sections: Readonly<Record<string, string>>;
+	/** Tool description overrides produced by extension `prepareLoadout` hooks. */
+	readonly preparedToolDescriptions: ReadonlyMap<string, string>;
+	/** Suppress durable's built-in `codemode` section when pi's own codemode extension owns codemode presentation. */
+	readonly suppressDurableCodemodeSection: boolean;
+	/** Run `context`/`context_with_system`, hidden declaration filtering, and forced prompt projection. */
+	beforeRequest(messages: readonly Message[], context: Context): Promise<readonly Message[]>;
+	/** Run `before_provider_request` extension handlers. */
+	beforeProviderRequest(payload: unknown): Promise<unknown>;
+	/** Run `tool_call` extension handlers before durable commits tool intent. */
+	beforeTool(call: ToolHookCall, context: Context): Promise<{ arguments?: JsonObject; block?: string } | undefined>;
+	/** Run `tool_result` extension handlers and image normalization before durable commits the result. */
+	afterTool(
+		call: ToolHookCall,
+		result: ToolExecutionResult,
+		context: Context,
+	): Promise<ToolExecutionResult | undefined>;
+}
+
+/** Build the durable extension that bridges pi's hooks, system prompt sections, and prepareLoadout wraps. */
+export function createDurableHooksExtension(bridge: DurableHooksBridge): Extension {
+	const promptSections = Object.entries(bridge.sections).map(([key, text]) =>
+		section(key, () => text, { tag: false }),
+	);
+	const wraps: Wrap[] = [
+		// Durable's built-in codemode extension always declares a `codemode` section; suppress it unless
+		// the `codemode` tool is offered and pi's own codemode extension is not managing presentation.
+		wrapSection("codemode", (base) => ({
+			...base,
+			render: (input, context) =>
+				!bridge.suppressDurableCodemodeSection && input.agent.tools.some((tool) => tool.name === "codemode")
+					? base.render(input, context)
+					: undefined,
+		})),
+	];
+	for (const [toolName, description] of bridge.preparedToolDescriptions) {
+		wraps.push({
+			kind: "tool",
+			tool: toolName,
+			wrap: (tool) => ({ ...tool, description }),
+		});
+	}
+
+	return defineExtension({
+		name: HOOKS_BRIDGE_EXTENSION,
+		sections: promptSections,
+		wraps,
+		hooks: [
+			hook(GenerationTask, {
+				beforeRequest: async ({ messages }, _api, context) => ({
+					messages: await bridge.beforeRequest(messages, context),
+				}),
+				beforeProviderRequest: async ({ payload }) => ({
+					payload: await bridge.beforeProviderRequest(payload),
+				}),
+			}),
+			hook(ToolTask, {
+				beforeTool: (call, _api, context) => bridge.beforeTool(call, context),
+				afterTool: (call, result, _api, context) => bridge.afterTool(call, result, context),
+			}),
+		],
+	});
+}

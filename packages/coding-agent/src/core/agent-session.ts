@@ -15,8 +15,8 @@
 
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { BACKGROUND_CONTEXT, withCancel } from "@earendil-works/chord/context";
-import { copyJson } from "@earendil-works/chord/json";
+import { BACKGROUND_CONTEXT, type Context, withCancel } from "@earendil-works/chord/context";
+import { copyJson, type JsonValue } from "@earendil-works/chord/json";
 import {
 	type AfterToolCallContext,
 	type AfterToolCallResult,
@@ -40,6 +40,7 @@ import type {
 	AssistantMessage,
 	AuthResult,
 	ImageContent,
+	Message,
 	Model,
 	ProviderHeaders,
 	SystemMessage,
@@ -65,7 +66,10 @@ import {
 	ConversationBusy,
 	type Cursor,
 	type InputSubmissionDraft,
+	type JsonObject,
 	type RunFailure,
+	type ToolExecutionResult,
+	type ToolHookCall,
 	type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
@@ -92,11 +96,13 @@ import {
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { CUSTOM_ENTRY_KIND, projectEntriesToMessages, publishMirrorAdvance, runTransition } from "./durable/events.ts";
+import { createDurableHooksExtension } from "./durable/hooks.ts";
 import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
 	type AgentActivityOutcome,
+	type BeforeAgentStartEventResult,
 	type BoundaryContextPreview,
 	type ContextUsage,
 	type ExecuteToolOptions,
@@ -519,6 +525,22 @@ export class AgentSession {
 	/** Writer-only batching of in-flight active tool names for synchronous registration loops; never read by getters. */
 	private _pendingDurableActiveToolNames?: string[];
 	private _suppressInitialDurableLoadout = false;
+	/** Tool description overrides produced by extension `prepareLoadout` hooks, bridged as durable tool wraps. */
+	private _preparedToolDescriptions: Map<string, string> = new Map();
+	/** Decisions captured in durable's `beforeTool` for blocked calls so `afterTool` applies exact reason and terminate control. */
+	private readonly _blockedToolDecisions = new Map<string, { reason: string; terminate?: boolean }>();
+	/** Call IDs terminated by a blocking `tool_call` handler so `tool_execution_end` exposes `result.terminate = true`. */
+	private readonly _terminatedToolCallIds = new Set<string>();
+	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
+	private _durableEventQueue: Promise<void> = Promise.resolve();
+	private _durableEventPending = 0;
+	private _emittingAgentSettled = false;
+	private _deferredSettledActions: Array<() => Promise<void>> = [];
+	/** Guard state while `before_agent_start` runs before durable admission. */
+	private _beforeAgentStartActive = false;
+	private _beforeAgentStartAborted = false;
+	private _beforeAgentStartDone?: Promise<void>;
+	private _pendingPreStartWrites: Array<{ appMessage: CustomMessage<unknown>; done: PromiseWithResolvers<void> }> = [];
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
 
 	// Tool registry for extension getTools/setTools
@@ -599,11 +621,14 @@ export class AgentSession {
 			if (ended) {
 				if (this.runFailure?.reason === "aborted") this._runCancellation?.cancel();
 				this._runCancellation = undefined;
-				if (!replaced)
+				if (!replaced) {
+					this._runSystemPromptOptions = undefined;
+					this._syncDurableBridge(host);
 					queueMicrotask(() => {
 						if (this._durable === host && !host.mirror.ended && !this.isStreaming)
 							this._flushPendingBashMessages();
 					});
+				}
 			}
 			if (started) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
 			publishMirrorAdvance(
@@ -612,12 +637,405 @@ export class AgentSession {
 					// The legacy fork/resume UI still selects SessionManager entry IDs. Keep its
 					// transcript fed without sending mutable legacy messages back into durable.
 					if (event.type === "message_end") this._persistDurableMessageForLegacyHistory(event.message);
-					this._emit(event);
+					this._dispatchDurableEvent(event);
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 			);
 		});
 		if (host.mirror.live?.run) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
+	}
+
+	/** Install or update the durable bridge extension carrying hooks, prompt sections, and prepareLoadout wraps. */
+	private _syncDurableBridge(host: DurableHost | undefined = this._durable): void {
+		if (!host || !this._baseSystemPromptOptions) return;
+		const options = this._runSystemPromptOptions ?? this._baseSystemPromptOptions;
+		const sections = buildSystemPromptSections(options);
+		host.registry.install(
+			createDurableHooksExtension({
+				sections,
+				preparedToolDescriptions: this._preparedToolDescriptions,
+				suppressDurableCodemodeSection: this._toolDefinitions.has("codemode"),
+				beforeRequest: (messages, context) => this._durableBeforeRequest(messages, context),
+				beforeProviderRequest: (payload) => this._durableBeforeProviderRequest(payload),
+				beforeTool: (call, context) => this._durableBeforeTool(call, context),
+				afterTool: (call, result, context) => this._durableAfterTool(call, result, context),
+			}),
+		);
+	}
+
+	private async _durableBeforeRequest(messages: readonly Message[], _context: Context): Promise<readonly Message[]> {
+		let current: AgentMessage[] = [...messages];
+		const runner = this._extensionRunner;
+		if (runner.hasHandlers("context") || runner.hasHandlers("context_with_system")) {
+			const transformed = await runner.emitContext(current);
+			// D3 design gate: durable's beforeRequest carries LLM Message[] only.
+			// Never silently drop a non-LLM custom message returned by a context handler.
+			const unsupported = transformed.find(
+				(message) =>
+					message.role !== "system" &&
+					message.role !== "user" &&
+					message.role !== "assistant" &&
+					message.role !== "toolResult",
+			);
+			if (unsupported) {
+				runner.emitError({
+					extensionPath: "<durable-hooks>",
+					event: "context",
+					error: `Durable beforeRequest cannot carry custom message role "${unsupported.role}" (D3 design gate)`,
+				});
+			} else {
+				current = transformed;
+			}
+		}
+
+		const hidden = this._hiddenDeclarations;
+		if (hidden.size > 0) {
+			current = current.map((message) => {
+				if (message.role !== "system" || (!message.toolsAdded && !message.toolsRemoved)) return message;
+				const { toolsAdded, toolsRemoved, ...rest } = message;
+				const added = toolsAdded?.filter((tool) => !hidden.has(tool.name)) ?? [];
+				const removed = toolsRemoved?.filter((tool) => !hidden.has(tool.name)) ?? [];
+				return {
+					...rest,
+					...(added.length > 0 ? { toolsAdded: added } : {}),
+					...(removed.length > 0 ? { toolsRemoved: removed } : {}),
+				};
+			});
+		}
+
+		const forced = this._runSystemPromptOptions?.forceSystemPrompt;
+		if (forced !== undefined) {
+			const replayed = getCurrentSystemMessage(current);
+			const head: SystemMessage = {
+				role: "system",
+				content: forced,
+				...(replayed?.toolsAdded ? { toolsAdded: replayed.toolsAdded } : {}),
+				timestamp: replayed?.timestamp ?? Date.now(),
+			};
+			current = [head, ...current.filter((message) => message.role !== "system")];
+		}
+
+		return current as Message[];
+	}
+
+	private async _durableBeforeProviderRequest(payload: unknown): Promise<unknown> {
+		const runner = this._extensionRunner;
+		if (!runner.hasHandlers("before_provider_request")) return payload;
+		return runner.emitBeforeProviderRequest(payload);
+	}
+
+	private async _durableBeforeTool(
+		call: ToolHookCall,
+		_context: Context,
+	): Promise<{ arguments?: JsonObject; block?: string } | undefined> {
+		// Wait for any in-flight lifecycle extension events (e.g., assistant message_end) before firing tool_call.
+		await this._durableEventQueue;
+		const runner = this._extensionRunner;
+		if (!runner.hasHandlers("tool_call")) return undefined;
+
+		let result: BeforeToolCallResult | undefined;
+		try {
+			result = await runner.emitToolCall({
+				type: "tool_call",
+				toolName: call.name,
+				toolCallId: call.id,
+				...(call.parent ? { parentToolCallId: call.parent.callId } : {}),
+				input: call.arguments as Record<string, unknown>,
+			});
+		} catch (err) {
+			if (err instanceof Error) throw err;
+			throw new Error(`Extension failed, blocking execution: ${String(err)}`);
+		}
+
+		if (result?.block) {
+			const reason = result.reason || "Tool execution was blocked";
+			this._blockedToolDecisions.set(call.id, { reason, terminate: result.terminate });
+			return { block: reason };
+		}
+
+		// Commit any loadout or server tool registrations triggered inside tool_call (e.g. MCP waitForServers).
+		await this.flushDurableConfig();
+		return undefined;
+	}
+
+	private async _durableAfterTool(
+		call: ToolHookCall,
+		result: ToolExecutionResult,
+		_context: Context,
+	): Promise<ToolExecutionResult | undefined> {
+		const diagnostics = result.diagnostics ?? [];
+		if (diagnostics.some((diagnostic) => diagnostic.code === "blocked")) {
+			const decision = this._blockedToolDecisions.get(call.id);
+			this._blockedToolDecisions.delete(call.id);
+			if (!decision) return undefined;
+			if (decision.terminate) this._terminatedToolCallIds.add(call.id);
+			return {
+				...result,
+				output: [{ type: "text", text: decision.reason }],
+				diagnostics: diagnostics.filter((diagnostic) => diagnostic.code !== "blocked"),
+				...(decision.terminate ? { control: { ...result.control, terminate: true } } : {}),
+			};
+		}
+
+		// Harness rejections (unoffered/invalid/aborted/interrupted) never executed the tool and skip tool_result hooks.
+		if (
+			diagnostics.some(
+				(diagnostic) =>
+					diagnostic.code === "tool_unavailable" ||
+					diagnostic.code === "invalid_arguments" ||
+					diagnostic.code === "aborted" ||
+					diagnostic.code === "abandoned" ||
+					diagnostic.code === "interrupted" ||
+					diagnostic.code === "restart_limit",
+			)
+		) {
+			return undefined;
+		}
+
+		const content: (TextContent | ImageContent)[] =
+			result.output && result.output.length > 0
+				? [...result.output]
+				: result.isError && diagnostics.length > 0
+					? [{ type: "text", text: diagnostics.map((diagnostic) => diagnostic.message).join("\n") }]
+					: [];
+
+		const runner = this._extensionRunner;
+		const hookResult = runner.hasHandlers("tool_result")
+			? await runner.emitToolResult({
+					type: "tool_result",
+					toolName: call.name,
+					toolCallId: call.id,
+					...(call.parent ? { parentToolCallId: call.parent.callId } : {}),
+					input: call.arguments as Record<string, unknown>,
+					content,
+					details: result.details,
+					...(result.structuredOutput === undefined ? {} : { structuredContent: result.structuredOutput }),
+					isError: result.isError === true,
+					usage: result.usage,
+				})
+			: undefined;
+
+		const nextContent = hookResult?.content ?? content;
+		const resizeOptions = this._limitsModel()?.inputLimits?.images?.resize;
+		const normalizedContent = await normalizeToolResultImages(nextContent, {
+			autoResizeImages: this.settingsManager.getImageAutoResize(),
+			...(resizeOptions ? { resizeOptions } : {}),
+		});
+
+		if (!hookResult && normalizedContent === content) return undefined;
+
+		const nextDetails = hookResult?.details !== undefined ? this._toDurableJson(hookResult.details) : result.details;
+		const nextStructured =
+			hookResult !== undefined
+				? hookResult.structuredContent === undefined
+					? undefined
+					: this._toDurableJson(hookResult.structuredContent)
+				: result.structuredOutput;
+
+		return {
+			...result,
+			output: normalizedContent,
+			details: nextDetails,
+			structuredOutput: nextStructured,
+			isError: hookResult?.isError ?? result.isError,
+			usage: hookResult?.usage ?? result.usage,
+		};
+	}
+
+	private _toDurableJson(value: unknown): JsonValue | undefined {
+		if (value === undefined) return undefined;
+		try {
+			return copyJson(value, { omitUndefinedProperties: true });
+		} catch {
+			return undefined;
+		}
+	}
+
+	private _hasDurableExtensionHandlers(event: AgentSessionEvent): boolean {
+		const runner = this._extensionRunner;
+		switch (event.type) {
+			case "agent_start":
+			case "agent_end":
+			case "agent_settled":
+			case "turn_start":
+			case "turn_end":
+			case "message_start":
+			case "message_update":
+			case "message_end":
+			case "tool_execution_start":
+			case "tool_execution_update":
+			case "tool_execution_end":
+				return runner.hasHandlers(event.type);
+			default:
+				return false;
+		}
+	}
+
+	/** Emit durable-sourced events to extensions before public subscribers, preserving strict order. */
+	private _dispatchDurableEvent(event: AgentSessionEvent): void {
+		const enriched =
+			event.type === "tool_execution_end" && this._terminatedToolCallIds.delete(event.toolCallId)
+				? {
+						...event,
+						result:
+							event.result && typeof event.result === "object"
+								? { ...event.result, terminate: true }
+								: { content: [], terminate: true },
+					}
+				: event;
+
+		if (this._durableEventPending === 0 && !this._hasDurableExtensionHandlers(enriched)) {
+			if (enriched.type === "agent_start") this._turnIndex = 0;
+			else if (enriched.type === "turn_end") this._turnIndex++;
+			this._emit(enriched);
+			return;
+		}
+
+		this._durableEventPending++;
+		const task = this._durableEventQueue
+			.catch(() => {})
+			.then(async () => {
+				const forwarded = await this._emitDurableExtensionEvent(enriched);
+				this._emit(forwarded);
+				if (enriched.type === "agent_settled") {
+					await this._runDeferredSettledActions();
+				}
+			})
+			.finally(() => {
+				this._durableEventPending--;
+			});
+		this._durableEventQueue = task.catch(() => {});
+	}
+
+	private async _emitDurableExtensionEvent(event: AgentSessionEvent): Promise<AgentSessionEvent> {
+		if (event.type === "agent_start") {
+			this._turnIndex = 0;
+			await this._extensionRunner.emit({ type: "agent_start" });
+			return event;
+		}
+		if (event.type === "agent_end") {
+			await this._extensionRunner.emit({ type: "agent_end", messages: event.messages });
+			return event;
+		}
+		if (event.type === "agent_settled") {
+			this._emittingAgentSettled = true;
+			try {
+				await this._extensionRunner.emit({ type: "agent_settled", aborted: event.aborted });
+			} finally {
+				this._emittingAgentSettled = false;
+			}
+			return event;
+		}
+		if (event.type === "turn_start") {
+			const extensionEvent: TurnStartEvent = {
+				type: "turn_start",
+				turnIndex: this._turnIndex,
+				timestamp: Date.now(),
+			};
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		if (event.type === "turn_end") {
+			if (event.message.role === "assistant" && this._extensionRunner.hasHandlers("turn_end")) {
+				const outcome: AgentActivityOutcome =
+					event.message.stopReason === "aborted"
+						? "aborted"
+						: event.message.stopReason === "error"
+							? "error"
+							: "completed";
+				this._lastActivityOutcome = outcome;
+				const messageEntryId = this._findPersistedMessageEntryId(event.message) ?? "";
+				const toolResultEntryIds = event.toolResults.flatMap((result) => {
+					const entryId = this._findPersistedMessageEntryId(result);
+					return entryId ? [entryId] : [];
+				});
+				await this._extensionRunner.emitBoundary(
+					{
+						type: "turn_end",
+						turnIndex: this._turnIndex,
+						message: event.message,
+						toolResults: event.toolResults,
+						messageEntryId,
+						toolResultEntryIds,
+						outcome,
+					},
+					(entries) => this._buildBoundaryContext(entries, "turn_end"),
+				);
+			}
+			this._turnIndex++;
+			return event;
+		}
+		if (event.type === "message_start") {
+			const extensionEvent: MessageStartEvent = { type: "message_start", message: event.message };
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		if (event.type === "message_update") {
+			const extensionEvent: MessageUpdateEvent = {
+				type: "message_update",
+				message: event.message,
+				assistantMessageEvent: event.assistantMessageEvent,
+			};
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		if (event.type === "message_end") {
+			const extensionEvent: MessageEndEvent = { type: "message_end", message: event.message };
+			const replacement = await this._extensionRunner.emitMessageEnd(extensionEvent);
+			if (!replacement) return event;
+			const normalized =
+				(replacement.role === "user" ||
+					replacement.role === "assistant" ||
+					replacement.role === "toolResult" ||
+					replacement.role === "custom") &&
+				replacement.content == null
+					? ({ ...replacement, content: [] } as AgentMessage)
+					: replacement;
+			// Never mutate durable's committed ConversationView message object in place.
+			return { ...event, message: normalized };
+		}
+		if (event.type === "tool_execution_start") {
+			const extensionEvent: ToolExecutionStartEvent = {
+				type: "tool_execution_start",
+				toolCallId: event.toolCallId,
+				toolName: event.toolName,
+				args: event.args,
+			};
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		if (event.type === "tool_execution_update") {
+			const extensionEvent: ToolExecutionUpdateEvent = {
+				type: "tool_execution_update",
+				toolCallId: event.toolCallId,
+				toolName: event.toolName,
+				args: event.args,
+				partialResult: event.partialResult,
+			};
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		if (event.type === "tool_execution_end") {
+			const extensionEvent: ToolExecutionEndEvent = {
+				type: "tool_execution_end",
+				toolCallId: event.toolCallId,
+				toolName: event.toolName,
+				result: event.result,
+				isError: event.isError,
+				...(event.durationMs === undefined ? {} : { durationMs: event.durationMs }),
+			};
+			await this._extensionRunner.emit(extensionEvent);
+			return event;
+		}
+		return event;
+	}
+
+	private async _runDeferredSettledActions(): Promise<void> {
+		if (this._deferredSettledActions.length === 0) return;
+		const actions = this._deferredSettledActions.splice(0);
+		for (const action of actions) {
+			await action();
+		}
 	}
 
 	get modelRuntime(): ModelRuntime {
@@ -1605,7 +2023,7 @@ export class AgentSession {
 
 	/** Whether the session has no active agent run, compaction, branch summary, retry, or queued continuation. */
 	get isIdle(): boolean {
-		return !this.isStreaming && !this.isCompacting;
+		return !this.isStreaming && !this._beforeAgentStartActive && !this.isCompacting;
 	}
 
 	/** Current effective system prompt, including changes not yet sent to the model. */
@@ -1755,6 +2173,7 @@ export class AgentSession {
 			return entry?.definition.prepareLoadout ? [entry] : [];
 		});
 		const hidden = new Set<string>();
+		const descriptions = new Map<string, string>();
 		let declared = tools;
 		if (hooks.length > 0) {
 			const loadout: ToolLoadout = {
@@ -1765,7 +2184,6 @@ export class AgentSession {
 				getNamespace: (name) => this._toolDefinitions.get(name)?.definition.namespace,
 				getPromptGuidelines: (name) => this._toolPromptGuidelines.get(name) ?? [],
 			};
-			const descriptions = new Map<string, string>();
 			for (const { definition, sourceInfo } of hooks) {
 				try {
 					const changes = definition.prepareLoadout?.(loadout);
@@ -1788,7 +2206,9 @@ export class AgentSession {
 			});
 		}
 		this._hiddenDeclarations = hidden;
+		this._preparedToolDescriptions = descriptions;
 		if (this._durable) {
+			this._syncDurableBridge();
 			if (!this._suppressInitialDurableLoadout) {
 				const activeNames = tools.map((tool) => tool.name);
 				const enabledNames = new Set(activeNames);
@@ -1943,6 +2363,22 @@ export class AgentSession {
 			toolSnippets,
 			toolGuidelines: Object.fromEntries(this._toolPromptGuidelines),
 		});
+		if (this._runSystemPromptOptions) {
+			this._runSystemPromptOptions = normalizeBuildSystemPromptOptions({
+				...this._runSystemPromptOptions,
+				selectedTools: validToolNames,
+				hiddenTools: [...this._hiddenDeclarations],
+				toolSnippets: {
+					...this._baseSystemPromptOptions.toolSnippets,
+					...this._runSystemPromptOptions.toolSnippets,
+				},
+				toolGuidelines: {
+					...this._baseSystemPromptOptions.toolGuidelines,
+					...this._runSystemPromptOptions.toolGuidelines,
+				},
+			});
+		}
+		this._syncDurableBridge();
 	}
 
 	/**
@@ -2120,6 +2556,7 @@ export class AgentSession {
 				this._durable = reopened;
 				this._durableId = id;
 				this._syncDurableExtensionTools(reopened);
+				this._syncDurableBridge(reopened);
 				if (previousModel) reopened.setSelectedModel(previousModel);
 				if (previousAgent) {
 					const byName = new Map<string, ToolRegistration>();
@@ -2234,6 +2671,17 @@ export class AgentSession {
 				"Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.",
 			);
 		}
+		if (this._emittingAgentSettled && !this.isStreaming) {
+			const deferred = Promise.withResolvers<PromptDisposition>();
+			this._deferredSettledActions.push(async () => {
+				try {
+					deferred.resolve(await this.prompt(text, options));
+				} catch (error) {
+					deferred.reject(error);
+				}
+			});
+			return deferred.promise;
+		}
 		this._promptPreflightCount++;
 		try {
 			const input = await this._runInputHandlers(
@@ -2260,7 +2708,21 @@ export class AgentSession {
 			const prompt = expand
 				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
 				: input.text;
-			const queued = await this._submitInput(prompt, input.images, options?.streamingBehavior ?? "followUp");
+			const whenBusy = options?.streamingBehavior ?? "followUp";
+			if (!this.isStreaming && !this._beforeAgentStartActive) {
+				let queued: boolean | undefined;
+				const { aborted } = await this._runWithBeforeAgentStart(
+					{ messageType: "user", prompt, images: input.images },
+					async (beforeMessages) => {
+						await this._writeCustomMessagesToDurable(beforeMessages);
+						await this._flushPendingPreStartWrites();
+						queued = await this._submitInput(prompt, input.images, whenBusy);
+					},
+				);
+				if (aborted) return respond("handled");
+				return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
+			}
+			const queued = await this._submitInput(prompt, input.images, whenBusy);
 			return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
 		} catch (error) {
 			if (error instanceof ConversationBusy) {
@@ -2272,6 +2734,118 @@ export class AgentSession {
 			throw error;
 		} finally {
 			this._promptPreflightCount--;
+		}
+	}
+
+	private async _runWithBeforeAgentStart(
+		trigger: Parameters<ExtensionRunner["emitBeforeAgentStart"]>[0],
+		submitAfterStart: (messages: NonNullable<BeforeAgentStartEventResult["message"]>[]) => Promise<void>,
+	): Promise<{ aborted: boolean }> {
+		if (!this._extensionRunner.hasHandlers("before_agent_start")) {
+			this._runSystemPromptOptions = normalizeBuildSystemPromptOptions(this._baseSystemPromptOptions);
+			this._syncDurableBridge();
+			this._pendingToolNames.clear();
+			await submitAfterStart([]);
+			return { aborted: false };
+		}
+
+		this._beforeAgentStartActive = true;
+		this._beforeAgentStartAborted = false;
+		const done = Promise.withResolvers<void>();
+		this._beforeAgentStartDone = done.promise;
+		try {
+			const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;
+			const result = await this._extensionRunner.emitBeforeAgentStart(trigger, this._baseSystemPromptOptions);
+			if (this._beforeAgentStartAborted) {
+				this._runSystemPromptOptions = undefined;
+				this._syncDurableBridge();
+				for (const pending of this._pendingPreStartWrites.splice(0)) pending.done.resolve();
+				return { aborted: true };
+			}
+			const handlerEditedTools =
+				result.systemPromptOptions.selectedTools.length !== selectedToolsBefore.length ||
+				result.systemPromptOptions.selectedTools.some((name, index) => name !== selectedToolsBefore[index]);
+			if (handlerEditedTools) {
+				result.systemPromptOptions.selectedTools = this._applyToolLoadout(
+					result.systemPromptOptions.selectedTools,
+				).map((tool) => tool.name);
+			} else {
+				const liveActive = this._durable ? this._currentWriterActiveToolNames() : this.getActiveToolNames();
+				result.systemPromptOptions.selectedTools =
+					liveActive.length > 0 || !this._durable ? liveActive : this.getActiveToolNames();
+			}
+			result.systemPromptOptions.hiddenTools = [...this._hiddenDeclarations];
+			this._runSystemPromptOptions = result.systemPromptOptions;
+			this._syncDurableBridge();
+			// Commit any model, thinking level, or tool loadout changes triggered inside before_agent_start.
+			await this.flushDurableConfig();
+			this._pendingToolNames.clear();
+			await submitAfterStart(result.messages);
+			return { aborted: false };
+		} catch (error) {
+			this._runSystemPromptOptions = undefined;
+			this._syncDurableBridge();
+			for (const pending of this._pendingPreStartWrites.splice(0)) pending.done.reject(error);
+			throw error;
+		} finally {
+			this._beforeAgentStartActive = false;
+			this._beforeAgentStartDone = undefined;
+			done.resolve();
+		}
+	}
+
+	private async _writeCustomMessagesToDurable(
+		messages: readonly NonNullable<BeforeAgentStartEventResult["message"]>[],
+	): Promise<void> {
+		if (messages.length === 0) return;
+		await this._withCurrentDurable(async ({ conversation }) => {
+			for (const message of messages) {
+				const appMessage: CustomMessage<unknown> = {
+					role: "custom",
+					customType: message.customType,
+					content: message.content ?? [],
+					display: message.display,
+					details: message.details,
+					timestamp: Date.now(),
+				};
+				await conversation.submit(
+					{
+						type: "write",
+						entry: {
+							kind: CUSTOM_ENTRY_KIND,
+							data: copyJson(appMessage, { omitUndefinedProperties: true }),
+							model: convertToLlm([appMessage]),
+						},
+					},
+					BACKGROUND_CONTEXT,
+				);
+			}
+		});
+	}
+
+	private async _flushPendingPreStartWrites(): Promise<void> {
+		const pending = this._pendingPreStartWrites.splice(0);
+		if (pending.length === 0) return;
+		try {
+			await this._withCurrentDurable(async ({ conversation }) => {
+				for (const item of pending) {
+					await conversation.submit(
+						{
+							type: "write",
+							entry: {
+								kind: CUSTOM_ENTRY_KIND,
+								data: copyJson(item.appMessage, { omitUndefinedProperties: true }),
+								model: convertToLlm([item.appMessage]),
+							},
+						},
+						BACKGROUND_CONTEXT,
+					);
+				}
+			});
+			for (const item of pending) item.done.resolve();
+		} catch (error) {
+			for (const item of pending) item.done.reject(error);
+			throw error;
 		}
 	}
 
@@ -2454,8 +3028,52 @@ export class AgentSession {
 			details: message.details,
 			timestamp: Date.now(),
 		} satisfies CustomMessage<T>;
+		if (this._beforeAgentStartActive) {
+			const done = Promise.withResolvers<void>();
+			this._pendingPreStartWrites.push({ appMessage, done });
+			return done.promise;
+		}
+		const triggerWhenIdle = options?.triggerTurn === true && options.deliverAs !== "nextTurn" && !this.isStreaming;
+		if (this._emittingAgentSettled && triggerWhenIdle) {
+			const deferred = Promise.withResolvers<void>();
+			this._deferredSettledActions.push(async () => {
+				try {
+					await this.sendCustomMessage(message, options);
+					deferred.resolve();
+				} catch (error) {
+					deferred.reject(error);
+				}
+			});
+			return deferred.promise;
+		}
+		if (triggerWhenIdle) {
+			await this._runWithBeforeAgentStart({ messageType: "custom", message: appMessage }, async (beforeMessages) => {
+				await this._withCurrentDurable(async ({ conversation }) => {
+					await conversation.submit(
+						{
+							type: "write",
+							entry: {
+								kind: CUSTOM_ENTRY_KIND,
+								data: copyJson(appMessage, { omitUndefinedProperties: true }),
+								model: convertToLlm([appMessage]),
+							},
+						},
+						BACKGROUND_CONTEXT,
+					);
+				});
+				await this._writeCustomMessagesToDurable(beforeMessages);
+				await this._flushPendingPreStartWrites();
+				await this._withCurrentDurable(async ({ conversation }) => {
+					try {
+						await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+					} catch (error) {
+						if (!(error instanceof ConversationBusy)) throw error;
+					}
+				});
+			});
+			return;
+		}
 		await this._withCurrentDurable(async ({ conversation }) => {
-			const triggerWhenIdle = options?.triggerTurn === true && options.deliverAs !== "nextTurn" && !this.isStreaming;
 			await conversation.submit(
 				{
 					type: "write",
@@ -2467,13 +3085,6 @@ export class AgentSession {
 				},
 				BACKGROUND_CONTEXT,
 			);
-			if (triggerWhenIdle) {
-				try {
-					await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
-				} catch (error) {
-					if (!(error instanceof ConversationBusy)) throw error;
-				}
-			}
 		});
 	}
 
@@ -2562,23 +3173,45 @@ export class AgentSession {
 	 * Abort current operation and wait for agent to become idle.
 	 */
 	async abort(): Promise<void> {
+		if (this._beforeAgentStartActive) {
+			this._beforeAgentStartAborted = true;
+		}
 		this._runCancellation?.cancel();
 		this.abortRetry();
 		this.abortCompaction();
 		this.abortBranchSummary();
+		if (this._beforeAgentStartDone) {
+			await this._beforeAgentStartDone;
+		}
 		await this._durable?.conversation.abort(BACKGROUND_CONTEXT);
 		await this.waitForIdle();
 	}
 
 	async waitForIdle(): Promise<void> {
-		await this._durable?.conversation.waitForIdle(BACKGROUND_CONTEXT);
-		// The parked branch-summary and legacy manual compaction paths still own their controllers.
-		if (
-			this._compactionAbortController ||
-			this._autoCompactionAbortController ||
-			this._branchSummaryAbortController
-		) {
-			await this._getIdleWaitPromise();
+		while (true) {
+			if (this._beforeAgentStartDone) {
+				await this._beforeAgentStartDone;
+			}
+			await this._durable?.conversation.waitForIdle(BACKGROUND_CONTEXT);
+			await this._durableEventQueue;
+			// The parked branch-summary and legacy manual compaction paths still own their controllers.
+			if (
+				this._compactionAbortController ||
+				this._autoCompactionAbortController ||
+				this._branchSummaryAbortController
+			) {
+				await this._getIdleWaitPromise();
+			}
+			if (
+				!this._beforeAgentStartActive &&
+				!this.isStreaming &&
+				this._durableEventPending === 0 &&
+				!this._compactionAbortController &&
+				!this._autoCompactionAbortController &&
+				!this._branchSummaryAbortController
+			) {
+				return;
+			}
 		}
 	}
 
@@ -4165,7 +4798,7 @@ export class AgentSession {
 		targetId: string,
 		options: { summarize?: boolean; customInstructions?: string; replaceInstructions?: boolean; label?: string } = {},
 	): Promise<{ editorText?: string; cancelled: boolean; aborted?: boolean; summaryEntry?: BranchSummaryEntry }> {
-		if (this.isStreaming || this._promptPreflightCount > 0) {
+		if (this.isStreaming || this._promptPreflightCount > 0 || this._beforeAgentStartActive) {
 			throw new Error("Wait for the current response to finish before navigating the session tree.");
 		}
 		if (this.isCompacting) {

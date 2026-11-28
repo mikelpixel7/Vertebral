@@ -332,10 +332,22 @@ export function readToolLoadout(registry: Registry, state: Readonly<AgentState> 
 		: [...snapshot.installed().map(({ name }) => name), ...(selection?.add ?? [])].filter(
 				(name) => !selection?.remove?.includes(name),
 			);
-	// P1/P2 install concrete registrations, not wrappers or host setting overrides.
+	const selectedExtensions = [...new Set(extensionNames)].flatMap((name) => {
+		const ext = snapshot.extension(name);
+		return ext ? [ext] : [];
+	});
 	const tools = new Map<string, ToolRegistration>();
-	for (const name of new Set(extensionNames)) {
-		for (const tool of snapshot.extension(name)?.tools ?? []) tools.set(tool.name, tool);
+	for (const ext of selectedExtensions) {
+		for (const tool of ext.tools ?? []) tools.set(tool.name, tool);
+	}
+	for (const ext of selectedExtensions) {
+		for (const wrap of ext.wraps ?? []) {
+			if (wrap.kind !== "tool") continue;
+			const target = tools.get(wrap.tool);
+			if (!target) continue;
+			const wrapped = wrap.wrap(target);
+			if (wrapped.name === wrap.tool) tools.set(wrap.tool, wrapped);
+		}
 	}
 	const select = (candidates: readonly ToolRegistration[], names: readonly string[]) =>
 		[...new Set(names)].flatMap((name) => candidates.find((tool) => tool.name === name) ?? []);
