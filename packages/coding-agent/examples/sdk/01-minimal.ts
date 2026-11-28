@@ -17,7 +17,8 @@ try {
 	});
 
 	await session.prompt("What files are in the current directory?");
-	session.state.messages.forEach((msg) => {
+	await session.waitForIdle();
+	(await session.getMessages()).forEach((msg) => {
 		console.log(msg);
 	});
 	console.log();

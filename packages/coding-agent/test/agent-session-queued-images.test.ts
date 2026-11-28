@@ -1,7 +1,13 @@
 import { deflateSync } from "node:zlib";
-import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it } from "vitest";
-import { createHarness, type Harness } from "./test-harness.ts";
+import {
+	fauxAssistantMessage,
+	type ImageContent,
+	type TextContent,
+	type TranscriptContext,
+} from "@earendil-works/pi-ai";
+import { describe, expect, it } from "vitest";
+import type { SessionManager } from "../src/core/session-manager.ts";
+import { createDurableSession } from "./utilities/durable-session.ts";
 
 function crc32(data: Buffer): number {
 	let crc = 0xffffffff;
@@ -39,8 +45,8 @@ function createPng(width: number, height: number): string {
 	]).toString("base64");
 }
 
-function persistedUserContent(harness: Harness, text: string): (TextContent | ImageContent)[] {
-	for (const entry of harness.sessionManager.getEntries()) {
+function persistedUserContent(manager: SessionManager, text: string): (TextContent | ImageContent)[] {
+	for (const entry of manager.getEntries()) {
 		if (entry.type !== "message" || entry.message.role !== "user") continue;
 		const content = entry.message.content;
 		if (typeof content === "string") continue;
@@ -49,46 +55,48 @@ function persistedUserContent(harness: Harness, text: string): (TextContent | Im
 	throw new Error(`No user message "${text}"`);
 }
 
-async function waitFor(condition: () => boolean): Promise<void> {
-	for (let i = 0; i < 200 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 25));
-}
-
 describe("AgentSession queued message images", () => {
-	let harness: Harness | undefined;
-
-	afterEach(() => {
-		harness?.cleanup();
-		harness = undefined;
-	});
-
 	// Regression test for #11738: queued messages skipped the image resize idle prompts get.
 	it("resizes images in steering, follow-up, and streaming prompt messages", async () => {
-		harness = await createHarness({ responses: [{ text: "first", delayMs: 300 }, "second", "third", "fourth"] });
+		const target = await createDurableSession({ tools: [], codemode: false });
+		const { session } = target;
+		const gate = Promise.withResolvers<void>();
+		const contexts: TranscriptContext[] = [];
+		target.faux.setResponses(
+			["first", "second", "third", "fourth"].map((text, index) => async (context) => {
+				contexts.push(context);
+				if (index === 0) await gate.promise;
+				return fauxAssistantMessage(text);
+			}),
+		);
 		const image: ImageContent = { type: "image", data: createPng(1200, 9000), mimeType: "image/png" };
-
-		const run = harness.session.prompt("idle");
-		await waitFor(() => harness!.session.isStreaming);
-		await harness.session.steer("steer", [image]);
-		await harness.session.followUp("follow up", [image]);
-		await harness.session.prompt("streaming prompt", { images: [image], streamingBehavior: "followUp" });
-		await run;
-		await waitFor(() => !harness!.session.isStreaming && harness!.faux.callCount >= 4);
-
-		for (const text of ["steer", "follow up", "streaming prompt"]) {
-			const content = persistedUserContent(harness, text);
-			const images = content.filter((block): block is ImageContent => block.type === "image");
-			expect(images).toHaveLength(1);
-			expect(images[0].data).not.toBe(image.data);
-			expect((content[0] as TextContent).text).toContain("original 1200x9000, displayed at 267x2000");
+		try {
+			await session.prompt("idle");
+			expect(session.isStreaming).toBe(true);
+			await session.steer("steer", [image]);
+			await session.followUp("follow up", [image]);
+			await session.prompt("streaming prompt", { images: [image], streamingBehavior: "followUp" });
+			gate.resolve();
+			await session.waitForIdle();
+			for (const text of ["steer", "follow up", "streaming prompt"]) {
+				const content = persistedUserContent(session.sessionManager, text);
+				const images = content.filter((block): block is ImageContent => block.type === "image");
+				expect(images).toHaveLength(1);
+				expect(images[0].data).not.toBe(image.data);
+				expect((content[0] as TextContent).text).toContain("original 1200x9000, displayed at 267x2000");
+			}
+			const sentImages = contexts
+				.flatMap((context) => context.messages)
+				.flatMap((message): readonly { type: string }[] =>
+					typeof message.content === "string" ? [] : message.content,
+				)
+				.filter((block): block is ImageContent => block.type === "image");
+			expect(sentImages.length).toBeGreaterThan(0);
+			expect(sentImages.some((block) => block.data === image.data)).toBe(false);
+			expect(session.pendingMessageCount).toBe(0);
+		} finally {
+			gate.resolve();
+			await target.dispose();
 		}
-		const sentImages = harness.faux.contexts
-			.flatMap((context) => context.messages)
-			.flatMap((message): readonly { type: string }[] =>
-				typeof message.content === "string" ? [] : message.content,
-			)
-			.filter((block): block is ImageContent => block.type === "image");
-		expect(sentImages.length).toBeGreaterThan(0);
-		expect(sentImages.some((block) => block.data === image.data)).toBe(false);
-		expect(harness.session.pendingMessageCount).toBe(0);
 	});
 });

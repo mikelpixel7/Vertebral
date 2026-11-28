@@ -97,6 +97,6 @@ describe("Copilot request-size overflow recovery", () => {
 			willRetry: true,
 		});
 		// The session continued to a final answer instead of dying on the 413.
-		expect(harness.session.getLastAssistantText()).toBe("Continued after compaction");
+		expect(await harness.session.getLastAssistantText()).toBe("Continued after compaction");
 	});
 });

@@ -21,9 +21,17 @@ interface SessionShareContext {
 	showError: (message: string) => void;
 }
 
+/** Read the prompt and declarations before invoking the synchronous JSONL serializer. */
+export async function getShareMetadata(session: AgentSession) {
+	return {
+		systemPrompt: await session.getSystemPrompt(),
+		tools: session.state.tools.map(({ name, description, parameters }) => ({ name, description, parameters })),
+	};
+}
+
 /** Trailing `pi.share` entry carrying the system prompt and tool schemas for the session viewer. */
 export function createShareTrailingEntries(
-	session: AgentSession,
+	data: { systemPrompt: string; tools: readonly object[] },
 	parentId: string | null,
 	timestamp: string,
 ): object[] {
@@ -34,22 +42,16 @@ export function createShareTrailingEntries(
 			id: crypto.randomUUID().slice(0, 8),
 			parentId,
 			timestamp,
-			data: {
-				systemPrompt: session.state.systemPrompt,
-				tools: session.state.tools.map((tool) => ({
-					name: tool.name,
-					description: tool.description,
-					parameters: tool.parameters,
-				})),
-			},
+			data,
 		},
 	];
 }
 
 /** Export the current branch with presentation metadata for Radius. */
-export function exportSessionForShare(filePath: string, session: AgentSession): void {
+export async function exportSessionForShare(filePath: string, session: AgentSession): Promise<void> {
+	const data = await getShareMetadata(session);
 	exportSessionToJsonl(session.sessionManager, filePath, (parentId, timestamp) =>
-		createShareTrailingEntries(session, parentId, timestamp),
+		createShareTrailingEntries(data, parentId, timestamp),
 	);
 }
 
@@ -68,7 +70,7 @@ export async function shareSession(context: SessionShareContext): Promise<void> 
 
 	try {
 		try {
-			exportSessionForShare(jsonlFile, context.session);
+			await exportSessionForShare(jsonlFile, context.session);
 		} catch (error: unknown) {
 			context.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
 			return;

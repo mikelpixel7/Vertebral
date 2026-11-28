@@ -1,21 +1,20 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
+	AgentDoc,
 	type Conversation,
-	type ConversationView,
-	type ConversationWatch,
 	createRegistry,
 	defineExtension,
 	defineTool,
 	Harness,
-	type WatchEnd,
+	LiveDoc,
 } from "@earendil-works/pi-durable";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { Type } from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ConversationMirror, MirrorEnded, type MirrorUpdate } from "../src/core/durable/mirror.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
-import { assertMirrorCurrent, attachConversationCommitCounter, type MirrorReadable } from "./utilities/mirror-probe.ts";
+import { assertMirrorCurrent, attachConversationCommitCounter } from "./utilities/mirror-probe.ts";
 
 const echoTool = defineTool({
 	name: "echo",
@@ -74,54 +73,6 @@ async function openFixture(): Promise<TestFixture> {
 			await harness.close(BACKGROUND_CONTEXT).catch(() => {});
 		},
 	};
-}
-
-/**
- * Deliberate negative control (assertion d): a test-only mirror fed by `Conversation.watch()`.
- *
- * `Conversation.watch()` delivers changes through an asynchronous serialized listener (`(call, ctx) => Promise<void>`)
- * that folds intervening commits while the listener awaits (`packages/chord/src/watch.ts`).
- *
- * `onBeforeApply` lets the test exercise both:
- * - an async watch listener (e.g. awaiting `conversation.agent(ctx)` — realistic async work that `observeConversation`
- *   forbids and `watch()` is specifically designed to allow), and
- * - a zero-await watch listener (updates synchronously inside `Watch.#drain()`'s microtask).
- */
-class WatchFedMirror implements MirrorReadable {
-	#view: ConversationView;
-	#revision = 0;
-	readonly #watch: ConversationWatch;
-
-	private constructor(watch: ConversationWatch, onBeforeApply?: () => Promise<void>) {
-		this.#watch = watch;
-		this.#view = watch.value;
-		watch.start(async (call) => {
-			if (call.kind === "value") {
-				if (onBeforeApply !== undefined) {
-					await onBeforeApply();
-				}
-				this.#view = call.value;
-				this.#revision += 1;
-			}
-		});
-	}
-
-	static async attach(conversation: Conversation, onBeforeApply?: () => Promise<void>): Promise<WatchFedMirror> {
-		const watch = await conversation.watch(BACKGROUND_CONTEXT);
-		return new WatchFedMirror(watch, onBeforeApply);
-	}
-
-	get view(): ConversationView {
-		return this.#view;
-	}
-
-	get revision(): number {
-		return this.#revision;
-	}
-
-	stop(): Promise<WatchEnd> {
-		return this.#watch.stop();
-	}
 }
 
 describe("ConversationMirror and coherence probe (P3)", () => {
@@ -283,129 +234,136 @@ describe("ConversationMirror and coherence probe (P3)", () => {
 		}
 	});
 
-	it("(d) negative control: a Conversation.watch()-fed mirror fails assertion (a) over 20 rapid configures", async () => {
-		const total = 20;
+	it("(d) rejects document-only drift shared by the mirror and a fresh attachment", async () => {
+		const fixture = await openFixture();
+		const { harness, conversation } = fixture;
+		const conversationId = conversation.id;
+		const mirror = await ConversationMirror.attach(harness, conversationId, BACKGROUND_CONTEXT);
+		const target = { harness, conversationId, mirror };
+		const kind = AgentDoc.definition.kind;
+		try {
+			const previousAgent = mirror.view.docs[kind];
+			await conversation.configure({ instructions: "current" }, BACKGROUND_CONTEXT);
+			await assertMirrorCurrent(target);
 
-		// Part 1: Async watch listener (awaits a real durable `readOnLine` read `conversation.entries(...)`, zero
-		// timers/sleeps). Exercises Conversation.watch()'s async serialized + folding contract and proves
-		// `assertMirrorCurrent` catches one-commit staleness (both stale docs and lagging revision) immediately on
-		// write resolution.
-		{
-			const fixture = await openFixture();
-			const commits = attachConversationCommitCounter(fixture.harness, fixture.conversation.id);
-			const watchMirror = await WatchFedMirror.attach(fixture.conversation, async () => {
-				await fixture.conversation.entries({}, 1, undefined, BACKGROUND_CONTEXT);
-			});
-			const realMirror = await ConversationMirror.attach(
-				fixture.harness,
-				fixture.conversation.id,
-				BACKGROUND_CONTEXT,
-			);
-
-			const watchTarget = {
-				harness: fixture.harness,
-				conversationId: fixture.conversation.id,
-				mirror: watchMirror,
-				commits,
-			};
-			const realTarget = {
-				harness: fixture.harness,
-				conversationId: fixture.conversation.id,
-				mirror: realMirror,
-				commits,
-			};
-
-			let watchFailures = 0;
-			let watchDocStale = 0;
-			let watchRevisionStale = 0;
-			let realFailures = 0;
-
+			// Replace just one binding in the mount, not the Session tracker's document value. Entries, record,
+			// and revision are untouched. Both consumers of the mount now agree on the *wrong* document.
+			const docs = mirror.view.docs;
+			const currentAgent = docs[kind];
+			expect(mirror.revision).toBe(1);
+			expect(Reflect.set(docs, kind, previousAgent)).toBe(true);
 			try {
-				for (let index = 0; index < total; index += 1) {
-					const expected = `rapid-${index}`;
-					await fixture.conversation.configure({ instructions: expected }, BACKGROUND_CONTEXT);
-
-					// Inspect synchronously in the resolution microtask before any await.
-					if (watchMirror.view.docs["pi.agent"]?.instructions !== expected) watchDocStale += 1;
-					if (watchMirror.revision !== commits.count) watchRevisionStale += 1;
-
-					try {
-						await assertMirrorCurrent(watchTarget);
-					} catch {
-						watchFailures += 1;
-					}
-					try {
-						await assertMirrorCurrent(realTarget);
-					} catch {
-						realFailures += 1;
-					}
+				const fresh = await ConversationMirror.attach(harness, conversationId, BACKGROUND_CONTEXT);
+				try {
+					expect(fresh.docs).toBe(docs);
+					expect(fresh.agent?.instructions).toBeUndefined();
+					expect((await harness.snapshot(AgentDoc, conversationId, BACKGROUND_CONTEXT))?.instructions).toBe(
+						"current",
+					);
+					await expect(assertMirrorCurrent(target)).rejects.toThrow(
+						"mirror documents differ from document snapshots",
+					);
+				} finally {
+					fresh.detach();
 				}
-
-				// Real synchronous mirror must pass all 20/20.
-				expect(realFailures).toBe(0);
-				// Negative control MUST fail assertion (a) at least once (both docs and revision staleness observed).
-				expect(watchFailures).toBe(total);
-				expect(watchDocStale).toBe(total);
-				expect(watchRevisionStale).toBe(total);
 			} finally {
-				realMirror.detach();
-				await watchMirror.stop();
-				commits.detach();
-				await fixture.close();
+				Reflect.set(docs, kind, currentAgent);
 			}
+			await assertMirrorCurrent(target);
+		} finally {
+			mirror.detach();
+			await fixture.close();
 		}
+	});
 
-		// Part 2: Zero-await watch listener (updates synchronously inside Watch.#drain()'s microtask).
-		// Documents exact microtask ordering in durable:
-		// - At `observeCommits()` (M1, before Watch.#drain()'s M2), zero-await watch is stale 20/20 while
-		//   ConversationMirror (updated synchronously at adoption T0) is current 20/20.
-		// - By `await configure()` resolution (M7), Watch.#drain() (M2) has already run because Writer.#publish
-		//   calls part.publish() before part.settle.resolve(), so a zero-await watch catches up before M7.
-		{
-			const fixture = await openFixture();
-			const watchMirror = await WatchFedMirror.attach(fixture.conversation);
-			const realMirror = await ConversationMirror.attach(
-				fixture.harness,
-				fixture.conversation.id,
-				BACKGROUND_CONTEXT,
-			);
-
-			let staleAtObserveCommitsWatch = 0;
-			let staleAtObserveCommitsReal = 0;
-			let staleAfterConfigureWatch = 0;
-			let latestExpected: string | undefined;
-
-			const commitObs = fixture.harness.observeCommits({
-				advance() {
-					if (latestExpected === undefined) return;
-					if (watchMirror.view.docs["pi.agent"]?.instructions !== latestExpected) {
-						staleAtObserveCommitsWatch += 1;
-					}
-					if (realMirror.agent?.instructions !== latestExpected) {
-						staleAtObserveCommitsReal += 1;
-					}
-				},
-				end() {},
-			});
-
+	it("rejects a wrong conversation record even when both attachments agree", async () => {
+		const fixture = await openFixture();
+		const { harness, conversation } = fixture;
+		const conversationId = conversation.id;
+		const observe = harness.observeConversation.bind(harness);
+		const wrongRecord = {
+			id: (await harness.createConversation({ ownership: { kind: "ownerless" } }, BACKGROUND_CONTEXT)).id,
+		};
+		// The actual cached record is frozen. Inject the bad record through view attachments, not the record cache.
+		const attachment = vi.spyOn(harness, "observeConversation").mockImplementation(async (...args) => {
+			const observed = await observe(...args);
+			return { ...observed, value: { ...observed.value, conversation: wrongRecord } };
+		});
+		try {
+			const mirror = await ConversationMirror.attach(harness, conversationId, BACKGROUND_CONTEXT);
+			const fresh = await ConversationMirror.attach(harness, conversationId, BACKGROUND_CONTEXT);
 			try {
-				for (let index = 0; index < total; index += 1) {
-					latestExpected = `zero-await-${index}`;
-					await fixture.conversation.configure({ instructions: latestExpected }, BACKGROUND_CONTEXT);
-					if (watchMirror.view.docs["pi.agent"]?.instructions !== latestExpected) {
-						staleAfterConfigureWatch += 1;
-					}
-				}
-
-				expect(staleAtObserveCommitsReal).toBe(0);
-				expect(staleAtObserveCommitsWatch).toBe(total);
-				expect(staleAfterConfigureWatch).toBe(0);
+				expect(mirror.conversation).toBe(fresh.conversation);
+				expect(mirror.conversation.id).not.toBe(conversationId);
+				await expect(assertMirrorCurrent({ harness, conversationId, mirror })).rejects.toThrow(
+					"mirror conversation differs from durable record",
+				);
 			} finally {
-				commitObs.detach();
-				realMirror.detach();
-				await watchMirror.stop();
-				await fixture.close();
+				fresh.detach();
+				mirror.detach();
 			}
+		} finally {
+			attachment.mockRestore();
+			await fixture.close();
+		}
+	});
+
+	it("distinguishes a zero-await watch at publication, not at configure resolution", async () => {
+		const fixture = await openFixture();
+		const { harness, conversation } = fixture;
+		const mirror = await ConversationMirror.attach(harness, conversation.id, BACKGROUND_CONTEXT);
+		const watch = await conversation.watch(BACKGROUND_CONTEXT);
+		let watched = watch.value;
+		watch.start(async (call) => {
+			if (call.kind === "value") watched = call.value;
+		});
+		const kind = AgentDoc.definition.kind;
+		const atPublication: (readonly [unknown, unknown])[] = [];
+		const commits = harness.observeCommits({
+			advance() {
+				atPublication.push([mirror.agent?.instructions, watched.docs[kind]?.instructions]);
+			},
+			end() {},
+		});
+		try {
+			await conversation.configure({ instructions: "configured" }, BACKGROUND_CONTEXT);
+			expect(watched.docs[kind]?.instructions).toBe("configured");
+			expect(atPublication).toStrictEqual([["configured", undefined]]);
+		} finally {
+			commits.detach();
+			mirror.detach();
+			await watch.stop();
+			await fixture.close();
+		}
+	});
+
+	it("accepts three deferred progress commits before any stored publication", async () => {
+		const fixture = await openFixture();
+		const { harness, conversation } = fixture;
+		const conversationId = conversation.id;
+		const mirror = await ConversationMirror.attach(harness, conversationId, BACKGROUND_CONTEXT);
+		const commits = attachConversationCommitCounter(harness, conversationId);
+		try {
+			for (let attempt = 1; attempt <= 3; attempt += 1) {
+				await harness.commit(
+					async (tx) => {
+						const live = await tx.doc(LiveDoc, conversationId);
+						live.generation = { attempt };
+					},
+					BACKGROUND_CONTEXT,
+					// Exclude deadline-driven flushing without waiting or faking timers.
+					{ persistence: { kind: "deferred", withinMs: Infinity } },
+				);
+			}
+			expect(mirror.live?.generation?.attempt).toBe(3);
+			expect(mirror.revision).toBe(3);
+			expect(commits.totalCommits).toBe(0);
+			await assertMirrorCurrent({ harness, conversationId, mirror, commits });
+			expect(commits.totalCommits).toBe(0);
+		} finally {
+			commits.detach();
+			mirror.detach();
+			await fixture.close();
 		}
 	});
 

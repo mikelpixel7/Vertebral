@@ -74,7 +74,7 @@ describe("JSONL share export", () => {
 			);
 
 			const sharePath = join(tempDir, "share.jsonl");
-			exportSessionForShare(sharePath, session);
+			await exportSessionForShare(sharePath, session);
 			const records = readFileSync(sharePath, "utf8")
 				.trim()
 				.split("\n")
@@ -97,7 +97,7 @@ describe("JSONL share export", () => {
 				parentId: resultId,
 				timestamp: expect.any(String),
 			});
-			expect(shareEntry.data?.systemPrompt).toBe(session.state.systemPrompt);
+			expect(shareEntry.data?.systemPrompt).toBe(await session.getSystemPrompt());
 			expect(shareEntry.data?.tools).toEqual([
 				expect.objectContaining({
 					name: "share_tool",

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent } from "@earendil-works/pi-agent-core";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import {
 	type AssistantMessage,
 	createAssistantMessageEventStream,
@@ -25,6 +26,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "../src/core/system-prompt.ts";
+import { createDurableSession } from "./utilities/durable-session.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
 
 function createAssistantMessage(text: string): AssistantMessage {
@@ -67,53 +69,17 @@ describe("AgentSession concurrent prompt guard", () => {
 		}
 	});
 
-	async function createSession() {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		let abortSignal: AbortSignal | undefined;
-
-		// Use a stream function that responds to abort
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [],
+	async function createStreamingSession() {
+		const target = await createDurableSession({ tools: [], codemode: false });
+		const gate = Promise.withResolvers<void>();
+		target.faux.setResponses([
+			async () => {
+				await gate.promise;
+				return fauxAssistantMessage("First answer");
 			},
-			streamFn: (_model, _context, options) => {
-				abortSignal = options?.signal;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					stream.push({ type: "start", partial: createAssistantMessage("") });
-					const checkAbort = () => {
-						if (abortSignal?.aborted) {
-							stream.push({ type: "error", reason: "aborted", error: createAssistantMessage("Aborted") });
-						} else {
-							setTimeout(checkAbort, 5);
-						}
-					};
-					checkAbort();
-				});
-				return stream;
-			},
-		});
-
-		const sessionManager = SessionManager.inMemory();
-		const settingsManager = SettingsManager.create(tempDir, tempDir);
-		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
-		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		// Set a runtime API key so validation passes
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
-
-		session = new AgentSession({
-			agent,
-			sessionManager,
-			settingsManager,
-			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
-			resourceLoader: createTestResourceLoader(),
-		});
-
-		return session;
+			fauxAssistantMessage("Queued answer"),
+		]);
+		return { ...target, release: gate.resolve };
 	}
 
 	// A fixed sleep is not enough under full-suite load; wait until the first prompt is streaming.
@@ -125,57 +91,71 @@ describe("AgentSession concurrent prompt guard", () => {
 		}
 	}
 
+	// Keep the original baseline name; the 2a ruling explicitly replaces its old assertion.
 	it("should throw when prompt() called while streaming", async () => {
-		await createSession();
-
-		// Start first prompt (don't await, it will block until abort)
-		const firstPrompt = session.prompt("First message");
-
-		await waitForStreaming();
-
-		// Verify we're streaming
-		expect(session.isStreaming).toBe(true);
-
-		// Second prompt should reject
-		await expect(session.prompt("Second message")).rejects.toThrow(
-			"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
-		);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {}); // Ignore abort error
+		const target = await createDurableSession({ tools: [], codemode: false });
+		const first = Promise.withResolvers<void>();
+		let turns = 0;
+		let turnsBeforeFollowUp: number | undefined;
+		target.session.subscribe((event) => {
+			if (event.type === "turn_end") turns++;
+		});
+		target.faux.setResponses([
+			async () => {
+				await first.promise;
+				return fauxAssistantMessage("First answer");
+			},
+			() => {
+				turnsBeforeFollowUp = turns;
+				return fauxAssistantMessage("Second answer");
+			},
+		]);
+		try {
+			expect(await target.session.prompt("First message")).toBe("started");
+			expect(target.session.isStreaming).toBe(true);
+			expect(await target.session.prompt("Second message")).toBe("started");
+			expect(target.session.isStreaming).toBe(true);
+			expect(target.session.getSteeringMessages()).not.toContain("Second message");
+			expect(target.session.getFollowUpMessages()).toEqual(["Second message"]);
+			first.resolve();
+			await target.session.waitForIdle();
+			expect(turnsBeforeFollowUp).toBe(1);
+			expect(turns).toBe(turnsBeforeFollowUp! + 1);
+			expect(await target.session.getMessages()).toContainEqual(
+				expect.objectContaining({ role: "user", content: [{ type: "text", text: "Second message" }] }),
+			);
+		} finally {
+			first.resolve();
+			await target.dispose();
+		}
 	});
 
 	it("should allow steer() while streaming", async () => {
-		await createSession();
-
-		// Start first prompt
-		const firstPrompt = session.prompt("First message");
-		await waitForStreaming();
-
-		// steer should work while streaming
-		await expect(session.steer("Steering message")).resolves.toBe("queued");
-		expect(session.pendingMessageCount).toBe(1);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {});
+		const target = await createStreamingSession();
+		try {
+			await target.session.prompt("First message");
+			expect(target.session.isStreaming).toBe(true);
+			await expect(target.session.steer("Steering message")).resolves.toBe("queued");
+			expect(target.session.pendingMessageCount).toBe(1);
+		} finally {
+			target.release();
+			await target.session.abort();
+			await target.dispose();
+		}
 	});
 
 	it("should allow followUp() while streaming", async () => {
-		await createSession();
-
-		// Start first prompt
-		const firstPrompt = session.prompt("First message");
-		await waitForStreaming();
-
-		// followUp should work while streaming
-		await expect(session.followUp("Follow-up message")).resolves.toBe("queued");
-		expect(session.pendingMessageCount).toBe(1);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {});
+		const target = await createStreamingSession();
+		try {
+			await target.session.prompt("First message");
+			expect(target.session.isStreaming).toBe(true);
+			await expect(target.session.followUp("Follow-up message")).resolves.toBe("queued");
+			expect(target.session.pendingMessageCount).toBe(1);
+		} finally {
+			target.release();
+			await target.session.abort();
+			await target.dispose();
+		}
 	});
 
 	it("should queue extension-origin steering messages while streaming", async () => {

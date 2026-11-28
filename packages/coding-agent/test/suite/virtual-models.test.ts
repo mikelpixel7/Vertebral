@@ -96,7 +96,7 @@ describe("AgentSession virtual models", () => {
 		expect(harness.session.model).toMatchObject({ provider: "router", id: "auto" });
 		expect(harness.session.thinkingLevel).toBe("high");
 		// Limits come from the physical model that produced the latest response, not the virtual model.
-		expect(harness.session.getContextUsage()?.contextWindow).toBe(50_000);
+		expect((await harness.session.getContextUsage())?.contextWindow).toBe(50_000);
 	});
 
 	it("retries the first request of a turn on the model routed for that turn", async () => {
@@ -211,7 +211,7 @@ describe("AgentSession virtual models", () => {
 		});
 		expect(harness.faux.state.callCount).toBe(1);
 		// The failed attempt names the virtual model, whose declared window is 1k; the large model's 50k applies.
-		expect(harness.session.getContextUsage()?.contextWindow).toBe(50_000);
+		expect((await harness.session.getContextUsage())?.contextWindow).toBe(50_000);
 	});
 
 	it("checks compaction against the physical model that produced the response", async () => {

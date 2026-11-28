@@ -56,7 +56,6 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	takeOverStdout();
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
-	let unsubscribeBackpressure: (() => void) | undefined;
 
 	const output = (obj: RpcResponse | RpcExtensionUIRequest | object) => {
 		writeRawStdout(serializeJsonLine(obj));
@@ -325,15 +324,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		session = runtimeHost.session;
 		// Subscribe before binding so events emitted by session_start handlers (e.g. appended entries) reach the client.
 		unsubscribe?.();
-		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
-			output(toJsonEvent(event));
+			if (event.type !== "conversation_update") output(toJsonEvent(event));
 			if (event.type === "agent_settled") {
-				checkShutdownRequested();
+				void waitForRawStdoutBackpressure().then(checkShutdownRequested);
 			}
-		});
-		unsubscribeBackpressure = session.agent.subscribe(async () => {
-			await waitForRawStdoutBackpressure();
 		});
 		await session.bindExtensions({
 			uiContext: createExtensionUIContext(),
@@ -422,6 +417,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 							output(success(id, "prompt", { disposition }));
 						},
 					})
+					.then(() => waitForRawStdoutBackpressure())
 					.catch((e) => {
 						if (!preflightSucceeded) {
 							output(error(id, "prompt", e.message));
@@ -450,7 +446,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "clear_queue": {
-				return success(id, "clear_queue", session.clearQueue());
+				return success(id, "clear_queue", await session.clearQueue());
 			}
 
 			case "new_session": {
@@ -475,7 +471,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					sessionId: session.sessionId,
 					sessionName: session.sessionName,
 					autoCompactionEnabled: session.autoCompactionEnabled,
-					messageCount: session.messages.length,
+					messageCount: (await session.getMessages()).length,
 					pendingMessageCount: session.pendingMessageCount,
 				};
 				return success(id, "get_state", state);
@@ -609,7 +605,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_session_stats": {
-				const stats = session.getSessionStats();
+				const stats = await session.getSessionStats();
 				return success(id, "get_session_stats", stats);
 			}
 
@@ -661,7 +657,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "get_last_assistant_text": {
-				const text = session.getLastAssistantText();
+				const text = await session.getLastAssistantText();
 				return success(id, "get_last_assistant_text", { text });
 			}
 
@@ -679,7 +675,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_messages": {
-				return success(id, "get_messages", { messages: session.messages });
+				return success(id, "get_messages", { messages: [...(await session.getMessages())] });
 			}
 
 			// =================================================================
@@ -733,7 +729,6 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		if (shuttingDown) return;
 		shuttingDown = true;
 		unsubscribe?.();
-		unsubscribeBackpressure?.();
 		await runtimeHost.dispose();
 		detachInput();
 		process.stdin.pause();

@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Provider } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, fauxAssistantMessage, type Provider } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
@@ -84,12 +84,21 @@ describe("AgentSession dynamic provider registration", () => {
 		session: Awaited<ReturnType<typeof createSession>>,
 	): Promise<string | undefined> {
 		let baseUrl: string | undefined;
-		session.agent.streamFunction = async (model) => {
+		// Both engine paths resolve through ModelRuntime; intercept the real durable request boundary.
+		const stream = vi.spyOn(session.modelRuntime, "streamSimple").mockImplementation((model) => {
 			baseUrl = model.baseUrl;
-			throw new Error("stop");
-		};
-		await session.prompt("hello");
-		return baseUrl;
+			const events = createAssistantMessageEventStream();
+			const message = fauxAssistantMessage("ok");
+			events.push({ type: "done", reason: "stop", message });
+			return events;
+		});
+		try {
+			await session.prompt("hello");
+			await session.waitForIdle();
+			return baseUrl;
+		} finally {
+			stream.mockRestore();
+		}
 	}
 
 	it("applies top-level registerProvider overrides to the active model", async () => {

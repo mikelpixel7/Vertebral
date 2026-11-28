@@ -106,8 +106,8 @@ describe("AgentSession.getSessionStats", () => {
 			sessionManager.appendMessage(createAssistantMessage("hi", 200, 2));
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
-			expect(stats.contextUsage).toEqual(session.getContextUsage());
+			const stats = await session.getSessionStats();
+			expect(stats.contextUsage).toEqual(await session.getContextUsage());
 			expect(stats.contextUsage?.tokens).toBe(200);
 			expect(stats.contextUsage?.contextWindow).toBe(model.contextWindow);
 			expect(stats.contextUsage?.percent).toBe((200 / model.contextWindow) * 100);
@@ -128,7 +128,7 @@ describe("AgentSession.getSessionStats", () => {
 			sessionManager.appendMessage(createUserMessage("third", 5));
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			// Totals cover ALL entries, including history compacted away (180k + 195k).
 			expect(stats.tokens.input).toBe(375_000);
 			expect(stats.contextUsage).toBeDefined();
@@ -152,7 +152,7 @@ describe("AgentSession.getSessionStats", () => {
 			sessionManager.appendMessage(createAssistantMessage("response3", 25_000, 6));
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			// Totals cover ALL entries, including history compacted away (180k + 195k + 25k).
 			expect(stats.tokens.input).toBe(400_000);
 			expect(stats.contextUsage).toBeDefined();
@@ -177,7 +177,7 @@ describe("AgentSession.getSessionStats", () => {
 			});
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
@@ -200,7 +200,7 @@ describe("AgentSession.getSessionStats", () => {
 			});
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
@@ -229,7 +229,7 @@ describe("AgentSession.getSessionStats", () => {
 
 			const [entry] = sessionManager.getEntries();
 			expect(entry).toMatchObject({ type: "usage", kind: "cache_warm", note: "extension override" });
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 2, output: 1, cacheRead: 97, cacheWrite: 0, total: 100 });
 			expect(stats.totalMessages).toBe(0);
 			expect(sessionManager.buildSessionContext().messages).toEqual([]);
@@ -257,7 +257,7 @@ describe("AgentSession.getSessionStats", () => {
 			);
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
@@ -305,7 +305,7 @@ describe("AgentSession.getSessionStats", () => {
 			sessionManager.appendMessage(createAssistantMessage("partial", 0, 8));
 			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.contextUsage).toBeDefined();
 			expect(stats.contextUsage?.tokens).not.toBeNull();
 			expect(stats.contextUsage?.tokens ?? 0).toBeGreaterThan(25_000);

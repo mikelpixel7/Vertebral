@@ -162,7 +162,7 @@ describe("AgentSession compaction characterization", () => {
 
 		await harness.session.prompt("one");
 		await harness.session.prompt("two");
-		const statsBefore = harness.session.getSessionStats();
+		const statsBefore = await harness.session.getSessionStats();
 
 		const result = await harness.session.compact();
 		const compactionEntries = harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction");
@@ -176,7 +176,7 @@ describe("AgentSession compaction characterization", () => {
 		if (compactionEntry?.type === "compaction") {
 			expect(compactionEntry.usage).toEqual(summaryUsage);
 		}
-		const statsAfter = harness.session.getSessionStats();
+		const statsAfter = await harness.session.getSessionStats();
 		expect(statsAfter.tokens.input).toBe(statsBefore.tokens.input + summaryUsage.input);
 		expect(statsAfter.tokens.output).toBe(statsBefore.tokens.output + summaryUsage.output);
 		expect(statsAfter.tokens.cacheRead).toBe(statsBefore.tokens.cacheRead + summaryUsage.cacheRead);
@@ -255,7 +255,7 @@ describe("AgentSession compaction characterization", () => {
 		seedCompactableSession(harness);
 		harness.setResponses([fauxAssistantMessage("queued response")]);
 
-		let queuedPrompt: Promise<void> | undefined;
+		let queuedPrompt: ReturnType<typeof harness.session.prompt> | undefined;
 		harness.session.subscribe((event) => {
 			if (event.type === "compaction_end" && event.reason === "manual" && event.result) {
 				expect(harness.session.isCompacting).toBe(false);
@@ -268,7 +268,7 @@ describe("AgentSession compaction characterization", () => {
 		await queuedPrompt;
 
 		expect(getUserTexts(harness)).toContain("queued after compaction");
-		expect(harness.session.getLastAssistantText()).toBe("queued response");
+		expect(await harness.session.getLastAssistantText()).toBe("queued response");
 	});
 
 	it("throws when compacting without a model", async () => {
@@ -470,7 +470,7 @@ describe("AgentSession compaction characterization", () => {
 			aborted: false,
 			willRetry: true,
 		});
-		expect(harness.session.getLastAssistantText()).toBe("completed response");
+		expect(await harness.session.getLastAssistantText()).toBe("completed response");
 	});
 
 	// Regression coverage for #8133: model overrides must also apply between assistant turns.
@@ -545,7 +545,7 @@ describe("AgentSession compaction characterization", () => {
 			});
 			expect(resumedRequest).toContain("compacted history");
 			expect(resumedRequest).toContain("large-tool-result");
-			expect(harness.session.getLastAssistantText()).toBe("finished after compaction");
+			expect(await harness.session.getLastAssistantText()).toBe("finished after compaction");
 		},
 	);
 
@@ -764,7 +764,7 @@ describe("AgentSession compaction characterization", () => {
 		expect(harness.session.isIdle).toBe(true);
 
 		await expect(harness.session.prompt("next prompt")).resolves.toBeUndefined();
-		expect(harness.session.getLastAssistantText()).toBe("continued");
+		expect(await harness.session.getLastAssistantText()).toBe("continued");
 	});
 
 	it("resumes after threshold compaction when only agent-level queued messages exist", async () => {

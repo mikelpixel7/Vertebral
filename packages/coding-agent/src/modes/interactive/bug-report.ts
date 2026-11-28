@@ -19,7 +19,7 @@ import { serializeSessionBranch } from "../../core/session-export.ts";
 import { BorderedLoader } from "./components/bordered-loader.ts";
 import { ExtensionEditorComponent } from "./components/extension-editor.ts";
 import { ExtensionSelectorComponent } from "./components/extension-selector.ts";
-import { createShareTrailingEntries } from "./session-share.ts";
+import { createShareTrailingEntries, getShareMetadata } from "./session-share.ts";
 import { theme } from "./theme/theme.ts";
 
 interface BugReportContext {
@@ -81,7 +81,7 @@ export async function reportBug(context: BugReportContext, initialHint?: string)
 
 	let bundle: BugReportBundle;
 	try {
-		bundle = buildBundle(context.session, options, summary);
+		bundle = await buildBundle(context.session, options, summary);
 	} catch (error: unknown) {
 		context.showError(`Failed to build bug report: ${errorMessage(error)}`);
 		return;
@@ -146,7 +146,12 @@ async function promptForOptions(
 	};
 }
 
-function buildBundle(session: AgentSession, options: BugReportOptions, summary: string | undefined): BugReportBundle {
+async function buildBundle(
+	session: AgentSession,
+	options: BugReportOptions,
+	summary: string | undefined,
+): Promise<BugReportBundle> {
+	const shareMetadata = options.includeSession ? await getShareMetadata(session) : undefined;
 	const extensions = session.resourceLoader.getExtensions();
 	return {
 		metadata: collectBugReportMetadata({
@@ -155,7 +160,7 @@ function buildBundle(session: AgentSession, options: BugReportOptions, summary: 
 			cwd: session.sessionManager.getCwd(),
 			includeSession: options.includeSession,
 			includeSummary: summary !== undefined,
-			messageCount: session.messages.length,
+			messageCount: (await session.getMessages()).length,
 			model: session.model,
 			modelRuntime: session.modelRuntime,
 			thinkingLevel: session.thinkingLevel,
@@ -166,9 +171,9 @@ function buildBundle(session: AgentSession, options: BugReportOptions, summary: 
 		}),
 		diagnostics: collectBugReportDiagnostics(session.sessionManager, readCrashLog()),
 		summary,
-		sessionJsonl: options.includeSession
+		sessionJsonl: shareMetadata
 			? serializeSessionBranch(session.sessionManager, (parentId, timestamp) =>
-					createShareTrailingEntries(session, parentId, timestamp),
+					createShareTrailingEntries(shareMetadata, parentId, timestamp),
 				)
 			: undefined,
 	};

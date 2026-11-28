@@ -1,0 +1,181 @@
+// Translate committed presentation changes to the modes' AgentSessionEvent contract.
+import type { AssistantMessage, AssistantMessageEvent, ToolResultMessage } from "@earendil-works/pi-ai";
+import {
+	type ConversationView,
+	InboxDoc,
+	type InboxState,
+	LiveDoc,
+	type LiveState,
+	type RunFailure,
+} from "@earendil-works/pi-durable";
+import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
+import type { CustomMessage } from "../messages.ts";
+import type { MirrorUpdate } from "./mirror.ts";
+
+export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
+
+function live(view: ConversationView | undefined): Readonly<LiveState> | undefined {
+	return view?.docs[LiveDoc.definition.kind] as Readonly<LiveState> | undefined;
+}
+
+/** Durable can end one run and start another from follow-up in the same commit. Tool rounds retain `first`. */
+export function runTransition({ previous, current }: MirrorUpdate) {
+	const before = live(previous)?.run;
+	const after = live(current)?.run;
+	const replaced = before?.first !== undefined && after?.first !== undefined && before.first !== after.first;
+	return {
+		started: after !== undefined && (before === undefined || replaced),
+		ended: before !== undefined && (after === undefined || replaced),
+		replaced,
+	};
+}
+
+/** Report the end of the previous run, including errors without an assistant transcript entry. */
+export function publishRunEnd(update: MirrorUpdate, emit: AgentSessionEventListener) {
+	const previousRun = live(update.previous)?.run;
+	const first = previousRun?.first;
+	const nextFirst = live(update.current)?.run?.first;
+	const failure = live(update.current)?.runFailure;
+	const messages = update.current.entries
+		.filter(
+			(entry) => (first === undefined || entry.id >= first) && (nextFirst === undefined || entry.id < nextFirst),
+		)
+		.flatMap((entry) => entry.model ?? []);
+	emit({ type: "agent_end", messages, willRetry: false, ...(failure ? { failure } : {}) });
+	emit({ type: "agent_settled", aborted: failure?.reason === "aborted" });
+}
+
+/** Publish presentation events without performing I/O, awaiting listeners, or retaining another view. */
+export function publishMirrorAdvance(
+	update: MirrorUpdate,
+	emit: AgentSessionEventListener,
+	queues: Pick<Extract<AgentSessionEvent, { type: "queue_update" }>, "steering" | "followUp">,
+) {
+	const { previous, current } = update;
+	const before = live(previous);
+	const after = live(current);
+	const { started, ended, replaced } = runTransition(update);
+	const previousInbox = previous?.docs[InboxDoc.definition.kind] as InboxState | undefined;
+	const nextInbox = current.docs[InboxDoc.definition.kind] as InboxState | undefined;
+	if (previousInbox !== nextInbox) emit({ type: "queue_update", ...queues });
+	if (started && !replaced) emit({ type: "agent_start" });
+
+	const previousId = previous?.entries.at(-1)?.id ?? previous?.before ?? -1;
+	const previousPartial = before?.generation?.message;
+	const partial = after?.generation?.message;
+	const added = current.entries.filter(({ id }) => id > previousId);
+	const nextFirst = replaced ? after?.run?.first : undefined;
+	const publish = (entries: typeof added, activePartial: AssistantMessage | undefined) => {
+		for (const entry of entries) {
+			if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
+				// This entry kind's data is written by AgentSession.sendCustomMessage.
+				const message = entry.data as unknown as CustomMessage;
+				emit({ type: "message_start", message });
+				emit({ type: "message_end", message });
+				continue;
+			}
+			for (const message of entry.model ?? []) {
+				if (message.role === "assistant" && activePartial === undefined) emit({ type: "turn_start" });
+				if (message.role !== "assistant" || activePartial === undefined) emit({ type: "message_start", message });
+				emit({ type: "message_end", message });
+				if (message.role === "assistant" && message.stopReason !== "toolUse") {
+					emit({ type: "turn_end", message, toolResults: [] });
+				}
+			}
+		}
+	};
+	publish(nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst), previousPartial);
+
+	const calls = current.entries
+		.flatMap((entry) => entry.model ?? [])
+		.flatMap((message) =>
+			message.role === "assistant" ? message.content.filter((block) => block.type === "toolCall") : [],
+		);
+	const previousSlots = [...(before?.tools ?? []), ...(before?.nestedTools ?? [])];
+	const slots = [
+		...(after?.tools ?? []).map((slot) => ({
+			...slot,
+			args: calls.findLast((call) => call.id === slot.callId)?.arguments,
+			parentToolCallId: undefined,
+		})),
+		...(after?.nestedTools ?? []).map((slot) => ({
+			...slot,
+			args: slot.arguments,
+			parentToolCallId: slot.parentCallId,
+			entry: undefined,
+		})),
+	];
+	for (const slot of slots) {
+		const old = previousSlots.find((previous) => previous.callId === slot.callId && previous.taskId === slot.taskId);
+		const fields = {
+			toolCallId: slot.callId,
+			toolName: slot.name,
+			...(slot.parentToolCallId ? { parentToolCallId: slot.parentToolCallId } : {}),
+		};
+		if (slot.status === "running" && (old === undefined || old.status === "pending")) {
+			emit({ type: "tool_execution_start", ...fields, args: slot.args ?? {} });
+		}
+		if (slot.status === "running" && (slot.output !== old?.output || slot.details !== old?.details)) {
+			emit({
+				type: "tool_execution_update",
+				...fields,
+				args: slot.args ?? {},
+				partialResult: { content: [{ type: "text", text: slot.output ?? "" }], details: slot.details },
+			});
+		}
+		if (slot.status === "done" && old?.status !== "done") {
+			const result = current.entries
+				.find((entry) => entry.id === slot.entry)
+				?.model?.find((message): message is ToolResultMessage => message.role === "toolResult");
+			emit({ type: "tool_execution_end", ...fields, result, isError: result?.isError ?? slot.entry === undefined });
+		}
+	}
+	if (before?.tools?.length && !after?.tools?.length) {
+		const messages = current.entries.flatMap((entry) => entry.model ?? []);
+		const message = messages.findLast((message) => message.role === "assistant" && message.stopReason === "toolUse");
+		const ids = new Set(before.tools.map((slot) => slot.callId));
+		if (message)
+			emit({
+				type: "turn_end",
+				message,
+				toolResults: messages.filter(
+					(item): item is ToolResultMessage => item.role === "toolResult" && ids.has(item.toolCallId),
+				),
+			});
+	}
+
+	if (ended) publishRunEnd(update, emit);
+	if (replaced) {
+		emit({ type: "agent_start" });
+		publish(
+			added.filter(({ id }) => id >= nextFirst!),
+			undefined,
+		);
+	}
+	if (partial && partial !== previousPartial) {
+		if (!previousPartial || replaced) {
+			emit({ type: "turn_start" });
+			emit({ type: "message_start", message: partial });
+		}
+		const assistantMessageEvent: AssistantMessageEvent = { type: "start", partial };
+		let updateEvent = assistantMessageEvent as AssistantMessageEvent;
+		for (const [contentIndex, block] of partial.content.entries()) {
+			if (block.type !== "text") continue;
+			const old = replaced ? undefined : previousPartial?.content[contentIndex];
+			const oldText = old?.type === "text" ? old.text : "";
+			if (block.text !== oldText) {
+				updateEvent = {
+					type: "text_delta",
+					partial,
+					contentIndex,
+					delta: block.text.startsWith(oldText) ? block.text.slice(oldText.length) : block.text,
+				};
+				break;
+			}
+		}
+		emit({ type: "message_update", message: partial, assistantMessageEvent: updateEvent });
+	}
+	emit({ type: "conversation_update" });
+}
+
+export type DurableRunFailure = RunFailure;

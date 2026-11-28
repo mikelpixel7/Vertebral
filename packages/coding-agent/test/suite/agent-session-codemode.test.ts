@@ -417,7 +417,7 @@ describe("AgentSession codemode tool", () => {
 		expect(
 			persisted?.type === "message" && persisted.message.role === "toolResult" && persisted.message.usage,
 		).toEqual(result.usage);
-		expect(harness.session.getSessionStats().cost).toBe(0.5);
+		expect((await harness.session.getSessionStats()).cost).toBe(0.5);
 	});
 
 	it("keeps structured content that tool_result handlers replace along with the content", async () => {
@@ -944,7 +944,7 @@ describe("codemode models", () => {
 		// The classifications' usage becomes the codemode result's usage.
 		expect(result.usage?.input).toBe(1800);
 		expect(result.usage?.cost.total).toBeCloseTo(0.006, 10);
-		expect(harness.session.getSessionStats().cost).toBeCloseTo(0.006, 10);
+		expect((await harness.session.getSessionStats()).cost).toBeCloseTo(0.006, 10);
 	});
 
 	it("generates images with catalog auth and attaches them through image()", async () => {
@@ -1008,7 +1008,7 @@ describe("codemode models", () => {
 			["models.generateImages", "scorer/painter", "error", undefined, "painter exploded"],
 		]);
 		expect(result.usage?.cost.total).toBeCloseTo(0.04, 10);
-		expect(harness.session.getSessionStats().cost).toBeCloseTo(0.04, 10);
+		expect((await harness.session.getSessionStats()).cost).toBeCloseTo(0.04, 10);
 	});
 
 	it("notes generated images that the script did not show", async () => {

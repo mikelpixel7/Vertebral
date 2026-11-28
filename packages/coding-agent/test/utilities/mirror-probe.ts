@@ -1,9 +1,8 @@
 /**
  * Coherence probe for `ConversationMirror` (packet P3, §1.3 invariant M1).
  *
- * Captures the mirror's state synchronously at the exact instant the probe is called (before any `await`), then
- * compares it against a fresh `Harness.observeConversation()` attachment and an optional independent
- * `Session.observeCommits()` counter. Never sleeps or yields before reading the mirror.
+ * Captures the mirror's view synchronously, then checks it against durable reads. Call at a write boundary with
+ * no subsequent writes to the same conversation allowed to race the reference reads.
  */
 
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
@@ -15,6 +14,7 @@ import {
 	type ConversationWindow,
 	type Harness,
 	InboxDoc,
+	type JsonObject,
 	LiveDoc,
 	type Observer,
 	ProviderDoc,
@@ -22,20 +22,15 @@ import {
 } from "@earendil-works/pi-durable";
 import { expect } from "vitest";
 
-const MOUNTED_DOC_KINDS: ReadonlySet<string> = new Set([
-	AgentDoc.definition.kind,
-	LiveDoc.definition.kind,
-	InboxDoc.definition.kind,
-	ProviderDoc.definition.kind,
-	UsageDoc.definition.kind,
-]);
+const MOUNTED_DOCS = [AgentDoc, LiveDoc, InboxDoc, ProviderDoc, UsageDoc] as const;
+const MOUNTED_DOC_KINDS: ReadonlySet<string> = new Set(MOUNTED_DOCS.map((token) => token.definition.kind));
 
 const NOOP_OBSERVER: Observer<ConversationView> = {
 	advance() {},
 	end() {},
 };
 
-/** Minimal synchronous surface checked by `assertMirrorCurrent()`, implemented by `ConversationMirror` and controls. */
+/** Synchronous mirror surface; coherence checks read only `view`. */
 export interface MirrorReadable {
 	readonly view: ConversationView;
 	readonly revision: number;
@@ -55,7 +50,7 @@ export interface MirrorProbeTarget {
 	readonly harness: Harness;
 	readonly conversationId: ConversationId;
 	readonly mirror: MirrorReadable;
-	/** Optional independent `Session.observeCommits()` counter attached before writes began. */
+	/** Kept for caller compatibility; stored commit counts are not a coherence check. */
 	readonly commits?: ConversationCommitCounter;
 }
 
@@ -85,7 +80,7 @@ function touchesConversationView(publication: CommitPublication, conversationId:
 /**
  * Attach an independent `Session.observeCommits()` counter for `conversationId`.
  *
- * Attach right after `ConversationMirror.attach()` so its `count` starts at 0 alongside `mirror.revision`.
+ * Use for persistence checks, not as a count of mirror advances: deferred changes are adopted before storage.
  */
 export function attachConversationCommitCounter(
 	harness: Harness,
@@ -116,35 +111,42 @@ export function attachConversationCommitCounter(
 }
 
 /**
- * Assert invariant M1: immediately upon resolution of a durable write, the mirror's synchronously-read documents
- * and view match a fresh `Harness.observeConversation()` attachment, and (when provided) `mirror.revision` equals
- * the independent `Session.observeCommits()` count.
+ * Compare the captured mirror against session-adopted state, not storage truth: document snapshots
+ * (including deferred changes), the Session's conversation record, and a fresh transcript window.
+ * U1: In-place mutation of a shared document leaf survives; synthetic today because no production path mutates in place.
+ * U2: Entries outside the compared window are not compared.
  */
 export async function assertMirrorCurrent(target: MirrorProbeTarget, options?: MirrorProbeOptions): Promise<void> {
-	// Capture mirror state and commit count synchronously BEFORE any await so an async feed cannot catch up.
-	const capturedView = target.mirror.view;
-	const capturedRevision = target.mirror.revision;
-	const capturedCommits = target.commits?.count;
-
+	const { harness, conversationId, mirror } = target;
+	const captured = mirror.view;
 	const context = options?.context ?? BACKGROUND_CONTEXT;
-	const fresh = await target.harness.observeConversation(
-		target.conversationId,
-		NOOP_OBSERVER,
-		context,
-		options?.window,
-	);
+	const [snapshots, conversation, entries] = await Promise.all([
+		Promise.all(MOUNTED_DOCS.map((token) => harness.snapshot<JsonObject>(token, conversationId, context))),
+		harness.commit((tx) => tx.conversation(conversationId), context),
+		readFreshEntries(harness, conversationId, context, options?.window),
+	]);
+	const docs: Record<string, JsonObject> = {};
+	for (const [index, token] of MOUNTED_DOCS.entries()) {
+		const value = snapshots[index];
+		if (value !== undefined) docs[token.definition.kind] = value;
+	}
+	expect(captured.docs, "mirror documents differ from document snapshots").toStrictEqual(docs);
+	expect(captured.conversation, "mirror conversation differs from durable record").toStrictEqual(conversation);
+	// A long-lived window may hold up to `max` entries while a fresh attachment loads the newest `min`.
+	const suffix = entries.length === 0 ? captured.entries : captured.entries.slice(-entries.length);
+	expect(suffix, "mirror entries differ from durable transcript").toStrictEqual(entries);
+}
+
+async function readFreshEntries(
+	harness: Harness,
+	conversationId: ConversationId,
+	context: Context,
+	window?: ConversationWindow,
+): Promise<ConversationView["entries"]> {
+	// The attachment re-scans entries, but reuses mounted docs and record; do not use either as a reference.
+	const fresh = await harness.observeConversation(conversationId, NOOP_OBSERVER, context, window);
 	try {
-		expect(capturedView.docs).toStrictEqual(fresh.value.docs);
-		expect(capturedView.conversation).toStrictEqual(fresh.value.conversation);
-		if (fresh.value.entries.length === 0) {
-			expect(capturedView.entries).toStrictEqual([]);
-		} else {
-			// A long-lived window may hold up to `max` entries while a fresh attachment loads the newest `min`.
-			expect(capturedView.entries.slice(-fresh.value.entries.length)).toStrictEqual(fresh.value.entries);
-		}
-		if (capturedCommits !== undefined) {
-			expect(capturedRevision).toBe(capturedCommits);
-		}
+		return fresh.value.entries;
 	} finally {
 		fresh.detach();
 	}

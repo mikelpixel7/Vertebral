@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
@@ -472,22 +473,26 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const isAllowedTool = allowedToolNames && createToolNameMatcher(allowedToolNames);
 	const keepUnmatchedMcp = allowedToolNames?.length && !allowedToolNames.some((name) => name.startsWith("mcp__"));
 
-	// Durable opens beside the session; the pi-agent-core path below stays authoritative for SDK runs.
-	const durable = await openDurableHost({
-		modelRuntime,
-		settingsManager,
-		model,
-		// pi's `off` means "no reasoning", which durable expresses as an absent level rather than a seventh value.
-		thinkingLevel: thinkingLevel === "off" ? undefined : thinkingLevel,
-		cwd,
-		toolDefinitions: [...toolDefinitions.values()].filter(
-			({ name }) =>
-				!isExcludedTool?.(name) &&
-				(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
-		),
-		createToolContext: () => extensionRunnerRef.current?.createContext(),
-		storageDirectory: join(agentDir, "durable"),
-	});
+	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
+	const openDurable = (sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			// pi's `off` means "no reasoning", which durable expresses as an absent level rather than a seventh value.
+			thinkingLevel: thinkingLevel === "off" ? undefined : thinkingLevel,
+			cwd,
+			toolDefinitions: [...toolDefinitions.values()].filter(
+				({ name }) =>
+					!isExcludedTool?.(name) &&
+					(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
+			),
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: sessionManager.getSessionFile() ? undefined : new MemoryStorage(),
+			storageDirectory: join(agentDir, "durable", sessionId),
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
 
 	const session = new AgentSession({
 		agent,
@@ -507,6 +512,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
 		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
 
 	return {

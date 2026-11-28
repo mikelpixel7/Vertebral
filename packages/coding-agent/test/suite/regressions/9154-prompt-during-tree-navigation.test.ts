@@ -202,7 +202,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 		await harness.session.navigateTree(targetId);
 		expect(errors).toEqual([]);
 		expect(getUserTexts(harness)).toEqual(["first prompt", "continue on the selected branch"]);
-		expect(harness.session.getLastAssistantText()).toBe("continued");
+		expect(await harness.session.getLastAssistantText()).toBe("continued");
 	});
 
 	it("does not clear a new navigation started from session_tree", async () => {

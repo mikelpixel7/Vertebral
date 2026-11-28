@@ -2,21 +2,23 @@
  * The durable wire (packet P1).
  *
  * Opens exactly one durable `Harness` beside a coding-agent session and hands back its root conversation.
- * The SDK's normal run path still uses pi-agent-core. Direct callers of the durable conversation can execute tools
- * through its registry. Later packets feed a mirror from this conversation and migrate the session surface onto it.
+ * The durable conversation owns run admission, the inbox, and the adopted presentation state.
  *
  * Kept deliberately small. Every capability here is durable's; this file only selects, adapts and owns lifecycle.
  */
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Model, ThinkingLevel } from "@earendil-works/pi-ai";
+import { getCurrentSystemMessage, getSystemMessageText, type Model, type ThinkingLevel } from "@earendil-works/pi-ai";
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
+	type AgentState,
 	type Conversation,
 	createRegistry,
 	Harness,
 	type HarnessSettings,
 	type Harness as HarnessType,
+	type Registry,
+	type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
@@ -24,6 +26,8 @@ import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/n
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import type { ModelRuntime } from "../model-runtime.ts";
 import type { Settings, SettingsManager } from "../settings-manager.ts";
+import { ConversationMirror } from "./mirror.ts";
+import { lockDurableStorage } from "./storage-lock.ts";
 import { adaptToolDefinition, createDurableBuiltinTools } from "./tools.ts";
 
 /** `Harness.open`'s first parameter, without importing durable's whole storage surface. */
@@ -64,32 +68,50 @@ export interface DurableHostOptions {
 export interface DurableHost {
 	readonly harness: HarnessType;
 	readonly conversation: Conversation;
+	readonly mirror: ConversationMirror;
+	readonly registry: Registry;
+	/** Resolve and render the current system sections without advancing the conversation. */
+	getSystemPrompt(): Promise<string>;
 	/** Closes the sandbox then the harness. Idempotent; a second call resolves without doing anything. */
 	close(): Promise<void>;
 }
 
 /**
- * Open a durable host, or answer `undefined` when durability is not configured for this session.
+ * Open a durable host; a conversation without a model can be configured later.
  *
  * Failures propagate: a harness that cannot open is a real defect and must be visible, not swallowed into a
  * silently-absent wire.
  */
-export async function openDurableHost(options: DurableHostOptions): Promise<DurableHost | undefined> {
-	// Without a model there is no root conversation worth recording; the caller keeps the pi path alone.
-	if (options.model === undefined) {
-		return undefined;
-	}
-
-	const storage =
-		options.storage ??
-		(options.storageDirectory === undefined
-			? undefined
-			: await openNodeJsonlStorage(options.storageDirectory, BACKGROUND_CONTEXT));
-
-	if (storage === undefined) {
+export async function openDurableHost(options: DurableHostOptions): Promise<DurableHost> {
+	if (options.storage !== undefined) return openHost(options, options.storage);
+	const directory = options.storageDirectory;
+	if (directory === undefined) {
 		throw new Error("openDurableHost: either `storage` or `storageDirectory` must be provided");
 	}
+	const release = await lockDurableStorage(directory);
+	try {
+		const storage = await openNodeJsonlStorage(directory, BACKGROUND_CONTEXT);
+		try {
+			const host = await openHost(options, storage);
+			let closing: Promise<void> | undefined;
+			return {
+				...host,
+				close() {
+					closing ??= host.close().finally(release);
+					return closing;
+				},
+			};
+		} catch (error) {
+			await storage.close(BACKGROUND_CONTEXT);
+			throw error;
+		}
+	} catch (error) {
+		await release();
+		throw error;
+	}
+}
 
+async function openHost(options: DurableHostOptions, storage: StorageArg): Promise<DurableHost> {
 	const sandbox = new CodemodeSandbox({
 		memoryLimitBytes: options.codemodeMemoryLimitBytes ?? DEFAULT_CODEMODE_MEMORY_LIMIT_BYTES,
 	});
@@ -114,12 +136,13 @@ export async function openDurableHost(options: DurableHostOptions): Promise<Dura
 		);
 	}
 
+	const env = () => new NodeExecutionEnv({ cwd: options.cwd });
 	const harness = await Harness.open(
 		storage,
 		{
 			models: options.modelRuntime,
 			registry,
-			env: () => new NodeExecutionEnv({ cwd: options.cwd }),
+			env,
 			settings: () => {
 				const s = options.settingsManager?.getSettings();
 				return s ? toHarnessSettings(s) : undefined;
@@ -128,22 +151,64 @@ export async function openDurableHost(options: DurableHostOptions): Promise<Dura
 		BACKGROUND_CONTEXT,
 	);
 
-	const conversation = await harness.root(BACKGROUND_CONTEXT, {
-		agent: {
-			model: { provider: options.model.provider, modelId: options.model.id },
-			thinkingLevel: options.thinkingLevel,
-			cwd: options.cwd,
-		},
-	});
-
+	const { conversation, mirror } = await (async () => {
+		try {
+			const conversation = await harness.root(BACKGROUND_CONTEXT, {
+				agent: {
+					model: options.model && { provider: options.model.provider, modelId: options.model.id },
+					thinkingLevel: options.thinkingLevel,
+					cwd: options.cwd,
+				},
+			});
+			const mirror = await ConversationMirror.attach(harness, conversation.id, BACKGROUND_CONTEXT);
+			return { conversation, mirror };
+		} catch (error) {
+			await harness.close(BACKGROUND_CONTEXT);
+			throw error;
+		}
+	})();
 	let closing: Promise<void> | undefined;
 	return {
 		harness,
 		conversation,
+		mirror,
+		registry,
+		async getSystemPrompt(): Promise<string> {
+			const ctx = BACKGROUND_CONTEXT;
+			const agent = await conversation.agent(ctx);
+			const view = await conversation.context(ctx);
+			const replayed = getCurrentSystemMessage(view.messages);
+			// Replaying a transcript has already consumed all section deletions.
+			const shown = Object.fromEntries(
+				Object.entries(replayed?.sections ?? {}).flatMap(([key, text]) => (text === null ? [] : [[key, text]])),
+			);
+			const input = { conversationId: conversation.id, agent, env: env(), shown, read: harness };
+			const sections: [string, string][] = [];
+			for (const section of agent.sections) {
+				let text: string | undefined;
+				try {
+					const rendered = await section.render(input, ctx);
+					text =
+						rendered === undefined || section.tag === false
+							? rendered
+							: `<${section.key}>\n${rendered}\n</${section.key}>`;
+				} catch (error) {
+					console.error(`Could not render system prompt section ${section.key}`, error);
+					text = shown[section.key];
+				}
+				if (text !== undefined) sections.push([section.key, text]);
+			}
+			return getSystemMessageText({
+				role: "system",
+				content: replayed?.content ?? "",
+				timestamp: replayed?.timestamp ?? 0,
+				sections: Object.fromEntries(sections),
+			});
+		},
 		close(): Promise<void> {
 			closing ??= (async () => {
 				await sandbox.close().catch(() => {});
-				await harness.close(BACKGROUND_CONTEXT).catch(() => {});
+				await harness.close(BACKGROUND_CONTEXT);
 			})();
 			return closing;
 		},
@@ -179,5 +244,42 @@ export function toHarnessSettings(settings: Settings): HarnessSettings {
 						...(compaction.modelOverrides === undefined ? {} : { modelOverrides: compaction.modelOverrides }),
 					},
 				}),
+	};
+}
+
+/** Read the named tool selections against the registrations installed by this host. */
+export function readToolLoadout(registry: Registry, state: Readonly<AgentState> | undefined) {
+	const snapshot = registry.snapshot();
+	const selection = state?.extensions;
+	const extensionNames = Array.isArray(selection)
+		? selection
+		: [...snapshot.installed().map(({ name }) => name), ...(selection?.add ?? [])].filter(
+				(name) => !selection?.remove?.includes(name),
+			);
+	// P1/P2 install concrete registrations, not wrappers or host setting overrides.
+	const tools = new Map<string, ToolRegistration>();
+	for (const name of new Set(extensionNames)) {
+		for (const tool of snapshot.extension(name)?.tools ?? []) tools.set(tool.name, tool);
+	}
+	const select = (candidates: readonly ToolRegistration[], names: readonly string[]) =>
+		[...new Set(names)].flatMap((name) => candidates.find((tool) => tool.name === name) ?? []);
+	const enabled = state?.tools;
+	const candidates = Array.isArray(enabled)
+		? select([...tools.values()], enabled)
+		: [...tools.values()].filter((tool) => !enabled?.remove.includes(tool.name));
+	const callable = candidates.filter((tool) => tool.callers?.includes("tools") ?? true);
+	const model = candidates.filter((tool) => tool.callers?.includes("model") ?? true);
+	const filter = state?.modelTools;
+	if (Array.isArray(filter)) return { offered: select(model, filter), callable };
+	const available = model.filter((tool) => !filter?.remove?.includes(tool.name));
+	return {
+		offered: [
+			...available.filter((tool) => !tool.deferred),
+			...select(
+				available.filter((tool) => tool.deferred),
+				filter?.add ?? [],
+			),
+		],
+		callable,
 	};
 }

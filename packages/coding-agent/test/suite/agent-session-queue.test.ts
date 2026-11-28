@@ -19,7 +19,7 @@ async function createWaitingHarness(
 ): Promise<{
 	harness: Harness;
 	releaseToolExecution: () => void;
-	promptPromise: Promise<void>;
+	promptPromise: ReturnType<Harness["session"]["prompt"]>;
 	waitForToolStart: Promise<void>;
 }> {
 	let releaseToolExecution: (() => void) | undefined;
