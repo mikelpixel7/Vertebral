@@ -3,9 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { afterEach, describe, expect, it } from "vitest";
 import { AgentSession } from "../../../src/core/agent-session.ts";
 import { AuthStorage } from "../../../src/core/auth-storage.ts";
+import { openDurableHost } from "../../../src/core/durable/host.ts";
 import { convertToLlm } from "../../../src/core/messages.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
 import { SettingsManager } from "../../../src/core/settings-manager.ts";
@@ -63,13 +65,24 @@ describe("regression #5596: missing configured theme export", () => {
 			convertToLlm,
 			streamFn: streamSimple,
 		});
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
 		const session = new AgentSession({
 			agent,
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
+			durable,
 		});
 		cleanups.push(() => {
 			session.dispose();

@@ -8,11 +8,13 @@ import {
 	getModel,
 	type Model,
 } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentSession } from "../src/core/agent-session.ts";
 import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import type { LoadExtensionsResult } from "../src/core/extensions/index.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
+import type { ExtensionRunner, LoadExtensionsResult } from "../src/core/extensions/index.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
@@ -106,6 +108,17 @@ async function createRuntimeHost(options: {
 		throw new Error("Test model not found");
 	}
 
+	const streamFn = () => {
+		const stream = createAssistantMessageEventStream();
+		queueMicrotask(() => {
+			stream.push({ type: "start", partial: createAssistantMessage("") });
+			setTimeout(() => {
+				stream.push({ type: "done", reason: "stop", message: createAssistantMessage("done") });
+			}, options.responseDelayMs);
+		});
+		return stream;
+	};
+
 	const agent = new Agent({
 		getApiKey: () => "test-key",
 		initialState: {
@@ -113,16 +126,7 @@ async function createRuntimeHost(options: {
 			systemPrompt: "Test",
 			tools: [],
 		},
-		streamFn: (_model, _context, _options) => {
-			const stream = createAssistantMessageEventStream();
-			queueMicrotask(() => {
-				stream.push({ type: "start", partial: createAssistantMessage("") });
-				setTimeout(() => {
-					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("done") });
-				}, options.responseDelayMs);
-			});
-			return stream;
-		},
+		streamFn,
 	});
 
 	const sessionManager = SessionManager.inMemory();
@@ -130,16 +134,54 @@ async function createRuntimeHost(options: {
 	const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 	const modelRegistry = await createInMemoryModelRegistry(authStorage);
 	if (options.withAuth) {
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
 	}
+	modelRegistry.registerProvider(model.provider, {
+		baseUrl: model.baseUrl,
+		...(options.withAuth ? { apiKey: "test-key" } : {}),
+		api: model.api,
+		streamSimple: streamFn,
+		models: [
+			{
+				id: model.id,
+				name: model.name,
+				api: model.api,
+				reasoning: model.reasoning,
+				input: model.input,
+				cost: model.cost,
+				contextWindow: model.contextWindow,
+				maxTokens: model.maxTokens,
+				baseUrl: model.baseUrl,
+			},
+		],
+	});
+
+	const modelRuntime = getModelRuntime(modelRegistry);
+	const extensionRunnerRef: { current?: ExtensionRunner } = {};
+	const openDurable = (_sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: new MemoryStorage(),
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
 
 	const session = new AgentSession({
 		agent,
 		sessionManager,
 		settingsManager,
 		cwd: tempDir,
-		modelRuntime: getModelRuntime(modelRegistry),
+		modelRuntime,
 		resourceLoader: createTestResourceLoader({ extensionsResult: options.extensionsResult }),
+		extensionRunnerRef,
+		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
 
 	const runtimeHost = {
@@ -160,6 +202,7 @@ async function createRuntimeHost(options: {
 				// ignore test cleanup failures
 			}
 			session.dispose();
+			await session.waitForDisposed();
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
 			}

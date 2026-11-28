@@ -3,12 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent, type AgentEvent, type AgentTool } from "@earendil-works/pi-agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, getModel } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
+import { createToolDefinitionFromAgentTool } from "../src/core/tools/tool-definition-wrapper.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
@@ -46,9 +49,10 @@ describe("AgentSession retry", () => {
 		mkdirSync(tempDir, { recursive: true });
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		if (session) {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 		if (tempDir && existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true });
@@ -68,28 +72,29 @@ describe("AgentSession retry", () => {
 		let callCount = 0;
 
 		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const streamFn = () => {
+			callCount++;
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				if (callCount <= failCount) {
+					const msg = createAssistantMessage("", {
+						stopReason: "error",
+						errorMessage: "overloaded_error",
+					});
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "error", reason: "error", error: msg });
+				} else {
+					const msg = createAssistantMessage("Success");
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "stop", message: msg });
+				}
+			});
+			return stream;
+		};
 		const agent = new Agent({
 			getApiKey: () => "test-key",
 			initialState: { model, systemPrompt: "Test", tools: [] },
-			streamFn: () => {
-				callCount++;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					if (callCount <= failCount) {
-						const msg = createAssistantMessage("", {
-							stopReason: "error",
-							errorMessage: "overloaded_error",
-						});
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "error", reason: "error", error: msg });
-					} else {
-						const msg = createAssistantMessage("Success");
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "stop", message: msg });
-					}
-				});
-				return stream;
-			},
+			streamFn,
 		});
 
 		const sessionManager = SessionManager.inMemory();
@@ -97,15 +102,46 @@ describe("AgentSession retry", () => {
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries, baseDelayMs: 1, maxAgentDelayMs } });
+
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
 
 		session = new AgentSession({
 			agent,
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
+			durable,
 		});
 
 		if (delayAssistantMessageEndMs > 0) {
@@ -212,14 +248,44 @@ describe("AgentSession retry", () => {
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } });
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
 		session = new AgentSession({
 			agent,
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
+			durable,
 		});
 
 		const events: string[] = [];
@@ -254,42 +320,43 @@ describe("AgentSession retry", () => {
 		};
 
 		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const streamFn = () => {
+			callCount++;
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				if (callCount === 1) {
+					// First call: overloaded error
+					const msg = createAssistantMessage("", {
+						stopReason: "error",
+						errorMessage: "overloaded_error",
+					});
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "error", reason: "error", error: msg });
+				} else if (callCount === 2) {
+					// Second call (retry): text + tool_use
+					const msg: AssistantMessage = {
+						...createAssistantMessage("Looking that up now."),
+						stopReason: "toolUse",
+						content: [
+							{ type: "text", text: "Looking that up now." },
+							{ type: "toolCall", id: "call_1", name: "echo", arguments: { text: "hello" } },
+						],
+					};
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "toolUse", message: msg });
+				} else {
+					// Third call (after tool result): final response
+					const msg = createAssistantMessage("Final answer.");
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "stop", message: msg });
+				}
+			});
+			return stream;
+		};
 		const agent = new Agent({
 			getApiKey: () => "test-key",
 			initialState: { model, systemPrompt: "Test", tools: [] },
-			streamFn: () => {
-				callCount++;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					if (callCount === 1) {
-						// First call: overloaded error
-						const msg = createAssistantMessage("", {
-							stopReason: "error",
-							errorMessage: "overloaded_error",
-						});
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "error", reason: "error", error: msg });
-					} else if (callCount === 2) {
-						// Second call (retry): text + tool_use
-						const msg: AssistantMessage = {
-							...createAssistantMessage("Looking that up now."),
-							stopReason: "toolUse",
-							content: [
-								{ type: "text", text: "Looking that up now." },
-								{ type: "toolCall", id: "call_1", name: "echo", arguments: { text: "hello" } },
-							],
-						};
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "toolUse", message: msg });
-					} else {
-						// Third call (after tool result): final response
-						const msg = createAssistantMessage("Final answer.");
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "stop", message: msg });
-					}
-				});
-				return stream;
-			},
+			streamFn,
 		});
 
 		const sessionManager = SessionManager.inMemory();
@@ -297,16 +364,47 @@ describe("AgentSession retry", () => {
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } });
+
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [createToolDefinitionFromAgentTool(echoTool)],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
 
 		session = new AgentSession({
 			agent,
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
 			baseToolsOverride: { echo: echoTool },
+			durable,
 		});
 
 		await session.prompt("Test");

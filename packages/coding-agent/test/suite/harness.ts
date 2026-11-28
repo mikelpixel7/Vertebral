@@ -16,13 +16,18 @@ import type {
 	ToolResultMessage,
 } from "@earendil-works/pi-ai/compat";
 import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
-import type { ExtensionRunner, ExtensionUIContext } from "../../src/core/extensions/index.ts";
+import { openDurableHost } from "../../src/core/durable/host.ts";
+import { createDurableBuiltinTools } from "../../src/core/durable/tools.ts";
+import type { ExtensionRunner, ExtensionUIContext, ToolDefinition } from "../../src/core/extensions/index.ts";
+import { createToolNameMatcher, isMcpToolName } from "../../src/core/mcp-servers.ts";
 import { convertToLlm } from "../../src/core/messages.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
+import { createToolDefinitionFromAgentTool } from "../../src/core/tools/tool-definition-wrapper.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
 import { theme } from "../../src/modes/interactive/theme/theme.ts";
 import {
@@ -172,25 +177,23 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const modelRegistry = modelsPath
 		? await createModelRegistry(authStorage, modelsPath)
 		: await createInMemoryModelRegistry(authStorage);
-	if (withConfiguredAuth) {
-		modelRegistry.registerProvider(model.provider, {
-			baseUrl: model.baseUrl,
-			apiKey: "faux-key",
-			api: fauxProvider.api,
-			models: fauxProvider.models.map((registeredModel) => ({
-				id: registeredModel.id,
-				name: registeredModel.name,
-				api: registeredModel.api,
-				reasoning: registeredModel.reasoning,
-				input: registeredModel.input,
-				inputLimits: registeredModel.inputLimits,
-				cost: registeredModel.cost,
-				contextWindow: registeredModel.contextWindow,
-				maxTokens: registeredModel.maxTokens,
-				baseUrl: registeredModel.baseUrl,
-			})),
-		});
-	}
+	modelRegistry.registerProvider(model.provider, {
+		baseUrl: model.baseUrl,
+		...(withConfiguredAuth ? { apiKey: "faux-key" } : {}),
+		api: fauxProvider.api,
+		models: fauxProvider.models.map((registeredModel) => ({
+			id: registeredModel.id,
+			name: registeredModel.name,
+			api: registeredModel.api,
+			reasoning: registeredModel.reasoning,
+			input: registeredModel.input,
+			inputLimits: registeredModel.inputLimits,
+			cost: registeredModel.cost,
+			contextWindow: registeredModel.contextWindow,
+			maxTokens: registeredModel.maxTokens,
+			baseUrl: registeredModel.baseUrl,
+		})),
+	});
 
 	const agent = new Agent({
 		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
@@ -231,12 +234,43 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const resourceLoader =
 		options.resourceLoader ?? createTestResourceLoader(extensionsResult ? { extensionsResult } : undefined);
 
+	const modelRuntime = getModelRuntime(modelRegistry);
+	// Wait for registerProvider's background availability refresh to settle before returning the harness.
+	await modelRuntime.refresh({ allowNetwork: false });
+	const baseToolDefinitions: ToolDefinition[] = options.tools
+		? options.tools.map((tool) => createToolDefinitionFromAgentTool(tool))
+		: createDurableBuiltinTools(tempDir, {
+				read: { autoResizeImages: settingsManager.getImageAutoResize() },
+				bash: { commandPrefix: settingsManager.getShellCommandPrefix(), shellPath: settingsManager.getShellPath() },
+			});
+	const isAllowedTool = options.allowedToolNames && createToolNameMatcher(options.allowedToolNames);
+	const isExcludedTool = options.excludedToolNames && createToolNameMatcher(options.excludedToolNames);
+	const keepUnmatchedMcp =
+		options.allowedToolNames?.length && !options.allowedToolNames.some((name) => name.startsWith("mcp__"));
+	const toolDefinitions = baseToolDefinitions.filter(
+		({ name }) =>
+			!isExcludedTool?.(name) &&
+			(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
+	);
+	const openDurable = (_sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: new MemoryStorage(),
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
+
 	const session = new AgentSession({
 		agent,
 		sessionManager,
 		settingsManager,
 		cwd: tempDir,
-		modelRuntime: getModelRuntime(modelRegistry),
+		modelRuntime,
 		resourceLoader,
 		baseToolsOverride: toolMap,
 		initialActiveToolNames: options.initialActiveToolNames,
@@ -244,6 +278,8 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		allowedToolNames: options.allowedToolNames,
 		excludedToolNames: options.excludedToolNames,
 		extensionRunnerRef,
+		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
 
 	const events: AgentSessionEvent[] = [];
