@@ -252,6 +252,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			!isExcludedTool?.(name) &&
 			(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
 	);
+	const sessionRef: { current?: AgentSession } = {};
 	const openDurable = (_sessionId: string) =>
 		openDurableHost({
 			modelRuntime,
@@ -260,6 +261,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			cwd: tempDir,
 			toolDefinitions,
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
 			storage: new MemoryStorage(),
 		});
 	const initialId = sessionManager.getSessionId();
@@ -281,6 +283,8 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		durable,
 		durableReopen: { initialId, open: openDurable },
 	});
+	sessionRef.current = session;
+	await session.flushDurableConfig();
 
 	const events: AgentSessionEvent[] = [];
 	session.subscribe((event) => {

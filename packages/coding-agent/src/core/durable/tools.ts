@@ -18,6 +18,7 @@ export function createDurableBuiltinTools(cwd: string, options?: ToolsOptions): 
 export function adaptToolDefinition(
 	definition: ToolDefinition,
 	createContext?: () => ExtensionContext | undefined,
+	onAfterExecute?: () => Promise<void> | void,
 ): ToolRegistration {
 	const { name, description, parameters, outputSchema, prepareArguments, constrainedSampling, executionMode } =
 		definition;
@@ -29,15 +30,10 @@ export function adaptToolDefinition(
 		prepareArguments: prepareArguments?.bind(definition),
 		constrainedSampling,
 		executionMode,
-		callers:
-			definition.exposure === "model-only"
-				? ["model"]
-				: definition.exposure === "codemode"
-					? ["tools"]
-					: definition.exposure === "hidden"
-						? []
-						: undefined,
-		deferred: definition.exposure === "deferred" ? true : undefined,
+		callers: definition.exposure === "model-only" ? ["model"] : definition.exposure === "hidden" ? [] : undefined,
+		// Both `deferred` and `codemode` tools stay hidden from default model declarations while remaining
+		// callable from tools and declarable when explicitly loaded (e.g., via `tool_search`).
+		deferred: definition.exposure === "deferred" || definition.exposure === "codemode" ? true : undefined,
 		outputLimits: name === "bash" || name === "powershell" ? { retain: "tail" } : undefined,
 		async execute(args, api, context) {
 			const base = createContext?.();
@@ -66,6 +62,7 @@ export function adaptToolDefinition(
 					},
 					toolContext as ExtensionToolContext,
 				);
+				await onAfterExecute?.();
 				return {
 					output: result.content,
 					structuredOutput:

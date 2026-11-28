@@ -26,6 +26,16 @@ subset floor is never accepted alone (it is paired with a full-suite name diff a
 3. **Pre-commit hooks green on a tree with 66 red tests** — the hook runs no tests at all.
 4. **"Add-only holds" reported from symbol presence** — `_runAutoCompaction`, `retryAttempt`, `maxRetries` existed with
    no callers. A definition is not a path. Retracted in the register.
+5. **"REAL-DEFECT: 0" reported from a bucket count over test bodies** — 350 new reds were classified into buckets from
+   their extracted bodies, no bucket was labelled a real defect, and the verdict "nothing here is a wrong result" was
+   issued. Reading the implementation then showed the flip had broken live behaviour that was green at G3:
+   `before_agent_start` was never emitted, so MCP direct servers stopped connecting on the first prompt;
+   `setThinkingLevel`/`cycleModel` and `--tools`/`tool_search` activation never reached the provider request; idle
+   `steer`/`followUp` returned RPC errors; extensions received no lifecycle events. The "0" was true only of the narrower
+   question "does any red test body prove a wrong result".
+   **A bucket count over test bodies cannot certify product health. Reading the implementation is part of the gate, not a
+   bonus** — and a defect found by reading while the suite stayed silent (the `switchSession` teardown-before-create path,
+   zero coverage) is the strongest evidence of that.
 
 ## Standing countermeasures
 

@@ -8,7 +8,16 @@
  */
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { getCurrentSystemMessage, getSystemMessageText, type Model, type ThinkingLevel } from "@earendil-works/pi-ai";
+import {
+	type Api,
+	getCurrentSystemMessage,
+	getSystemMessageText,
+	type Model,
+	type Models,
+	type ModelType,
+	type ModelTypeMap,
+	type ThinkingLevel,
+} from "@earendil-works/pi-ai";
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
 	type AgentState,
@@ -18,6 +27,7 @@ import {
 	Harness,
 	type HarnessSettings,
 	type Harness as HarnessType,
+	type ModelRef,
 	type Registry,
 	type ToolNamespace,
 	type ToolRegistration,
@@ -59,6 +69,8 @@ export interface DurableHostOptions {
 	readonly toolDefinitions?: readonly ToolDefinition[];
 	/** Supplies the legacy session fields used by SDK and extension tool definitions. */
 	readonly createToolContext?: () => ExtensionContext | undefined;
+	/** Called after an adapted tool's execute() resolves so pending session configuration commits before the next turn. */
+	readonly onAfterToolExecute?: () => Promise<void> | void;
 	/**
 	 * Install durable's codemode extension. Defaults to `true`, which is the product decision for this release:
 	 * codemode is a tool exposure plus a durable extension, not a run mode.
@@ -76,6 +88,10 @@ export interface DurableHost {
 	readonly conversation: Conversation;
 	readonly mirror: ConversationMirror;
 	readonly registry: Registry;
+	/** Record the caller-supplied model object corresponding to durable's configured ModelRef. */
+	setSelectedModel(model: Model<Api> | undefined): void;
+	/** Resolve durable's ModelRef to the selected model object or the model catalog. */
+	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
 	getSystemPrompt(): Promise<string>;
 	/** Closes the sandbox then the harness. Idempotent; a second call resolves without doing anything. */
@@ -128,7 +144,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		// Durable owns the `codemode` name, even when the SDK loads pi's legacy codemode extension.
 		tools: (options.toolDefinitions ?? createDurableBuiltinTools(options.cwd))
 			.filter((definition) => definition.name !== "codemode")
-			.map((definition) => adaptToolDefinition(definition, options.createToolContext)),
+			.map((definition) => adaptToolDefinition(definition, options.createToolContext, options.onAfterToolExecute)),
 	});
 	// "codemode on by default": installed unless explicitly switched off. Absent the extension the model is never
 	// offered the `codemode` tool, which is the only mechanism this release needs.
@@ -142,11 +158,59 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		);
 	}
 
+	let selectedModel: Model<Api> | undefined = options.model;
+	const resolveModel = (providerId: string, modelId: string): Model<Api> | undefined =>
+		selectedModel && selectedModel.provider === providerId && selectedModel.id === modelId
+			? selectedModel
+			: options.modelRuntime.getModel(providerId, modelId);
+	// Delegate dynamically to `options.modelRuntime` so provider overrides and spies take effect immediately,
+	// while preserving caller-supplied model objects that are not in the catalog or were mutated in place.
+	const models: Models = {
+		getProviders: () => options.modelRuntime.getProviders(),
+		getProvider: (id) => options.modelRuntime.getProvider(id),
+		getModels: (provider) => options.modelRuntime.getModels(provider),
+		getModel: (provider, id) => resolveModel(provider, id),
+		getModelsOfType: (type, provider) => options.modelRuntime.getModelsOfType(type, provider),
+		getModelOfType: <TType extends ModelType>(
+			type: TType,
+			provider: string,
+			id: string,
+		): ModelTypeMap[TType] | undefined =>
+			type === "chat"
+				? (resolveModel(provider, id) as ModelTypeMap[TType] | undefined)
+				: options.modelRuntime.getModelOfType(type, provider, id),
+		getAllModels: (provider) => options.modelRuntime.getAllModels(provider),
+		refresh: (refreshOptions) => options.modelRuntime.refresh(refreshOptions),
+		checkAuth: (providerId, authOptions) => options.modelRuntime.checkAuth(providerId, authOptions),
+		getAvailable: (providerId, authOptions) => options.modelRuntime.getAvailable(providerId, authOptions),
+		getAvailableOfType: (type, providerId, authOptions) =>
+			options.modelRuntime.getAvailableOfType(type, providerId, authOptions),
+		getAllAvailable: (providerId, authOptions) => options.modelRuntime.getAllAvailable(providerId, authOptions),
+		getAuth: options.modelRuntime.getAuth.bind(options.modelRuntime),
+		login: (providerId, type, interaction, loginOptions) =>
+			options.modelRuntime.login(providerId, type, interaction, loginOptions),
+		logout: (providerId, authOptions) => options.modelRuntime.logout(providerId, authOptions),
+		stream: (model, context, streamOptions) => options.modelRuntime.stream(model, context, streamOptions),
+		complete: (model, context, streamOptions) => options.modelRuntime.complete(model, context, streamOptions),
+		streamSimple: (model, context, streamOptions) => options.modelRuntime.streamSimple(model, context, streamOptions),
+		completeSimple: (model, context, streamOptions) =>
+			options.modelRuntime.completeSimple(model, context, streamOptions),
+		streamDeferred: (model, handle, deferredOptions) =>
+			options.modelRuntime.streamDeferred(model, handle, deferredOptions),
+		fetchDeferred: (model, handle, deferredOptions) =>
+			options.modelRuntime.fetchDeferred(model, handle, deferredOptions),
+		cancelDeferred: (model, handle, deferredOptions) =>
+			options.modelRuntime.cancelDeferred(model, handle, deferredOptions),
+		generateImages: (model, context, imageOptions) =>
+			options.modelRuntime.generateImages(model, context, imageOptions),
+		classify: (model, context, classifyOptions) => options.modelRuntime.classify(model, context, classifyOptions),
+	};
+
 	const env = () => new NodeExecutionEnv({ cwd: options.cwd });
 	const harness = await Harness.open(
 		storage,
 		{
-			models: options.modelRuntime,
+			models,
 			registry,
 			env,
 			settings: () => {
@@ -179,6 +243,12 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		conversation,
 		mirror,
 		registry,
+		setSelectedModel(model) {
+			selectedModel = model;
+		},
+		resolveModel(ref) {
+			return resolveModel(ref.provider, ref.modelId);
+		},
 		async getSystemPrompt(): Promise<string> {
 			const ctx = BACKGROUND_CONTEXT;
 			const agent = await conversation.agent(ctx);
@@ -301,6 +371,7 @@ export function syncDurableExtensionTools(
 	registry: Registry,
 	definitions: readonly ToolDefinition[],
 	createToolContext?: () => ExtensionContext | undefined,
+	onAfterExecute?: () => Promise<void> | void,
 ): void {
 	const snapshot = registry.snapshot();
 	const baseNames = new Set(snapshot.extension(BASE_TOOLS_EXTENSION)?.tools?.map((tool) => tool.name) ?? []);
@@ -311,7 +382,7 @@ export function syncDurableExtensionTools(
 		if (definition.name === "codemode") continue;
 		// Withdrawn/disconnected tools are re-registered as `hidden`; omit them unless they hide a base tool.
 		if (definition.exposure === "hidden" && !baseNames.has(definition.name)) continue;
-		const adapted = adaptToolDefinition(definition, createToolContext);
+		const adapted = adaptToolDefinition(definition, createToolContext, onAfterExecute);
 		if (definition.namespace && definition.exposure !== "hidden") {
 			const { name, description, instructions } = definition.namespace;
 			let group = byNamespace.get(name);

@@ -471,6 +471,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const keepUnmatchedMcp = allowedToolNames?.length && !allowedToolNames.some((name) => name.startsWith("mcp__"));
 
 	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
+	const sessionRef: { current?: AgentSession } = {};
 	const openDurable = (sessionId: string) =>
 		openDurableHost({
 			modelRuntime,
@@ -485,6 +486,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 					(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
 			),
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
 			storage: sessionManager.getSessionFile() ? undefined : new MemoryStorage(),
 			storageDirectory: join(agentDir, "durable", sessionId),
 		});
@@ -511,6 +513,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		durable,
 		durableReopen: { initialId, open: openDurable },
 	});
+	sessionRef.current = session;
+	await session.flushDurableConfig();
 
 	return {
 		session,

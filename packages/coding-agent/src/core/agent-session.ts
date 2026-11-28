@@ -60,7 +60,14 @@ import {
 	streamSimple,
 } from "@earendil-works/pi-ai/compat";
 import { estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
-import { ConversationBusy, type Cursor, type InputSubmissionDraft, type RunFailure } from "@earendil-works/pi-durable";
+import {
+	type AgentChange,
+	ConversationBusy,
+	type Cursor,
+	type InputSubmissionDraft,
+	type RunFailure,
+	type ToolRegistration,
+} from "@earendil-works/pi-durable";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -507,6 +514,11 @@ export class AgentSession {
 	private readonly _openDurable?: (sessionId: string) => Promise<DurableHost>;
 	private _durableRekey?: Promise<void>;
 	private _durableClosing?: Promise<void>;
+	private _durableConfigQueue: Promise<void> = Promise.resolve();
+	private _durableConfigSeq = 0;
+	/** Writer-only batching of in-flight active tool names for synchronous registration loops; never read by getters. */
+	private _pendingDurableActiveToolNames?: string[];
+	private _suppressInitialDurableLoadout = false;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
 
 	// Tool registry for extension getTools/setTools
@@ -563,11 +575,21 @@ export class AgentSession {
 		this._installHiddenDeclarationsProjection();
 		this._installAgentForcedPromptProjection();
 
-		this._buildRuntime({
-			activeToolNames: this._initialActiveToolNames,
-			includeAllExtensionTools: true,
-		});
-		if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
+		const hasExplicitLoadout =
+			config.initialActiveToolNames !== undefined ||
+			config.usesDefaultTools === true ||
+			config.allowedToolNames !== undefined ||
+			config.excludedToolNames !== undefined;
+		this._suppressInitialDurableLoadout = this._durable !== undefined && !hasExplicitLoadout;
+		try {
+			this._buildRuntime({
+				activeToolNames: this._initialActiveToolNames,
+				includeAllExtensionTools: true,
+			});
+			if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
+		} finally {
+			this._suppressInitialDurableLoadout = false;
+		}
 	}
 
 	private _bindDurableMirror(host: DurableHost): void {
@@ -1558,7 +1580,7 @@ export class AgentSession {
 		const host = this._durable;
 		if (!host) return this._legacyState().model;
 		const ref = host.mirror.agent?.model;
-		return ref && this._modelRuntime.getModel(ref.provider, ref.modelId);
+		return ref && host.resolveModel(ref);
 	}
 
 	/** Current thinking level */
@@ -1612,6 +1634,15 @@ export class AgentSession {
 		return this._legacyState().tools.map(({ name }) => name);
 	}
 
+	/** Active tool names for writer-side diffing and ordering (never used by public getters). */
+	private _currentWriterActiveToolNames(): string[] {
+		const host = this._durable;
+		if (!host) return this._legacyActiveToolNames();
+		if (this._pendingDurableActiveToolNames !== undefined) return this._pendingDurableActiveToolNames;
+		if (!Array.isArray(host.mirror.agent?.modelTools)) return [];
+		return this.getActiveToolNames();
+	}
+
 	/** Get the names of the tools that tools can call through `ctx.executeTool()`. */
 	getCallableToolNames(): string[] {
 		const host = this._durable;
@@ -1648,22 +1679,23 @@ export class AgentSession {
 	 * Changes take effect on the next agent turn.
 	 */
 	setActiveToolsByName(toolNames: string[]): void {
-		const previous = this._legacyActiveToolNames();
-		this._setActiveTools(toolNames);
+		const previous = this._currentWriterActiveToolNames();
+		const tools = this._setActiveTools(toolNames);
 		// A loadout that deactivates a tool of the restored one replaces it, and its pending tools are
 		// dropped. One that only adds tools, like activating tool_search, keeps them, and so does one
 		// that only deactivates tools outside the restored loadout, such as an extension's own tool that
 		// the restore or reload activated as newly registered.
-		const active = new Set(this._legacyActiveToolNames());
+		const active = new Set(tools.map((tool) => tool.name));
 		if (previous.some((name) => !active.has(name) && this._restoredToolNames.has(name))) {
 			this._pendingToolNames.clear();
 		}
 	}
 
-	private _setActiveTools(toolNames: string[]): void {
+	private _setActiveTools(toolNames: string[]): AgentTool[] {
 		const tools = this._applyToolLoadout(toolNames);
 		for (const tool of tools) this._pendingToolNames.delete(tool.name);
 		this._rebuildSystemPrompt(tools.map((tool) => tool.name));
+		return tools;
 	}
 
 	/**
@@ -1713,7 +1745,7 @@ export class AgentSession {
 	 */
 	private _applyToolLoadout(toolNames: string[]): AgentTool[] {
 		const requested = new Set(toolNames);
-		const kept = this._legacyActiveToolNames().filter((name) => requested.has(name));
+		const kept = this._currentWriterActiveToolNames().filter((name) => requested.has(name));
 		const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
 			const tool = this._toolRegistry.get(name);
 			return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name) ? [tool] : [];
@@ -1756,8 +1788,42 @@ export class AgentSession {
 			});
 		}
 		this._hiddenDeclarations = hidden;
-		this.agent.state.tools = declared;
+		if (this._durable) {
+			if (!this._suppressInitialDurableLoadout) {
+				const activeNames = tools.map((tool) => tool.name);
+				const enabledNames = new Set(activeNames);
+				for (const name of this._toolRegistry.keys()) {
+					const exposure = this._getToolExposure(name);
+					if (exposure === "codemode" || exposure === "deferred") enabledNames.add(name);
+				}
+				this._configureDurableToolLoadout(activeNames, enabledNames);
+			}
+		} else {
+			this.agent.state.tools = declared;
+		}
 		return declared;
+	}
+
+	private _configureDurableToolLoadout(activeNames: readonly string[], enabledNames: ReadonlySet<string>): void {
+		const seq = ++this._durableConfigSeq;
+		this._pendingDurableActiveToolNames = [...activeNames];
+		void this._enqueueDurableConfigure((host) => {
+			const byName = new Map<string, ToolRegistration>();
+			for (const { tool } of host.registry.snapshot().tools()) byName.set(tool.name, tool);
+			const modelTools = activeNames.flatMap((name) => {
+				const registration = byName.get(name);
+				return registration ? [registration] : [];
+			});
+			const removed = [...byName.values()].filter((registration) => !enabledNames.has(registration.name));
+			return {
+				tools: removed.length > 0 ? { remove: removed } : null,
+				modelTools,
+			};
+		}).finally(() => {
+			if (this._durableConfigSeq === seq) {
+				this._pendingDurableActiveToolNames = undefined;
+			}
+		});
 	}
 
 	/** Whether compaction or branch summarization is currently running */
@@ -2014,28 +2080,95 @@ export class AgentSession {
 		return this._durable?.mirror.live?.runFailure;
 	}
 
-	private async _withCurrentDurable<T>(use: (host: DurableHost) => Promise<T>): Promise<T> {
+	/** Wait for any queued durable configuration writes (loadout, thinking level, model) to commit. */
+	async flushDurableConfig(): Promise<void> {
+		await this._durableConfigQueue;
+	}
+
+	private _enqueueDurableConfigure(buildChange: (host: DurableHost) => AgentChange | undefined): Promise<void> {
+		if (!this._durable) return Promise.resolve();
+		const task = this._durableConfigQueue
+			.catch(() => {})
+			.then(async () => {
+				if (this._durableClosing || !this._durable) return;
+				const host = await this._ensureCurrentDurable();
+				const change = buildChange(host);
+				if (!change) return;
+				await host.conversation.configure(change, BACKGROUND_CONTEXT);
+			});
+		this._durableConfigQueue = task.catch(() => {});
+		return task;
+	}
+
+	private async _ensureCurrentDurable(): Promise<DurableHost> {
 		while (true) {
 			if (this._durableClosing) throw new Error("This session is disposed");
 			const host = this._durable;
 			if (!host) throw new Error("This session has no durable conversation");
 			const id = this.sessionManager.getSessionId();
 			const open = this._openDurable;
-			if (!open || (id === this._durableId && !this._durableRekey)) return use(host);
+			if (!open || (id === this._durableId && !this._durableRekey)) return host;
 			this._durableRekey ??= (async () => {
+				const previousAgent = host.mirror.ended ? undefined : host.mirror.agent;
+				const previousModel = previousAgent?.model ? host.resolveModel(previousAgent.model) : undefined;
 				this._disconnectFromAgent();
 				this._runCancellation?.cancel();
 				this._runCancellation = undefined;
 				await host.close();
-				this._durable = await open(id);
+				const reopened = await open(id);
+				this._durable = reopened;
 				this._durableId = id;
-				this._syncDurableExtensionTools(this._durable);
-				if (!this._durableClosing) this._bindDurableMirror(this._durable);
+				this._syncDurableExtensionTools(reopened);
+				if (previousModel) reopened.setSelectedModel(previousModel);
+				if (previousAgent) {
+					const byName = new Map<string, ToolRegistration>();
+					for (const { tool } of reopened.registry.snapshot().tools()) byName.set(tool.name, tool);
+					const toRegs = (names: readonly string[]) =>
+						names.flatMap((name) => {
+							const reg = byName.get(name);
+							return reg ? [reg] : [];
+						});
+					const change: AgentChange = {
+						...(previousAgent.model ? { model: previousAgent.model } : {}),
+						...(previousAgent.thinkingLevel ? { thinkingLevel: previousAgent.thinkingLevel } : {}),
+						...(previousAgent.tools !== undefined
+							? {
+									tools: Array.isArray(previousAgent.tools)
+										? toRegs(previousAgent.tools)
+										: { remove: toRegs(previousAgent.tools.remove) },
+								}
+							: {}),
+						...(previousAgent.modelTools !== undefined
+							? {
+									modelTools: Array.isArray(previousAgent.modelTools)
+										? toRegs(previousAgent.modelTools)
+										: {
+												...(previousAgent.modelTools.add
+													? { add: toRegs(previousAgent.modelTools.add) }
+													: {}),
+												...(previousAgent.modelTools.remove
+													? { remove: toRegs(previousAgent.modelTools.remove) }
+													: {}),
+											},
+								}
+							: {}),
+					};
+					if (Object.keys(change).length > 0) {
+						await reopened.conversation.configure(change, BACKGROUND_CONTEXT);
+					}
+				}
+				if (!this._durableClosing) this._bindDurableMirror(reopened);
 			})().finally(() => {
 				this._durableRekey = undefined;
 			});
 			await this._durableRekey;
 		}
+	}
+
+	private async _withCurrentDurable<T>(use: (host: DurableHost) => Promise<T>): Promise<T> {
+		await this.flushDurableConfig();
+		const host = await this._ensureCurrentDurable();
+		return use(host);
 	}
 
 	private async _runInputHandlers(
@@ -2466,6 +2599,52 @@ export class AgentSession {
 		});
 	}
 
+	private async _applyModelSwitch(
+		model: Model<any>,
+		thinkingLevel: ThinkingLevel,
+		source: "set" | "cycle",
+		options: ModelMutationOptions,
+	): Promise<void> {
+		const previousModel = this.model;
+		const previousLevel = this.thinkingLevel;
+		const availableLevels = getSupportedThinkingLevels(model) as ThinkingLevel[];
+		const effectiveLevel = availableLevels.includes(thinkingLevel)
+			? thinkingLevel
+			: (clampThinkingLevel(model, thinkingLevel) as ThinkingLevel);
+
+		if (this._durable) {
+			this._durable.setSelectedModel(model);
+			await this._enqueueDurableConfigure((host) => {
+				host.setSelectedModel(model);
+				return {
+					model: { provider: model.provider, modelId: model.id },
+					thinkingLevel: effectiveLevel === "off" ? null : effectiveLevel,
+				};
+			});
+		} else {
+			this.agent.state.model = model;
+			this.agent.state.thinkingLevel = effectiveLevel;
+		}
+
+		this.sessionManager.appendModelChange(model.provider, model.id);
+		if (options.persist) {
+			this.settingsManager.setDefaultModelAndProvider(model.provider, model.id);
+			this._addPersistedDefaultToNonEmptyScope(model);
+		}
+
+		if (effectiveLevel !== previousLevel) {
+			this.sessionManager.appendThinkingLevelChange(effectiveLevel);
+			this._emit({ type: "thinking_level_changed", level: effectiveLevel });
+			void this._extensionRunner.emit({
+				type: "thinking_level_select",
+				level: effectiveLevel,
+				previousLevel,
+			});
+		}
+
+		await this._emitModelSelect(model, previousModel, source);
+	}
+
 	/**
 	 * Set model directly.
 	 * Validates that auth is configured and saves to the session transcript.
@@ -2476,34 +2655,9 @@ export class AgentSession {
 		if (!(await this._modelRuntime.checkAuth(model.provider))) {
 			throw new Error(`No API key for ${model.provider}/${model.id}`);
 		}
-
-		const previousModel = this.model;
+		await this.flushDurableConfig();
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(model);
-		if (this._durable) {
-			const levels = getSupportedThinkingLevels(model) as ThinkingLevel[];
-			const effective = levels.includes(thinkingLevel)
-				? thinkingLevel
-				: this._clampThinkingLevel(thinkingLevel, levels);
-			await this._withCurrentDurable(({ conversation }) =>
-				conversation.configure(
-					{ model: { provider: model.provider, modelId: model.id }, thinkingLevel: effective },
-					BACKGROUND_CONTEXT,
-				),
-			);
-		}
-		this.agent.state.model = model;
-		this.sessionManager.appendModelChange(model.provider, model.id);
-		if (options.persist) {
-			this.settingsManager.setDefaultModelAndProvider(model.provider, model.id);
-			this._addPersistedDefaultToNonEmptyScope(model);
-		}
-
-		// Apply thinking level for the new model.
-		// Per-model thinking level overrides take priority over the global default.
-		// Model persistence does not implicitly rewrite the global thinking default.
-		this.setThinkingLevel(thinkingLevel);
-
-		await this._emitModelSelect(model, previousModel, "set");
+		await this._applyModelSwitch(model, thinkingLevel, "set", options);
 	}
 
 	private _addPersistedDefaultToNonEmptyScope(model: Model<any>): void {
@@ -2530,6 +2684,7 @@ export class AgentSession {
 		direction: "forward" | "backward" = "forward",
 		options: ModelMutationOptions = {},
 	): Promise<ModelCycleResult | undefined> {
+		await this.flushDurableConfig();
 		if (this._scopedModels.length > 0) {
 			return this._cycleScopedModel(direction, options);
 		}
@@ -2553,22 +2708,7 @@ export class AgentSession {
 		const next = scopedModels[nextIndex];
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(next.model, next.thinkingLevel);
 
-		// Apply model
-		this.agent.state.model = next.model;
-		this.sessionManager.appendModelChange(next.model.provider, next.model.id);
-		if (options.persist) {
-			this.settingsManager.setDefaultModelAndProvider(next.model.provider, next.model.id);
-			this._addPersistedDefaultToNonEmptyScope(next.model);
-		}
-
-		// Apply thinking level for the new model.
-		// - Explicit scoped model thinking level overrides defaults
-		// - Per-model thinking level overrides take priority over the global default
-		// setThinkingLevel clamps to model capabilities.
-		// Model persistence does not implicitly rewrite the global thinking default.
-		this.setThinkingLevel(thinkingLevel);
-
-		await this._emitModelSelect(next.model, currentModel, "cycle");
+		await this._applyModelSwitch(next.model, thinkingLevel, "cycle", options);
 
 		return { model: next.model, thinkingLevel: this.thinkingLevel, isScoped: true };
 	}
@@ -2585,18 +2725,7 @@ export class AgentSession {
 		const nextModel = availableModels[nextIndex];
 
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(nextModel);
-		this.agent.state.model = nextModel;
-		this.sessionManager.appendModelChange(nextModel.provider, nextModel.id);
-		if (options.persist) {
-			this.settingsManager.setDefaultModelAndProvider(nextModel.provider, nextModel.id);
-			this._addPersistedDefaultToNonEmptyScope(nextModel);
-		}
-
-		// Apply thinking level for the new model.
-		// Model persistence does not implicitly rewrite the global thinking default.
-		this.setThinkingLevel(thinkingLevel);
-
-		await this._emitModelSelect(nextModel, currentModel, "cycle");
+		await this._applyModelSwitch(nextModel, thinkingLevel, "cycle", options);
 
 		return { model: nextModel, thinkingLevel: this.thinkingLevel, isScoped: false };
 	}
@@ -2616,10 +2745,16 @@ export class AgentSession {
 		const effectiveLevel = availableLevels.includes(level) ? level : this._clampThinkingLevel(level, availableLevels);
 
 		// Only persist if actually changing
-		const previousLevel = this.agent.state.thinkingLevel;
+		const previousLevel = this.thinkingLevel;
 		const isChanging = effectiveLevel !== previousLevel;
 
-		this.agent.state.thinkingLevel = effectiveLevel;
+		if (this._durable) {
+			void this._enqueueDurableConfigure(() => ({
+				thinkingLevel: effectiveLevel === "off" ? null : effectiveLevel,
+			}));
+		} else {
+			this.agent.state.thinkingLevel = effectiveLevel;
+		}
 
 		if (options.persist) {
 			this.settingsManager.setDefaultThinkingLevel(level);
@@ -3279,6 +3414,7 @@ export class AgentSession {
 		await this._extensionRunner.emit(this._sessionStartEvent);
 		this._extensionRunner.reportUnhandledMcpServers();
 		await this.extendResourcesFromExtensions(this._sessionStartEvent.reason === "reload" ? "reload" : "startup");
+		await this.flushDurableConfig();
 	}
 
 	private async extendResourcesFromExtensions(reason: "startup" | "reload"): Promise<void> {
@@ -3302,7 +3438,7 @@ export class AgentSession {
 		};
 
 		this._resourceLoader.extendResources(extensionPaths);
-		this._rebuildSystemPrompt(this._legacyActiveToolNames());
+		this._rebuildSystemPrompt(this._currentWriterActiveToolNames());
 	}
 
 	private buildExtensionResourcePaths(entries: Array<{ path: string; extensionPath: string }>): Array<{
@@ -3354,7 +3490,11 @@ export class AgentSession {
 			return;
 		}
 
-		this.agent.state.model = refreshedModel;
+		if (this._durable) {
+			this._durable.setSelectedModel(refreshedModel);
+		} else {
+			this.agent.state.model = refreshedModel;
+		}
 	}
 
 	private _bindExtensionCore(runner: ExtensionRunner): void {
@@ -3419,7 +3559,7 @@ export class AgentSession {
 				setLabel: (entryId, label) => {
 					this.sessionManager.appendLabelChange(entryId, label);
 				},
-				getActiveTools: () => this._legacyActiveToolNames(),
+				getActiveTools: () => this.getActiveToolNames(),
 				getAllTools: () => this.getAllTools(),
 				getSettings: () => this.settingsManager.getSettings(),
 				setActiveTools: (toolNames) => this.setActiveToolsByName(toolNames),
@@ -3498,7 +3638,7 @@ export class AgentSession {
 		const previousActivatedOnRegistration = new Set(
 			[...this._toolRegistry.keys()].filter((name) => this._isActivatedOnRegistration(name)),
 		);
-		const previousActiveToolNames = this._legacyActiveToolNames();
+		const previousActiveToolNames = this._currentWriterActiveToolNames();
 		const allowedTools = this._allowedTools;
 
 		const registeredTools = this._extensionRunner.getAllRegisteredTools();
@@ -3602,7 +3742,12 @@ export class AgentSession {
 			.getAllRegisteredTools()
 			.map(({ definition }) => definition)
 			.filter((definition) => this._isAllowedTool(definition.name) && !sdkCustomNames.has(definition.name));
-		syncDurableExtensionTools(host.registry, definitions, () => this._extensionRunner.createContext());
+		syncDurableExtensionTools(
+			host.registry,
+			definitions,
+			() => this._extensionRunner.createContext(),
+			() => this.flushDurableConfig(),
+		);
 	}
 
 	/** Whether activating the tool declares it to the model. */
@@ -3694,23 +3839,27 @@ export class AgentSession {
 		this.syncQueueModesFromSettings();
 		resetApiProviders();
 		await this._resourceLoader.reload();
+		await this.flushDurableConfig();
+		const activeBeforeReload = this.getActiveToolNames();
 		// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
 		// during the session stay disabled unless the setting newly adds them.
 		const addedDefaultTools = getDefaultTools().filter((name) => !previousDefaultTools.has(name));
 		// Tools the new extensions register later, such as MCP tools, are pending until then.
-		for (const name of this._legacyActiveToolNames()) this._pendingToolNames.add(name);
-		this._restoredToolNames = new Set(this._legacyActiveToolNames());
+		for (const name of activeBeforeReload) this._pendingToolNames.add(name);
+		this._restoredToolNames = new Set(activeBeforeReload);
 		this._buildRuntime({
-			activeToolNames: [...this._legacyActiveToolNames(), ...addedDefaultTools],
+			activeToolNames: [...activeBeforeReload, ...addedDefaultTools],
 			flagValues: previousFlagValues,
 			includeAllExtensionTools: true,
 		});
+		await this.flushDurableConfig();
 
 		if (this._extensionsBound) {
 			await options?.beforeSessionStart?.();
 			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
 			this._extensionRunner.reportUnhandledMcpServers();
 			await this.extendResourcesFromExtensions("reload");
+			await this.flushDurableConfig();
 		}
 	}
 
@@ -4157,6 +4306,7 @@ export class AgentSession {
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
 			this._restoreToolsFromTranscript();
+			await this.flushDurableConfig();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;
