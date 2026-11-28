@@ -22,6 +22,7 @@ import {
 	type ModelType,
 	type ModelTypeMap,
 	type ThinkingLevel,
+	toToolDeclaration,
 } from "@earendil-works/pi-ai";
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
@@ -391,7 +392,16 @@ async function openRoot(harness: HarnessType, options: DurableHostOptions): Prom
 			}
 			let canLeadWithSystem = true;
 			for (const message of legacy) {
-				const model = convertToLlm([message]);
+				// In-memory history can still carry runtime schema metadata that legacy JSONL would omit.
+				const model = convertToLlm([
+					message.role === "system"
+						? {
+								...message,
+								toolsAdded: message.toolsAdded?.map(toToolDeclaration),
+								toolsRemoved: message.toolsRemoved?.map(({ name }) => ({ name })),
+							}
+						: message,
+				]);
 				switch (message.role) {
 					case "custom":
 					case "bashExecution":

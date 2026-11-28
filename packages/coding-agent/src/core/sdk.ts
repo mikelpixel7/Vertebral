@@ -156,6 +156,26 @@ function getDefaultAgentDir(): string {
 	return getAgentDir();
 }
 
+function legacyTranscriptMessages(sessionManager: SessionManager): AgentMessage[] {
+	const { entries, messages } = sessionManager.buildSessionProjection();
+	const checkpoint = entries[0]?.sourceEntry;
+	const baseline = messages[0];
+	if (checkpoint?.type !== "compaction" || baseline?.role !== "system") return messages;
+
+	// The legacy checkpoint preserves active declarations, but replay also needs to distinguish tools
+	// removed before it from newly registered tools. Carry those names without importing compacted turns.
+	const active = new Set(baseline.toolsAdded?.map(({ name }) => name));
+	const removed = new Set(baseline.toolsRemoved?.map(({ name }) => name));
+	for (const entry of sessionManager.getBranch(checkpoint.id)) {
+		if (entry.type !== "message" || entry.message.role !== "system") continue;
+		for (const { name } of entry.message.toolsRemoved ?? []) {
+			if (!active.has(name)) removed.add(name);
+		}
+	}
+	if (removed.size === 0) return messages;
+	return [{ ...baseline, toolsRemoved: [...removed].map((name) => ({ name })) }, ...messages.slice(1)];
+}
+
 /**
  * Create an AgentSession with the specified options.
  *
@@ -477,7 +497,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		const storageId = location?.storageId ?? sessionId;
 		assertValidSessionId(storageId);
 		const linked = location !== undefined || sessionManager.hasDurableTranscript();
-		const messages = linked ? [] : sessionManager.buildSessionContext().messages;
+		const messages = linked ? [] : legacyTranscriptMessages(sessionManager);
 		const host = await openDurableHost({
 			modelRuntime,
 			settingsManager,

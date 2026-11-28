@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AgentSession } from "../src/core/agent-session.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 
 type CloneCommandContext = {
-	sessionManager: { getLeafId: () => string | null };
+	session: Pick<AgentSession, "getSessionLeafId">;
 	runtimeHost: {
 		fork: (entryId: string, options?: { position?: "before" | "at" }) => Promise<{ cancelled: boolean }>;
 	};
@@ -29,7 +30,7 @@ describe("InteractiveMode /clone", () => {
 		const requestRender = vi.fn();
 
 		const context: CloneCommandContext = {
-			sessionManager: { getLeafId: () => "leaf-123" },
+			session: { getSessionLeafId: async () => "leaf-123" },
 			runtimeHost: { fork },
 			renderCurrentSessionState,
 			editor: { setText },
@@ -54,7 +55,7 @@ describe("InteractiveMode /clone", () => {
 		const showError = vi.fn();
 
 		const context: CloneCommandContext = {
-			sessionManager: { getLeafId: () => null },
+			session: { getSessionLeafId: async () => null },
 			runtimeHost: { fork },
 			renderCurrentSessionState: vi.fn(),
 			editor: { setText: vi.fn() },
