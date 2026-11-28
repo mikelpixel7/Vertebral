@@ -12,8 +12,11 @@ import {
 	type Api,
 	getCurrentSystemMessage,
 	getSystemMessageText,
+	lazyStream,
+	type Message,
 	type Model,
 	type Models,
+	type ModelsSimpleStreamOptions,
 	type ModelType,
 	type ModelTypeMap,
 	type ThinkingLevel,
@@ -38,6 +41,7 @@ import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/n
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import type { ModelRuntime } from "../model-runtime.ts";
 import type { Settings, SettingsManager } from "../settings-manager.ts";
+import { isVirtualModel, type ModelRoute } from "../virtual-models.ts";
 import { ConversationMirror } from "./mirror.ts";
 import { lockDurableStorage } from "./storage-lock.ts";
 import { adaptToolDefinition, createDurableBuiltinTools } from "./tools.ts";
@@ -83,6 +87,13 @@ export interface DurableHostOptions {
 	readonly codemodeMemoryLimitBytes?: number;
 }
 
+/** Resolves a virtual model to a physical model and thinking level for one durable generation request. */
+export type DurableVirtualModelRouter = (
+	model: Model<Api>,
+	messages: readonly Message[],
+	options: ModelsSimpleStreamOptions | undefined,
+) => Promise<ModelRoute>;
+
 export interface DurableHost {
 	readonly harness: HarnessType;
 	readonly conversation: Conversation;
@@ -90,6 +101,8 @@ export interface DurableHost {
 	readonly registry: Registry;
 	/** Record the caller-supplied model object corresponding to durable's configured ModelRef. */
 	setSelectedModel(model: Model<Api> | undefined): void;
+	/** Install the session's virtual-model router for durable generation requests. */
+	setVirtualModelRouter(router: DurableVirtualModelRouter | undefined): void;
 	/** Resolve durable's ModelRef to the selected model object or the model catalog. */
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
@@ -159,17 +172,24 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 	}
 
 	let selectedModel: Model<Api> | undefined = options.model;
+	let virtualModelRouter: DurableVirtualModelRouter | undefined;
 	const resolveModel = (providerId: string, modelId: string): Model<Api> | undefined =>
 		selectedModel && selectedModel.provider === providerId && selectedModel.id === modelId
 			? selectedModel
 			: options.modelRuntime.getModel(providerId, modelId);
+	const resolveForHarness = (providerId: string, modelId: string): Model<Api> | undefined => {
+		const model = resolveModel(providerId, modelId);
+		// A virtual model's declared contextWindow is display metadata only; real compaction limits belong
+		// to the routed physical model, so hide it from durable's pre-routing threshold check.
+		return model && isVirtualModel(model) ? { ...model, contextWindow: 0 } : model;
+	};
 	// Delegate dynamically to `options.modelRuntime` so provider overrides and spies take effect immediately,
 	// while preserving caller-supplied model objects that are not in the catalog or were mutated in place.
 	const models: Models = {
 		getProviders: () => options.modelRuntime.getProviders(),
 		getProvider: (id) => options.modelRuntime.getProvider(id),
 		getModels: (provider) => options.modelRuntime.getModels(provider),
-		getModel: (provider, id) => resolveModel(provider, id),
+		getModel: (provider, id) => resolveForHarness(provider, id),
 		getModelsOfType: (type, provider) => options.modelRuntime.getModelsOfType(type, provider),
 		getModelOfType: <TType extends ModelType>(
 			type: TType,
@@ -177,7 +197,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			id: string,
 		): ModelTypeMap[TType] | undefined =>
 			type === "chat"
-				? (resolveModel(provider, id) as ModelTypeMap[TType] | undefined)
+				? (resolveForHarness(provider, id) as ModelTypeMap[TType] | undefined)
 				: options.modelRuntime.getModelOfType(type, provider, id),
 		getAllModels: (provider) => options.modelRuntime.getAllModels(provider),
 		refresh: (refreshOptions) => options.modelRuntime.refresh(refreshOptions),
@@ -192,7 +212,26 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		logout: (providerId, authOptions) => options.modelRuntime.logout(providerId, authOptions),
 		stream: (model, context, streamOptions) => options.modelRuntime.stream(model, context, streamOptions),
 		complete: (model, context, streamOptions) => options.modelRuntime.complete(model, context, streamOptions),
-		streamSimple: (model, context, streamOptions) => options.modelRuntime.streamSimple(model, context, streamOptions),
+		streamSimple: (model, context, streamOptions) => {
+			if (isVirtualModel(model) && virtualModelRouter) {
+				const realVirtual = resolveModel(model.provider, model.id) ?? model;
+				const router = virtualModelRouter;
+				return lazyStream(
+					realVirtual,
+					async () => {
+						const route = await router(realVirtual, context.messages, streamOptions);
+						const reasoning = route.thinkingLevel === "off" ? undefined : route.thinkingLevel;
+						// Caller credentials belong to the virtual model's provider; another provider resolves its own.
+						const { apiKey, headers, env, ...rest } = streamOptions ?? {};
+						const auth = route.model.provider === realVirtual.provider ? { apiKey, headers, env } : {};
+						return options.modelRuntime.streamSimple(route.model, context, { ...rest, ...auth, reasoning });
+					},
+					undefined,
+					streamOptions?.signal,
+				);
+			}
+			return options.modelRuntime.streamSimple(model, context, streamOptions);
+		},
 		completeSimple: (model, context, streamOptions) =>
 			options.modelRuntime.completeSimple(model, context, streamOptions),
 		streamDeferred: (model, handle, deferredOptions) =>
@@ -245,6 +284,9 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		registry,
 		setSelectedModel(model) {
 			selectedModel = model;
+		},
+		setVirtualModelRouter(router) {
+			virtualModelRouter = router;
 		},
 		resolveModel(ref) {
 			return resolveModel(ref.provider, ref.modelId);

@@ -1,6 +1,6 @@
 // Bridges coding-agent extension hooks, prompt sections, and prepareLoadout wraps into durable's registry.
 import type { Context } from "@earendil-works/chord/context";
-import type { Message } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import {
 	defineExtension,
 	type Extension,
@@ -28,6 +28,8 @@ export interface DurableHooksBridge {
 	beforeRequest(messages: readonly Message[], context: Context): Promise<readonly Message[]>;
 	/** Run `before_provider_request` extension handlers. */
 	beforeProviderRequest(payload: unknown): Promise<unknown>;
+	/** Observe a terminal provider message before durable commits or classifies it. */
+	afterResponse?(message: AssistantMessage, context: Context): Promise<void> | void;
 	/** Run `tool_call` extension handlers before durable commits tool intent. */
 	beforeTool(call: ToolHookCall, context: Context): Promise<{ arguments?: JsonObject; block?: string } | undefined>;
 	/** Run `tool_result` extension handlers and image normalization before durable commits the result. */
@@ -74,6 +76,9 @@ export function createDurableHooksExtension(bridge: DurableHooksBridge): Extensi
 				beforeProviderRequest: async ({ payload }) => ({
 					payload: await bridge.beforeProviderRequest(payload),
 				}),
+				afterResponse: async (message, _api, context) => {
+					await bridge.afterResponse?.(message, context);
+				},
 			}),
 			hook(ToolTask, {
 				beforeTool: (call, _api, context) => bridge.beforeTool(call, context),

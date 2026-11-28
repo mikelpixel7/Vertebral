@@ -1,11 +1,12 @@
 // Translate committed presentation changes to the modes' AgentSessionEvent contract.
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-	AssistantMessage,
-	AssistantMessageEvent,
-	Message,
-	ToolCall,
-	ToolResultMessage,
+import {
+	type AssistantMessage,
+	type AssistantMessageEvent,
+	type Message,
+	retryDelayMs,
+	type ToolCall,
+	type ToolResultMessage,
 } from "@earendil-works/pi-ai";
 import {
 	type ContextEdit,
@@ -18,6 +19,7 @@ import {
 	type LiveState,
 	type RunFailure,
 	SystemEntry,
+	type TaskId,
 } from "@earendil-works/pi-durable";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
 import type { BashExecutionMessage, CustomMessage } from "../messages.ts";
@@ -65,7 +67,29 @@ export function projectEntriesToMessages(entries: readonly EntryRecord[]): Agent
 		for (const message of contributed) messages.push(message);
 	}
 	const baseline = findBaselineSystemMessage(head, active);
-	return leadWithSystem(orderCommittedToolResults(messages), baseline);
+	return leadWithSystem(omitSupersededErrorAssistants(orderCommittedToolResults(messages)), baseline);
+}
+
+/** Hide failed retry attempts superseded by a later assistant response in the same turn, keeping terminal errors. */
+function omitSupersededErrorAssistants(messages: readonly AgentMessage[]): AgentMessage[] {
+	const result: AgentMessage[] = [];
+	for (let index = 0; index < messages.length; index++) {
+		const message = messages[index]!;
+		if (message.role === "assistant" && message.stopReason === "error") {
+			let superseded = false;
+			for (let next = index + 1; next < messages.length; next++) {
+				const candidate = messages[next]!;
+				if (candidate.role === "user") break;
+				if (candidate.role === "assistant") {
+					superseded = true;
+					break;
+				}
+			}
+			if (superseded) continue;
+		}
+		result.push(message);
+	}
+	return result;
 }
 
 function carriesSystemMessage(entry: EntryRecord): boolean {
@@ -142,18 +166,45 @@ export function runTransition({ previous, current }: MirrorUpdate) {
 	};
 }
 
-/** Report the end of the previous run, including errors without an assistant transcript entry. */
-export function publishRunEnd(update: MirrorUpdate, emit: AgentSessionEventListener) {
-	const previousRun = live(update.previous)?.run;
-	const first = previousRun?.first;
-	const nextFirst = live(update.current)?.run?.first;
-	const failure = live(update.current)?.runFailure;
-	const messages = update.current.entries
+/** Session-owned retry tracking bridged into durable mirror event publishing. */
+export interface DurableRetryControl {
+	/** Current retry policy used to report exact maxAttempts and delayMs. */
+	getRetryPolicy(): { enabled: boolean; maxRetries: number; baseDelayMs: number; maxAgentDelayMs: number };
+	/** Attempt count of the active retry cycle (0 when no retry has been scheduled). */
+	readonly activeAttempt: number;
+	/** Whether retry for `taskId` has already been cancelled by `abortRetry()` or `abort()`. */
+	isCancelled(taskId: TaskId | undefined): boolean;
+	/** Record that retry `attempt` has started, immediately before `auto_retry_start` fires. */
+	onRetryStart(attempt: number): void;
+	/** Clear active retry tracking after `auto_retry_end` is decided. */
+	onRetryEnd(): void;
+}
+
+function runMessages(update: MirrorUpdate): AgentMessage[] {
+	const first = live(update.previous)?.run?.first ?? live(update.current)?.run?.first;
+	const nextFirst = runTransition(update).replaced ? live(update.current)?.run?.first : undefined;
+	return update.current.entries
 		.filter(
 			(entry) => (first === undefined || entry.id >= first) && (nextFirst === undefined || entry.id < nextFirst),
 		)
 		.flatMap((entry) => entry.model ?? []);
+}
+
+/** Report the end of the previous run, including errors without an assistant transcript entry. */
+export function publishRunEnd(update: MirrorUpdate, emit: AgentSessionEventListener, retry?: DurableRetryControl) {
+	const failure = live(update.current)?.runFailure;
+	const messages = runMessages(update);
 	emit({ type: "agent_end", messages, willRetry: false, ...(failure ? { failure } : {}) });
+	if (retry && retry.activeAttempt > 0) {
+		const attempt = retry.activeAttempt;
+		retry.onRetryEnd();
+		emit({
+			type: "auto_retry_end",
+			success: false,
+			attempt,
+			finalError: failure?.reason === "aborted" ? "Retry cancelled" : failure?.detail || "Unknown error",
+		});
+	}
 	emit({ type: "agent_settled", aborted: failure?.reason === "aborted" });
 }
 
@@ -162,11 +213,13 @@ export function publishMirrorAdvance(
 	update: MirrorUpdate,
 	emit: AgentSessionEventListener,
 	queues: Pick<Extract<AgentSessionEvent, { type: "queue_update" }>, "steering" | "followUp">,
+	retry?: DurableRetryControl,
 ) {
 	const { previous, current } = update;
 	const before = live(previous);
 	const after = live(current);
 	const { started, ended, replaced } = runTransition(update);
+	const taskId = after?.run?.taskId ?? before?.run?.taskId;
 	const previousInbox = previous?.docs[InboxDoc.definition.kind] as InboxState | undefined;
 	const nextInbox = current.docs[InboxDoc.definition.kind] as InboxState | undefined;
 	if (previousInbox !== nextInbox) emit({ type: "queue_update", ...queues });
@@ -185,6 +238,11 @@ export function publishMirrorAdvance(
 				if (message.role === "assistant" && activePartial === undefined) emit({ type: "turn_start" });
 				if (message.role !== "assistant" || activePartial === undefined) emit({ type: "message_start", message });
 				emit({ type: "message_end", message });
+				if (message.role === "assistant" && message.stopReason !== "error" && retry && retry.activeAttempt > 0) {
+					const attempt = retry.activeAttempt;
+					retry.onRetryEnd();
+					emit({ type: "auto_retry_end", success: true, attempt });
+				}
 				if (message.role === "assistant" && message.stopReason !== "toolUse") {
 					emit({ type: "turn_end", message, toolResults: [] });
 				}
@@ -251,7 +309,28 @@ export function publishMirrorAdvance(
 			});
 	}
 
-	if (ended) publishRunEnd(update, emit);
+	if (ended) publishRunEnd(update, emit, retry);
+	const retryState =
+		!ended &&
+		after?.generation?.retry !== undefined &&
+		(before?.generation?.retry === undefined || before.generation.attempt !== after.generation.attempt)
+			? { attempt: after.generation.attempt, error: after.generation.retry.error }
+			: undefined;
+	if (retryState && retry && !retry.isCancelled(taskId)) {
+		emit({ type: "agent_end", messages: runMessages(update), willRetry: true });
+		if (!retry.isCancelled(taskId)) {
+			const policy = retry.getRetryPolicy();
+			const delayMs = retryDelayMs(policy, retryState.attempt);
+			retry.onRetryStart(retryState.attempt);
+			emit({
+				type: "auto_retry_start",
+				attempt: retryState.attempt,
+				maxAttempts: policy.maxRetries,
+				delayMs,
+				errorMessage: retryState.error || "Unknown error",
+			});
+		}
+	}
 	if (replaced) {
 		emit({ type: "agent_start" });
 		publish(

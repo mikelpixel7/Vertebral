@@ -34,7 +34,13 @@ import {
 	type StreamFn,
 	type ThinkingLevel,
 } from "@earendil-works/pi-agent-core";
-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@earendil-works/pi-ai";
+import {
+	contentText,
+	getCurrentSystemMessage,
+	getCurrentTools,
+	type ModelsSimpleStreamOptions,
+	retryDelayMs,
+} from "@earendil-works/pi-ai";
 import type {
 	Api,
 	AssistantMessage,
@@ -68,9 +74,11 @@ import {
 	type InputSubmissionDraft,
 	type JsonObject,
 	type RunFailure,
+	type TaskId,
 	type ToolExecutionResult,
 	type ToolHookCall,
 	type ToolRegistration,
+	UserEntry,
 } from "@earendil-works/pi-durable";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
@@ -95,7 +103,13 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
-import { CUSTOM_ENTRY_KIND, projectEntriesToMessages, publishMirrorAdvance, runTransition } from "./durable/events.ts";
+import {
+	CUSTOM_ENTRY_KIND,
+	type DurableRetryControl,
+	projectEntriesToMessages,
+	publishMirrorAdvance,
+	runTransition,
+} from "./durable/events.ts";
 import { createDurableHooksExtension } from "./durable/hooks.ts";
 import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
@@ -175,6 +189,7 @@ import {
 	getBranchSelection,
 	getVirtualModelState,
 	isVirtualModel,
+	type ModelRoute,
 	VIRTUAL_MODEL_STATE_ENTRY,
 	type VirtualModelStateData,
 } from "./virtual-models.ts";
@@ -541,6 +556,13 @@ export class AgentSession {
 	private _beforeAgentStartAborted = false;
 	private _beforeAgentStartDone?: Promise<void>;
 	private _pendingPreStartWrites: Array<{ appMessage: CustomMessage<unknown>; done: PromiseWithResolvers<void> }> = [];
+	/** Durable retry tracking: attempt count of the active retry cycle and any cancelled retry task. */
+	private _durableRetryAttempt = 0;
+	private _cancelledRetryTaskId: TaskId | undefined;
+	/** Last failed provider response on the durable path, passed as `failed` on the next virtual-model retry. */
+	private _durableFailedResponse: AssistantMessage | undefined;
+	/** Routed thinking level for the in-flight virtual-model request, applied in durable's `afterResponse` hook. */
+	private _pendingRoutedThinkingLevel: ThinkingLevel | undefined;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
 
 	// Tool registry for extension getTools/setTools
@@ -615,6 +637,23 @@ export class AgentSession {
 	}
 
 	private _bindDurableMirror(host: DurableHost): void {
+		host.setVirtualModelRouter((model, messages, options) =>
+			this._routeDurableVirtualModel(model, messages, options),
+		);
+		const retryControl: DurableRetryControl = {
+			getRetryPolicy: () => this.settingsManager.getRetrySettings(),
+			get activeAttempt() {
+				return self._durableRetryAttempt;
+			},
+			isCancelled: (taskId) => taskId !== undefined && this._cancelledRetryTaskId === taskId,
+			onRetryStart: (attempt) => {
+				this._durableRetryAttempt = attempt;
+			},
+			onRetryEnd: () => {
+				this._durableRetryAttempt = 0;
+			},
+		};
+		const self = this;
 		this._unsubscribeAgent = host.mirror.subscribe((update) => {
 			if (this._durableId !== undefined && this._durableId !== this.sessionManager.getSessionId()) return;
 			const { started, ended, replaced } = runTransition(update);
@@ -640,7 +679,12 @@ export class AgentSession {
 					this._dispatchDurableEvent(event);
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
+				retryControl,
 			);
+			if (ended) {
+				this._cancelledRetryTaskId = undefined;
+				this._durableRetryAttempt = 0;
+			}
 		});
 		if (host.mirror.live?.run) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
 	}
@@ -657,10 +701,60 @@ export class AgentSession {
 				suppressDurableCodemodeSection: this._toolDefinitions.has("codemode"),
 				beforeRequest: (messages, context) => this._durableBeforeRequest(messages, context),
 				beforeProviderRequest: (payload) => this._durableBeforeProviderRequest(payload),
+				afterResponse: (message) => this._durableAfterResponse(message),
 				beforeTool: (call, context) => this._durableBeforeTool(call, context),
 				afterTool: (call, result, context) => this._durableAfterTool(call, result, context),
 			}),
 		);
+	}
+
+	/** Route a virtual model for one durable generation request, persisting router state on the branch. */
+	private async _routeDurableVirtualModel(
+		model: Model<Api>,
+		messages: readonly Message[],
+		options: ModelsSimpleStreamOptions | undefined,
+	): Promise<ModelRoute> {
+		const attempt = this._durable?.mirror.live?.generation?.attempt ?? 1;
+		const failed = this._durableFailedResponse;
+		this._durableFailedResponse = undefined;
+		const isRetry = attempt > 1 || failed !== undefined;
+		// Only messages the user wrote start a turn; extension custom messages carry role "custom"
+		// in the session transcript even though convertToLlm projects them as user messages.
+		const transcript = this.messages;
+		const lastResponse = transcript.findLastIndex(
+			(message) =>
+				message.role === "assistant" && message.stopReason !== "error" && message.stopReason !== "aborted",
+		);
+		const userTurn = transcript.slice(lastResponse + 1).some((message) => message.role === "user");
+		const state = getVirtualModelState(this.sessionManager.getBranch(), model.provider, model.id);
+		const route = await this._modelRuntime.resolveModel(model, messages, {
+			reason: isRetry ? "retry" : userTurn ? "user" : "continuation",
+			thinkingLevel: options?.reasoning ?? "off",
+			signal: options?.signal,
+			failed,
+			state,
+		});
+		if (route.state !== undefined && route.state !== state) {
+			const data: VirtualModelStateData = { provider: model.provider, modelId: model.id, state: route.state };
+			const entry = this.sessionManager.getEntry(
+				this.sessionManager.appendCustomEntry(VIRTUAL_MODEL_STATE_ENTRY, data),
+			);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._pendingRoutedThinkingLevel = route.thinkingLevel;
+		return route;
+	}
+
+	private _durableAfterResponse(message: AssistantMessage): void {
+		const routedThinking = this._pendingRoutedThinkingLevel;
+		this._pendingRoutedThinkingLevel = undefined;
+		// Durable stamps the conversation's selected thinkingLevel before `afterResponse`; restore the
+		// routed physical model's thinkingLevel before the AssistantEntry commits.
+		if (routedThinking !== undefined && !isVirtualModel(message)) {
+			message.thinkingLevel = routedThinking;
+		}
+		this._durableFailedResponse =
+			message.stopReason === "error" || message.stopReason === "length" ? message : undefined;
 	}
 
 	private async _durableBeforeRequest(messages: readonly Message[], _context: Context): Promise<readonly Message[]> {
@@ -1135,7 +1229,6 @@ export class AgentSession {
 	}
 
 	/** Record the live model and thinking level on the current branch, so a resume restores them. */
-	// biome-ignore lint/correctness/noUnusedPrivateClassMembers: Retained for the scheduled P7b/P8 migration; not called by durable runs.
 	private _recordSelection(): void {
 		const branch = this.sessionManager.getBranch();
 		this._recordModelSelection(branch);
@@ -2009,9 +2102,10 @@ export class AgentSession {
 	/** Under a virtual selection, the physical model and thinking level of the latest successful response. */
 	get routedModel(): { model: Model<any>; thinkingLevel?: ThinkingLevel } | undefined {
 		if (!this.model || !isVirtualModel(this.model)) return undefined;
-		const latest = findLatestResponse(
-			this._durable ? this._durable.mirror.entries.flatMap((entry) => entry.model ?? []) : this.messages,
-		);
+		const latest = this._durable
+			? (findLatestResponse(this._durable.mirror.entries.flatMap((entry) => entry.model ?? [])) ??
+				findLatestResponse(this.sessionManager.buildSessionContext().messages))
+			: findLatestResponse(this.messages);
 		const model = latest && this._modelRuntime.getPhysicalModel(latest.provider, latest.model);
 		return model && { model, thinkingLevel: latest?.thinkingLevel };
 	}
@@ -2033,8 +2127,7 @@ export class AgentSession {
 
 	/** Current retry attempt (0 if not retrying) */
 	get retryAttempt(): number {
-		const generation = this._durable?.mirror.live?.generation;
-		return this._durable ? (generation?.attempt ?? 0) : this._retryAttempt;
+		return this._durable ? this._durableRetryAttempt : this._retryAttempt;
 	}
 
 	/**
@@ -2714,9 +2807,14 @@ export class AgentSession {
 				const { aborted } = await this._runWithBeforeAgentStart(
 					{ messageType: "user", prompt, images: input.images },
 					async (beforeMessages) => {
-						await this._writeCustomMessagesToDurable(beforeMessages);
-						await this._flushPendingPreStartWrites();
-						queued = await this._submitInput(prompt, input.images, whenBusy);
+						this._recordSelection();
+						this._durableFailedResponse = undefined;
+						if (beforeMessages.length > 0 || this._pendingPreStartWrites.length > 0) {
+							await this._writeUserInputAndStartRun(prompt, input.images, beforeMessages);
+							queued = false;
+						} else {
+							queued = await this._submitInput(prompt, input.images, whenBusy);
+						}
 					},
 				);
 				if (aborted) return respond("handled");
@@ -2847,6 +2945,39 @@ export class AgentSession {
 			for (const item of pending) item.done.reject(error);
 			throw error;
 		}
+	}
+
+	private async _writeUserInputAndStartRun(
+		text: string,
+		images: ImageContent[] | undefined,
+		beforeMessages: readonly NonNullable<BeforeAgentStartEventResult["message"]>[],
+	): Promise<void> {
+		const normalized = await this._normalizePromptImages(images);
+		const content: InputSubmissionDraft["content"] = [
+			{ type: "text", text: normalized.hints.length ? `${text}\n\n${normalized.hints.join("\n")}` : text },
+			...normalized.images,
+		];
+		await this._withCurrentDurable(async ({ conversation }) => {
+			await conversation.submit(
+				{
+					type: "write",
+					entry: {
+						kind: UserEntry.kind,
+						model: [{ role: "user", content, timestamp: Date.now() }],
+					},
+				},
+				BACKGROUND_CONTEXT,
+			);
+		});
+		await this._writeCustomMessagesToDurable(beforeMessages);
+		await this._flushPendingPreStartWrites();
+		await this._withCurrentDurable(async ({ conversation }) => {
+			try {
+				await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+			} catch (error) {
+				if (!(error instanceof ConversationBusy)) throw error;
+			}
+		});
 	}
 
 	private async _submitInput(
@@ -3247,6 +3378,8 @@ export class AgentSession {
 			: (clampThinkingLevel(model, thinkingLevel) as ThinkingLevel);
 
 		if (this._durable) {
+			this._durableFailedResponse = undefined;
+			this._pendingRoutedThinkingLevel = undefined;
 			this._durable.setSelectedModel(model);
 			await this._enqueueDurableConfigure((host) => {
 				host.setSelectedModel(model);
@@ -4605,14 +4738,36 @@ export class AgentSession {
 	 * Cancel in-progress retry.
 	 */
 	abortRetry(): void {
+		const host = this._durable;
+		if (host) {
+			const live = host.mirror.ended ? undefined : host.mirror.live;
+			const taskId = live?.run?.taskId;
+			const isRetryActive = this._durableRetryAttempt > 0 || live?.generation?.retry !== undefined;
+			if (taskId !== undefined && isRetryActive && this._cancelledRetryTaskId !== taskId) {
+				this._cancelledRetryTaskId = taskId;
+				const attempt = this._durableRetryAttempt || live?.generation?.attempt || 0;
+				this._durableRetryAttempt = 0;
+				if (attempt > 0) {
+					this._dispatchDurableEvent({
+						type: "auto_retry_end",
+						success: false,
+						attempt,
+						finalError: "Retry cancelled",
+					});
+				}
+				void host.harness.abortTask(taskId, BACKGROUND_CONTEXT).catch(() => {});
+			}
+			return;
+		}
 		this._retryAbortController?.abort();
 	}
 
 	/** Whether auto-retry is currently in progress */
 	get isRetrying(): boolean {
-		return this._durable
-			? this._durable.mirror.live?.generation?.retry !== undefined
-			: this._retryAbortController !== undefined;
+		if (!this._durable) return this._retryAbortController !== undefined;
+		const live = this._durable.mirror.ended ? undefined : this._durable.mirror.live;
+		if (!live?.generation?.retry) return false;
+		return live.run?.taskId !== this._cancelledRetryTaskId;
 	}
 
 	/** Whether auto-retry is enabled */
