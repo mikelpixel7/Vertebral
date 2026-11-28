@@ -85,7 +85,7 @@ import {
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { CUSTOM_ENTRY_KIND, publishMirrorAdvance, runTransition } from "./durable/events.ts";
-import { type DurableHost, readToolLoadout } from "./durable/host.ts";
+import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
@@ -2029,6 +2029,7 @@ export class AgentSession {
 				await host.close();
 				this._durable = await open(id);
 				this._durableId = id;
+				this._syncDurableExtensionTools(this._durable);
 				if (!this._durableClosing) this._bindDurableMirror(this._durable);
 			})().finally(() => {
 				this._durableRekey = undefined;
@@ -3561,6 +3562,7 @@ export class AgentSession {
 			toolRegistry.set(tool.name, tool);
 		}
 		this._toolRegistry = toolRegistry;
+		this._syncDurableExtensionTools();
 
 		const nextActiveToolNames = (
 			options?.activeToolNames ? [...options.activeToolNames] : [...previousActiveToolNames]
@@ -3589,6 +3591,18 @@ export class AgentSession {
 		nextActiveToolNames.push(...this._pendingToolNames);
 
 		this._setActiveTools([...new Set(nextActiveToolNames)]);
+	}
+
+	/** Sync allowed extension-registered tools (including MCP) into durable's registry. */
+	private _syncDurableExtensionTools(host: DurableHost | undefined = this._durable): void {
+		if (!host) return;
+		// SDK custom tools live in the base durable extension and take precedence over extensions.
+		const sdkCustomNames = new Set(this._customTools.map((definition) => definition.name));
+		const definitions = this._extensionRunner
+			.getAllRegisteredTools()
+			.map(({ definition }) => definition)
+			.filter((definition) => this._isAllowedTool(definition.name) && !sdkCustomNames.has(definition.name));
+		syncDurableExtensionTools(host.registry, definitions, () => this._extensionRunner.createContext());
 	}
 
 	/** Whether activating the tool declares it to the model. */

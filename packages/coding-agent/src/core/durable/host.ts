@@ -14,10 +14,12 @@ import {
 	type AgentState,
 	type Conversation,
 	createRegistry,
+	type Extension,
 	Harness,
 	type HarnessSettings,
 	type Harness as HarnessType,
 	type Registry,
+	type ToolNamespace,
 	type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
@@ -35,6 +37,10 @@ type StorageArg = Parameters<typeof Harness.open>[0];
 
 /** Default budget for a codemode sandbox, matching the p2 worker's conservative choice. */
 const DEFAULT_CODEMODE_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
+
+const BASE_TOOLS_EXTENSION = "pi-coding-agent-tools";
+const EXTENSION_TOOLS_NAME = "pi-coding-agent-extension-tools";
+const NAMESPACED_TOOLS_PREFIX = "pi-coding-agent-tools:";
 
 export interface DurableHostOptions {
 	/**
@@ -118,7 +124,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 
 	const registry = createRegistry();
 	registry.install({
-		name: "pi-coding-agent-tools",
+		name: BASE_TOOLS_EXTENSION,
 		// Durable owns the `codemode` name, even when the SDK loads pi's legacy codemode extension.
 		tools: (options.toolDefinitions ?? createDurableBuiltinTools(options.cwd))
 			.filter((definition) => definition.name !== "codemode")
@@ -282,4 +288,68 @@ export function readToolLoadout(registry: Registry, state: Readonly<AgentState> 
 		],
 		callable,
 	};
+}
+
+/**
+ * Synchronize extension-registered tools (including MCP tools) into durable's registry.
+ *
+ * Non-namespaced tools live in one durable extension and each tool namespace gets its own extension so
+ * durable's codemode sees namespace metadata and disconnecting or withdrawing a server uninstalls it
+ * cleanly without leaving stale definitions behind.
+ */
+export function syncDurableExtensionTools(
+	registry: Registry,
+	definitions: readonly ToolDefinition[],
+	createToolContext?: () => ExtensionContext | undefined,
+): void {
+	const snapshot = registry.snapshot();
+	const baseNames = new Set(snapshot.extension(BASE_TOOLS_EXTENSION)?.tools?.map((tool) => tool.name) ?? []);
+	const ungrouped: ToolRegistration[] = [];
+	const byNamespace = new Map<string, { namespace: ToolNamespace; tools: ToolRegistration[] }>();
+
+	for (const definition of definitions) {
+		if (definition.name === "codemode") continue;
+		// Withdrawn/disconnected tools are re-registered as `hidden`; omit them unless they hide a base tool.
+		if (definition.exposure === "hidden" && !baseNames.has(definition.name)) continue;
+		const adapted = adaptToolDefinition(definition, createToolContext);
+		if (definition.namespace && definition.exposure !== "hidden") {
+			const { name, description, instructions } = definition.namespace;
+			let group = byNamespace.get(name);
+			if (!group) {
+				group = {
+					namespace: {
+						name,
+						description: description ?? "",
+						...(instructions ? { instructions } : {}),
+					},
+					tools: [],
+				};
+				byNamespace.set(name, group);
+			}
+			group.tools.push(adapted);
+		} else {
+			ungrouped.push(adapted);
+		}
+	}
+
+	const desired = new Map<string, Extension>();
+	if (ungrouped.length > 0) {
+		desired.set(EXTENSION_TOOLS_NAME, { name: EXTENSION_TOOLS_NAME, tools: ungrouped });
+	}
+	for (const [namespaceName, group] of byNamespace) {
+		const extensionName = `${NAMESPACED_TOOLS_PREFIX}${namespaceName}`;
+		desired.set(extensionName, { name: extensionName, namespace: group.namespace, tools: group.tools });
+	}
+
+	for (const installed of snapshot.installed()) {
+		if (
+			(installed.name === EXTENSION_TOOLS_NAME || installed.name.startsWith(NAMESPACED_TOOLS_PREFIX)) &&
+			!desired.has(installed.name)
+		) {
+			registry.uninstall(installed);
+		}
+	}
+	for (const extension of desired.values()) {
+		registry.install(extension);
+	}
 }

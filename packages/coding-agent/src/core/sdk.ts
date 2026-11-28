@@ -456,13 +456,10 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	}
 
 	const extensionsResult = resourceLoader.getExtensions();
-	// Match the existing lookup precedence: first extension wins; SDK overrides extension and built-in.
+	// Built-ins and SDK custom tools form the host's static base (SDK overrides built-in); extension
+	// tools (initial and late, including MCP) are synced into `host.registry` by `AgentSession` so
+	// overwrites, removals, and reloads never leave stale definitions behind.
 	const toolDefinitions = new Map<string, ToolDefinition>();
-	for (const extension of extensionsResult.extensions) {
-		for (const { definition } of extension.tools.values()) {
-			if (!toolDefinitions.has(definition.name)) toolDefinitions.set(definition.name, definition);
-		}
-	}
 	for (const definition of options.customTools ?? []) toolDefinitions.set(definition.name, definition);
 	for (const definition of createDurableBuiltinTools(cwd, {
 		read: { autoResizeImages: settingsManager.getImageAutoResize() },
