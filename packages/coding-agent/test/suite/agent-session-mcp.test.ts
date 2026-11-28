@@ -1,4 +1,6 @@
-import { readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { SystemMessage, ToolResultMessage } from "@earendil-works/pi-ai/compat";
 import { createMcpToolName, type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@earendil-works/pi-mcp";
@@ -6,7 +8,7 @@ import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../src/core/extensions/types.ts";
-import type { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionManager } from "../../src/core/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import type { McpExposure, McpServerEntry } from "../../src/extensions/mcp/config.ts";
 import { createMcpExtension, MCP_SERVERS_SECTION } from "../../src/extensions/mcp/index.ts";
@@ -1184,9 +1186,16 @@ describe("AgentSession MCP servers registered by extensions", () => {
 
 describe("AgentSession MCP tools after resume and reload", () => {
 	const harnesses: Harness[] = [];
+	const storageDirectories: string[] = [];
 
-	afterEach(() => {
-		while (harnesses.length > 0) harnesses.pop()?.cleanup();
+	afterEach(async () => {
+		while (harnesses.length > 0) {
+			const harness = harnesses.pop()!;
+			harness.session.dispose();
+			await harness.session.waitForDisposed();
+			harness.cleanup();
+		}
+		for (const directory of storageDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
 	});
 
 	/**
@@ -1223,11 +1232,28 @@ describe("AgentSession MCP tools after resume and reload", () => {
 				extensions = await createTestExtensionsResult(factories);
 			},
 		};
-		const harness = await createHarness({ resourceLoader, sessionManager });
+		const harness = await createHarness({
+			resourceLoader,
+			sessionManager,
+			durableStorageDirectory: sessionManager?.isPersisted() ? sessionManager.getCwd() : undefined,
+		});
 		harnesses.push(harness);
 		// `/reload` emits session_start only to bound extensions.
 		await harness.session.bindExtensions({ uiContext: createTestUiContext() });
 		return { harness, connected };
+	}
+
+	async function startPersisted() {
+		const directory = mkdtempSync(join(tmpdir(), "pi-mcp-resume-"));
+		storageDirectories.push(directory);
+		return setup(SessionManager.create(directory, join(directory, "sessions")));
+	}
+
+	async function resumePersisted(previous: Harness, extensionFactories: ExtensionFactory[] = []) {
+		const sessionFile = previous.session.sessionFile!;
+		previous.session.dispose();
+		await previous.session.waitForDisposed();
+		return setup(SessionManager.open(sessionFile), extensionFactories);
 	}
 
 	async function loadDocsSearch(harness: Harness) {
@@ -1243,11 +1269,11 @@ describe("AgentSession MCP tools after resume and reload", () => {
 	}
 
 	it("declares tools tool_search loaded again on resume once their server connects", async () => {
-		const first = await setup();
+		const first = await startPersisted();
 		await loadDocsSearch(first.harness);
 
 		// The session restores its tools before the server connects again.
-		const second = await setup(first.harness.sessionManager);
+		const second = await resumePersisted(first.harness);
 		await vi.waitFor(() => expect(second.harness.session.getActiveToolNames()).toContain("mcp__docs__search"));
 		second.harness.setResponses([
 			fauxAssistantMessage([fauxToolCall("mcp__docs__search", { query: "again" })], { stopReason: "toolUse" }),
@@ -1269,14 +1295,14 @@ describe("AgentSession MCP tools after resume and reload", () => {
 	] as const)(
 		"%s restored tools when an extension sets the loadout before they register",
 		async (_, loadout, kept) => {
-			const first = await setup();
+			const first = await startPersisted();
 			await loadDocsSearch(first.harness);
 
 			// Like plan mode restoring its tools, or an extension adding one to the current loadout.
 			const setLoadout: ExtensionFactory = (pi) => {
 				pi.on("session_start", () => pi.setActiveTools(loadout ? [...loadout] : [...pi.getActiveTools(), "read"]));
 			};
-			const second = await setup(first.harness.sessionManager, [setLoadout]);
+			const second = await resumePersisted(first.harness, [setLoadout]);
 			await vi.waitFor(() =>
 				expect(second.harness.session.getAllTools().some((tool) => tool.name === "mcp__docs__search")).toBe(true),
 			);

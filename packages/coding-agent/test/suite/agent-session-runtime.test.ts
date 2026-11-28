@@ -577,7 +577,9 @@ describe("AgentSessionRuntime characterization", () => {
 
 	it("throws when forking with an invalid entry id", async () => {
 		const { runtime } = await createRuntimeForTest(() => {});
-		await expect(runtime.fork("missing-entry")).rejects.toThrow("Invalid entry ID for forking");
+		const currentSession = runtime.session;
+		await expect(runtime.fork("missing-entry")).rejects.toThrow("Invalid entry ID for forking: missing-entry");
+		expect(runtime.session).toBe(currentSession);
 	});
 
 	it("updates the runtime session cwd on cross-cwd session replacement", async () => {

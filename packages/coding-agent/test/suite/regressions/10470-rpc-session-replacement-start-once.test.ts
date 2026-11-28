@@ -15,6 +15,7 @@ import { ModelRuntime } from "../../../src/core/model-runtime.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
 import type { ExtensionAPI } from "../../../src/index.ts";
 import { runRpcMode } from "../../../src/modes/rpc/rpc-mode.ts";
+import { getMessageText } from "../harness.ts";
 
 // Regression for https://github.com/earendil-works/pi/issues/10470
 
@@ -208,10 +209,14 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 		return { runtime, starts };
 	}
 
-	/** Runs one prompt so the session has a user message and is written to disk; returns that message's entry id. */
-	async function promptOnce(runtime: AgentSessionRuntime): Promise<string> {
+	/** Runs one prompt so the session has a user message and is written to disk. */
+	async function promptAndSettle(): Promise<void> {
 		await send({ type: "prompt", message: "hello" });
 		await vi.waitFor(() => expect(parseOutputLines().some((line) => line.type === "agent_settled")).toBe(true));
+	}
+
+	async function promptOnce(runtime: AgentSessionRuntime): Promise<string> {
+		await promptAndSettle();
 		const userEntry = runtime.session.sessionManager
 			.getEntries()
 			.find((entry) => entry.type === "message" && entry.message.role === "user");
@@ -241,11 +246,14 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 
 	test("switch_session", async () => {
 		const { runtime, starts } = await startRpc();
-		await promptOnce(runtime);
+		await promptAndSettle();
+		const userTexts = () => runtime.session.messages.filter((message) => message.role === "user").map(getMessageText);
+		expect(userTexts()).toEqual(["hello"]);
 		const sessionPath = runtime.session.sessionFile;
 		expect(sessionPath).toBeDefined();
 		await send({ type: "new_session" });
 		await expectOneStart(starts, { type: "switch_session", sessionPath }, "resume");
+		expect(userTexts()).toEqual(["hello"]);
 	});
 
 	test("fork", async () => {

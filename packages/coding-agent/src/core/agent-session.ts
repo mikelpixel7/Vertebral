@@ -2105,6 +2105,12 @@ export class AgentSession {
 		return model && { model, thinkingLevel: latest?.thinkingLevel };
 	}
 
+	/** Current transcript leaf, in the ID space of the active transcript store. */
+	get activeLeafId(): string | null {
+		const host = this._durable;
+		return host ? (host.mirror.entries.at(-1)?.id.toString() ?? null) : this.sessionManager.getLeafId();
+	}
+
 	/** Whether the session is currently processing an agent run or post-run continuation. */
 	get isStreaming(): boolean {
 		return this._durable?.mirror.live?.run !== undefined;
@@ -2554,11 +2560,16 @@ export class AgentSession {
 	private _restoreToolsFromTranscript(modifiers: readonly string[] = []): void {
 		this._pendingToolNames.clear();
 		this._restoredToolNames.clear();
-		// All system messages on the branch, including those before a compaction. Compaction snapshots
-		// are derived from these, so replaying them gives the current loadout.
-		const systemMessages = this.sessionManager
-			.getBranch()
-			.flatMap((entry) => (entry.type === "message" && entry.message.role === "system" ? [entry.message] : []));
+		const host = this._durable;
+		// Durable's active projection includes the system baseline at the current head, followed by its patches.
+		// On the legacy path, replay the branch's original system messages instead of its derived checkpoint.
+		const systemMessages = host
+			? projectEntriesToMessages(host.mirror.entries).filter((message) => message.role === "system")
+			: this.sessionManager
+					.getBranch()
+					.flatMap((entry) =>
+						entry.type === "message" && entry.message.role === "system" ? [entry.message] : [],
+					);
 		// No recorded loadout: keep the current tools.
 		if (systemMessages.length === 0) return;
 		// Tools the branch ever added or removed. Removed tools stay inactive.

@@ -127,6 +127,8 @@ export interface HarnessOptions {
 	modelsJson?: Record<string, unknown>;
 	/** Session to continue, for example to test a resume. Default: a new in-memory session. */
 	sessionManager?: SessionManager;
+	/** Where persisted sessions in the fixture store their durable conversations. */
+	durableStorageDirectory?: string;
 }
 
 export interface Harness {
@@ -253,7 +255,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
 	);
 	const sessionRef: { current?: AgentSession } = {};
-	const openDurable = (_sessionId: string) =>
+	const openDurable = (sessionId: string) =>
 		openDurableHost({
 			modelRuntime,
 			settingsManager,
@@ -262,7 +264,10 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			toolDefinitions,
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
-			storage: new MemoryStorage(),
+			storage: options.durableStorageDirectory ? undefined : new MemoryStorage(),
+			storageDirectory: options.durableStorageDirectory && join(options.durableStorageDirectory, sessionId),
+			transcript:
+				options.durableStorageDirectory && sessionManager.hasDurableTranscript() ? { kind: "linked" } : undefined,
 		});
 	const initialId = sessionManager.getSessionId();
 	const durable = await openDurable(initialId);

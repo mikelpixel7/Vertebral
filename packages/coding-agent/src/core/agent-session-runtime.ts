@@ -293,14 +293,14 @@ export class AgentSessionRuntime {
 
 		const selectedEntry = this.session.sessionManager.getEntry(entryId);
 		if (!selectedEntry) {
-			throw new Error("Invalid entry ID for forking");
+			throw new Error(`Invalid entry ID for forking: ${entryId}`);
 		}
 
 		if (position === "at") {
 			targetLeafId = selectedEntry.id;
 		} else {
 			if (selectedEntry.type !== "message" || selectedEntry.message.role !== "user") {
-				throw new Error("Invalid entry ID for forking");
+				throw new Error(`Invalid entry ID for forking: ${entryId}`);
 			}
 			targetLeafId = selectedEntry.parentId;
 			selectedText = extractUserMessageText(selectedEntry.message.content);
