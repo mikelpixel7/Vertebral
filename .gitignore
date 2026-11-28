@@ -46,3 +46,16 @@ plans/
 .pi/settings.json
 collect.sh
 packages/agent/docs/extensions/pi-server-artifact/index.md
+
+# --- vertebral: local credentials and machine state (added by us, not upstream) ---
+# This repository is intended to become public. Nothing secret may ever be committed.
+auth.json
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+.env.*
+!.env.example
+.pi/
+local-settings.json
