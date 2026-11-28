@@ -485,6 +485,7 @@ export class AgentSession {
 	// Bash execution state
 	private readonly _bashAbortControllers = new Set<AbortController>();
 	private _pendingBashMessages: BashExecutionMessage[] = [];
+	private _durableBashFlush?: Promise<void>;
 
 	// Extension system
 	private _extensionRunner!: ExtensionRunner;
@@ -654,6 +655,7 @@ export class AgentSession {
 			},
 		};
 		const self = this;
+		let needsDurableLink = this.sessionManager.isPersisted() && !this.sessionManager.hasDurableTranscript();
 		this._unsubscribeAgent = host.mirror.subscribe((update) => {
 			if (this._durableId !== undefined && this._durableId !== this.sessionManager.getSessionId()) return;
 			const { started, ended, replaced } = runTransition(update);
@@ -673,9 +675,18 @@ export class AgentSession {
 			publishMirrorAdvance(
 				update,
 				(event) => {
-					// The legacy fork/resume UI still selects SessionManager entry IDs. Keep its
-					// transcript fed without sending mutable legacy messages back into durable.
-					if (event.type === "message_end") this._persistDurableMessageForLegacyHistory(event.message);
+					if (
+						needsDurableLink &&
+						event.type === "message_end" &&
+						(event.message.role === "user" || event.message.role === "assistant")
+					) {
+						try {
+							this.sessionManager.markDurableTranscript();
+							needsDurableLink = false;
+						} catch (error) {
+							console.error("Could not link the durable transcript from the session index", error);
+						}
+					}
 					this._dispatchDurableEvent(event);
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
@@ -1772,22 +1783,6 @@ export class AgentSession {
 			}
 		}
 	};
-
-	private _persistDurableMessageForLegacyHistory(message: AgentMessage): void {
-		try {
-			if (
-				message.role === "system" ||
-				message.role === "user" ||
-				message.role === "assistant" ||
-				message.role === "toolResult"
-			) {
-				this.sessionManager.appendMessage(structuredClone(message));
-			}
-		} catch (error) {
-			// A legacy history failure must not terminate the durable mirror observation.
-			console.error("Could not persist the legacy session message", error);
-		}
-	}
 
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		const settings = this.settingsManager.getRetrySettings();
@@ -3325,6 +3320,7 @@ export class AgentSession {
 			}
 			await this._durable?.conversation.waitForIdle(BACKGROUND_CONTEXT);
 			await this._durableEventQueue;
+			await this._durableBashFlush;
 			// The parked branch-summary and legacy manual compaction paths still own their controllers.
 			if (
 				this._compactionAbortController ||
@@ -4856,10 +4852,11 @@ export class AgentSession {
 		if (this.isStreaming) {
 			// Queue for later - will be flushed on agent_end
 			this._pendingBashMessages.push(bashMessage);
+		} else if (this._durable) {
+			await this._writeDurableBashMessages([bashMessage]);
 		} else {
 			this.sessionManager.appendMessage(bashMessage);
 			this._refreshFinalizedContext();
-			await this._writeDurableBashMessages([bashMessage]);
 		}
 	}
 
@@ -4909,13 +4906,14 @@ export class AgentSession {
 		if (this._pendingBashMessages.length === 0) return;
 
 		const messages = this._pendingBashMessages;
-		for (const bashMessage of messages) {
-			this.sessionManager.appendMessage(bashMessage);
-		}
 		this._pendingBashMessages = [];
-		this._refreshFinalizedContext();
-		// Runs from the mirror observer, which must not throw; the write itself is the commit.
-		this._writeDurableBashMessages(messages).catch((error: unknown) => {
+		if (!this._durable) {
+			for (const bashMessage of messages) this.sessionManager.appendMessage(bashMessage);
+			this._refreshFinalizedContext();
+			return;
+		}
+		// Runs from the mirror observer, which must not throw; waitForIdle also joins this write.
+		this._durableBashFlush = this._writeDurableBashMessages(messages).catch((error: unknown) => {
 			console.error("Could not record deferred bash results in the durable transcript", error);
 		});
 	}

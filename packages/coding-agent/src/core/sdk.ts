@@ -211,7 +211,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	// Check if session has existing data to restore
 	const existingSession = sessionManager.buildSessionContext();
-	const hasExistingSession = existingSession.messages.length > 0;
+	const hasExistingSession = sessionManager.hasDurableTranscript() || existingSession.messages.length > 0;
 	const hasThinkingEntry = sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
 
 	let model = options.model;
@@ -472,8 +472,10 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
 	const sessionRef: { current?: AgentSession } = {};
-	const openDurable = (sessionId: string) =>
-		openDurableHost({
+	const openDurable = async (sessionId: string) => {
+		const linked = sessionManager.hasDurableTranscript();
+		const messages = linked ? [] : sessionManager.buildSessionContext().messages;
+		const host = await openDurableHost({
 			modelRuntime,
 			settingsManager,
 			model,
@@ -489,7 +491,16 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
 			storage: sessionManager.getSessionFile() ? undefined : new MemoryStorage(),
 			storageDirectory: join(agentDir, "durable", sessionId),
+			transcript: linked ? { kind: "linked" } : { kind: "legacy", messages },
 		});
+		try {
+			if (messages.length > 0) sessionManager.markDurableTranscript();
+			return host;
+		} catch (error) {
+			await host.close();
+			throw error;
+		}
+	};
 	const initialId = sessionManager.getSessionId();
 	const durable = await openDurable(initialId);
 

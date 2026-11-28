@@ -39,6 +39,7 @@ import {
 	createCustomMessage,
 } from "./messages.ts";
 export const CURRENT_SESSION_VERSION = 3;
+const DURABLE_TRANSCRIPT_LINK = "coding-agent.durable-transcript";
 
 export interface SessionHeader {
 	type: "session";
@@ -1169,15 +1170,29 @@ export class SessionManager {
 		return this.sessionFile;
 	}
 
+	/** A link belongs only to its original session, not any fork that copies its JSONL entries. */
+	hasDurableTranscript(): boolean {
+		return this.fileEntries.some(
+			(entry) =>
+				entry.type === "custom" && entry.customType === DURABLE_TRANSCRIPT_LINK && entry.data === this.sessionId,
+		);
+	}
+
+	/** Make a durable session discoverable without writing any transcript to the session index. */
+	markDurableTranscript(): void {
+		if (this.persist && !this.hasDurableTranscript()) this.appendCustomEntry(DURABLE_TRANSCRIPT_LINK, this.sessionId);
+	}
+
 	/**
-	 * A new session file is created only once the session contains a user or assistant message.
-	 * Setup entries alone (model, thinking level, system prompt) stay in memory so opening and
-	 * closing pi without chatting leaves no file behind. Starting at the user message (not the
-	 * first assistant reply) keeps the prompt on disk if the first turn never completes (#10000).
+	 * Setup entries alone stay in memory. Persist from the first legacy chat message or from the link
+	 * written after the first durable chat message commits, without waiting for the assistant (#10000).
 	 */
 	private _hasConversation(): boolean {
-		return this.fileEntries.some(
-			(e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"),
+		return (
+			this.hasDurableTranscript() ||
+			this.fileEntries.some(
+				(e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"),
+			)
 		);
 	}
 

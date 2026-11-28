@@ -93,11 +93,7 @@ describe("reload during an active session operation", () => {
 				await h.session.waitForIdle();
 			}
 
-			const persistedResults = h.sessionManager
-				.getEntries()
-				.flatMap((entry) =>
-					entry.type === "message" && entry.message.role === "toolResult" ? [entry.message] : [],
-				);
+			const persistedResults = (await h.session.getMessages()).filter((message) => message.role === "toolResult");
 			expect(persistedResults).toHaveLength(1);
 			expect(persistedResults[0]).toMatchObject({ isError: false });
 			expect(getMessageText(persistedResults[0])).toBe("tool succeeded");

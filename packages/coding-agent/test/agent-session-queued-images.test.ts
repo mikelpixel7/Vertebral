@@ -1,12 +1,13 @@
 import { deflateSync } from "node:zlib";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
 	fauxAssistantMessage,
 	type ImageContent,
+	type Message,
 	type TextContent,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
-import type { SessionManager } from "../src/core/session-manager.ts";
 import { createDurableSession } from "./utilities/durable-session.ts";
 
 function crc32(data: Buffer): number {
@@ -45,10 +46,10 @@ function createPng(width: number, height: number): string {
 	]).toString("base64");
 }
 
-function persistedUserContent(manager: SessionManager, text: string): (TextContent | ImageContent)[] {
-	for (const entry of manager.getEntries()) {
-		if (entry.type !== "message" || entry.message.role !== "user") continue;
-		const content = entry.message.content;
+function persistedUserContent(messages: readonly Message[], text: string): (TextContent | ImageContent)[] {
+	for (const message of messages) {
+		if (message.role !== "user") continue;
+		const content = message.content;
 		if (typeof content === "string") continue;
 		if (content[0]?.type === "text" && content[0].text.split("\n")[0] === text) return content;
 	}
@@ -78,8 +79,9 @@ describe("AgentSession queued message images", () => {
 			await session.prompt("streaming prompt", { images: [image], streamingBehavior: "followUp" });
 			gate.resolve();
 			await session.waitForIdle();
+			const durable = await target.conversation.context(BACKGROUND_CONTEXT);
 			for (const text of ["steer", "follow up", "streaming prompt"]) {
-				const content = persistedUserContent(session.sessionManager, text);
+				const content = persistedUserContent(durable.messages, text);
 				const images = content.filter((block): block is ImageContent => block.type === "image");
 				expect(images).toHaveLength(1);
 				expect(images[0].data).not.toBe(image.data);

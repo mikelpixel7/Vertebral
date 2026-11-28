@@ -347,8 +347,10 @@ describe("test harness", () => {
 		await harness.session.prompt("hi");
 		await harness.session.waitForIdle();
 
-		const entries = harness.sessionManager.getEntries();
-		const messageEntries = entries.filter((e) => e.type === "message");
+		const messageEntries = (await harness.session.getMessages()).filter(
+			(message) => message.role === "user" || message.role === "assistant",
+		);
 		expect(messageEntries.length).toBeGreaterThanOrEqual(2); // user + assistant
+		expect(messageEntries.map(({ role }) => role)).toEqual(["user", "assistant"]);
 	});
 });

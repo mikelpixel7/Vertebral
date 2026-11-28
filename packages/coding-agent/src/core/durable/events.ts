@@ -22,7 +22,12 @@ import {
 	type TaskId,
 } from "@earendil-works/pi-durable";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
-import type { BashExecutionMessage, CustomMessage } from "../messages.ts";
+import type {
+	BashExecutionMessage,
+	BranchSummaryMessage,
+	CompactionSummaryMessage,
+	CustomMessage,
+} from "../messages.ts";
 import type { MirrorUpdate } from "./mirror.ts";
 
 export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
@@ -30,8 +35,14 @@ export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
 /** Project one committed durable entry into pi AgentMessages. */
 export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[] {
 	if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
-		// This entry kind's data is the message AgentSession.sendCustomMessage or recordBashResult wrote.
-		return [entry.data as unknown as CustomMessage | BashExecutionMessage];
+		// The coding agent writes the original app message, including summaries from legacy import.
+		return [
+			entry.data as unknown as
+				| CustomMessage
+				| BashExecutionMessage
+				| BranchSummaryMessage
+				| CompactionSummaryMessage,
+		];
 	}
 	return entry.model ?? [];
 }

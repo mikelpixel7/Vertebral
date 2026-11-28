@@ -8,6 +8,8 @@
  */
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { copyJson } from "@earendil-works/chord/json";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	type Api,
 	getCurrentSystemMessage,
@@ -30,8 +32,12 @@ import {
 	Harness,
 	type HarnessSettings,
 	type Harness as HarnessType,
+	InboxDoc,
+	LiveDoc,
 	type ModelRef,
 	type Registry,
+	ROOT_CONVERSATION_ID,
+	SystemEntry,
 	type ToolNamespace,
 	type ToolRegistration,
 } from "@earendil-works/pi-durable";
@@ -39,9 +45,11 @@ import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { convertToLlm } from "../messages.ts";
 import type { ModelRuntime } from "../model-runtime.ts";
 import type { Settings, SettingsManager } from "../settings-manager.ts";
 import { isVirtualModel, type ModelRoute } from "../virtual-models.ts";
+import { CUSTOM_ENTRY_KIND } from "./events.ts";
 import { ConversationMirror } from "./mirror.ts";
 import { lockDurableStorage } from "./storage-lock.ts";
 import { adaptToolDefinition, createDurableBuiltinTools } from "./tools.ts";
@@ -84,6 +92,8 @@ export interface DurableHostOptions {
 	readonly storage?: StorageArg;
 	/** Directory for the default JSONL storage when `storage` is not supplied. */
 	readonly storageDirectory?: string;
+	/** An index link requires its original root; only an unlinked session may seed a root from JSONL. */
+	readonly transcript?: { kind: "linked" } | { kind: "legacy"; messages: readonly AgentMessage[] };
 	readonly codemodeMemoryLimitBytes?: number;
 }
 
@@ -262,13 +272,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 
 	const { conversation, mirror } = await (async () => {
 		try {
-			const conversation = await harness.root(BACKGROUND_CONTEXT, {
-				agent: {
-					model: options.model && { provider: options.model.provider, modelId: options.model.id },
-					thinkingLevel: options.thinkingLevel,
-					cwd: options.cwd,
-				},
-			});
+			const conversation = await openRoot(harness, options);
 			const mirror = await ConversationMirror.attach(harness, conversation.id, BACKGROUND_CONTEXT);
 			return { conversation, mirror };
 		} catch (error) {
@@ -331,6 +335,66 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			return closing;
 		},
 	};
+}
+
+async function openRoot(harness: HarnessType, options: DurableHostOptions): Promise<Conversation> {
+	const ctx = BACKGROUND_CONTEXT;
+	if (options.transcript?.kind === "linked") {
+		const conversation = await harness.conversation(ROOT_CONVERSATION_ID, ctx);
+		if (!conversation || (await conversation.entries({}, 1, undefined, ctx)).items.length === 0) {
+			throw new Error(`Missing linked durable transcript at ${options.storageDirectory}`);
+		}
+		return conversation;
+	}
+
+	const conversation = await harness.root(ctx, {
+		agent: {
+			model: options.model && { provider: options.model.provider, modelId: options.model.id },
+			thinkingLevel: options.thinkingLevel,
+			cwd: options.cwd,
+		},
+	});
+	const legacy = options.transcript?.messages;
+	if (!legacy?.length) return conversation;
+	const id = conversation.id;
+	try {
+		// Test emptiness and append the entire active history in the same durable transaction.
+		// Nonempty roots are authoritative, including roots written before the index link existed.
+		await conversation.commit(async (tx) => {
+			if ((await tx.latestEntryId(id)) !== undefined) return;
+			if ((await tx.doc(LiveDoc, id)).run || (await tx.doc(InboxDoc, id)).items.length > 0) {
+				throw new Error("Cannot seed an active conversation");
+			}
+			let canLeadWithSystem = true;
+			for (const message of legacy) {
+				const model = convertToLlm([message]);
+				switch (message.role) {
+					case "custom":
+					case "bashExecution":
+					case "branchSummary":
+					case "compactionSummary":
+						await tx.appendEntry(id, {
+							kind: CUSTOM_ENTRY_KIND,
+							data: copyJson(message, { omitUndefinedProperties: true }),
+							model,
+						});
+						break;
+					default:
+						await tx.appendEntry(id, {
+							kind:
+								canLeadWithSystem && message.role === "system"
+									? SystemEntry.kind
+									: "coding-agent.legacy-message",
+							model,
+						});
+				}
+				canLeadWithSystem &&= model.every(({ role }) => role === "user");
+			}
+		}, ctx);
+	} catch (error) {
+		throw new Error(`Could not import legacy history into durable root ${id}`, { cause: error });
+	}
+	return conversation;
 }
 
 /** Map only settings shared by pi and durable; absent values retain durable's defaults. */

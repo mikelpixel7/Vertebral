@@ -33,9 +33,7 @@ describe("system prompt updates", () => {
 			await harness.session.waitForIdle();
 			await harness.session.prompt("two");
 			await harness.session.waitForIdle();
-			const systemEntries = harness.sessionManager
-				.getEntries()
-				.filter((entry) => entry.type === "message" && entry.message.role === "system");
+			const systemEntries = (await harness.session.getMessages()).filter((message) => message.role === "system");
 			expect(systemEntries).toHaveLength(1);
 			expect(harness.session.messages.map((message) => message.role)).toEqual([
 				"system",
