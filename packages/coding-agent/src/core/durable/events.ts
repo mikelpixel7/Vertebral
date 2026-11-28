@@ -1,18 +1,130 @@
 // Translate committed presentation changes to the modes' AgentSessionEvent contract.
-import type { AssistantMessage, AssistantMessageEvent, ToolResultMessage } from "@earendil-works/pi-ai";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type {
+	AssistantMessage,
+	AssistantMessageEvent,
+	Message,
+	ToolCall,
+	ToolResultMessage,
+} from "@earendil-works/pi-ai";
 import {
+	type ContextEdit,
 	type ConversationView,
+	type EntryId,
+	type EntryRecord,
 	InboxDoc,
 	type InboxState,
 	LiveDoc,
 	type LiveState,
 	type RunFailure,
+	SystemEntry,
 } from "@earendil-works/pi-durable";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
 import type { CustomMessage } from "../messages.ts";
 import type { MirrorUpdate } from "./mirror.ts";
 
 export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
+
+/** Project one committed durable entry into pi AgentMessages. */
+export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[] {
+	if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
+		// This entry kind's data is written by AgentSession.sendCustomMessage.
+		return [entry.data as unknown as CustomMessage];
+	}
+	return entry.model ?? [];
+}
+
+/**
+ * Project committed durable entries synchronously into pi's transcript order.
+ *
+ * Matches durable's context derivation (head-marker slicing, omit/replace edits, tool-result placement
+ * directly after the calling assistant turn, and leading system baseline) while keeping custom messages
+ * and terminal error/aborted assistant entries visible without synthesizing missing tool results.
+ */
+export function projectEntriesToMessages(entries: readonly EntryRecord[]): AgentMessage[] {
+	if (entries.length === 0) return [];
+	let head: (EntryRecord & { readonly head: EntryId }) | undefined;
+	for (let i = entries.length - 1; i >= 0; i--) {
+		const entry = entries[i]!;
+		if (entry.head !== undefined) {
+			head = entry as EntryRecord & { readonly head: EntryId };
+			break;
+		}
+	}
+	const range = head === undefined ? entries : entries.filter((entry) => entry.id >= head.head);
+	const edits = new Map<EntryId, ContextEdit>();
+	for (const entry of range) {
+		for (const edit of entry.edits ?? []) edits.set(edit.target, edit);
+	}
+	const active = head === undefined ? range : [head, ...range.filter((entry) => entry.head === undefined)];
+	const messages: AgentMessage[] = [];
+	for (const entry of active) {
+		const edit = edits.get(entry.id);
+		if (edit?.action === "omit") continue;
+		const contributed = edit?.action === "replace" ? edit.messages : projectEntryMessages(entry);
+		for (const message of contributed) messages.push(message);
+	}
+	const baseline = findBaselineSystemMessage(head, active);
+	return leadWithSystem(orderCommittedToolResults(messages), baseline);
+}
+
+function carriesSystemMessage(entry: EntryRecord): boolean {
+	const isSystem = (message: Message) => message.role === "system";
+	return (
+		(entry.model?.some(isSystem) ?? false) ||
+		(entry.edits?.some((edit) => edit.action === "replace" && edit.messages.some(isSystem)) ?? false)
+	);
+}
+
+function findBaselineSystemMessage(
+	head: (EntryRecord & { readonly head: EntryId }) | undefined,
+	entries: readonly EntryRecord[],
+): Message | null | undefined {
+	for (const entry of entries) {
+		if (head !== undefined && entry.id <= head.id) continue;
+		if (SystemEntry.is(entry)) return entry.model?.find((message) => message.role === "system") ?? null;
+		if (head === undefined && carriesSystemMessage(entry)) return null;
+	}
+	return undefined;
+}
+
+function leadWithSystem(messages: AgentMessage[], baseline: Message | null | undefined): AgentMessage[] {
+	const index = messages.findIndex((message) => message.role === "system");
+	if (index <= 0) return messages;
+	const system = messages[index]!;
+	if (system !== baseline && messages.slice(0, index).some((message) => message.role !== "user")) {
+		return messages;
+	}
+	return [system, ...messages.slice(0, index), ...messages.slice(index + 1)];
+}
+
+function orderCommittedToolResults(messages: readonly AgentMessage[]): AgentMessage[] {
+	const consumed = new Set<number>();
+	const ordered: AgentMessage[] = [];
+	for (let index = 0; index < messages.length; index++) {
+		if (consumed.has(index)) continue;
+		const message = messages[index]!;
+		ordered.push(message);
+		if (message.role !== "assistant") continue;
+		const calls = message.content.filter((content): content is ToolCall => content.type === "toolCall");
+		if (calls.length === 0) continue;
+		const results = new Map<string, number>();
+		for (let next = index + 1; next < messages.length && messages[next]!.role !== "assistant"; next++) {
+			const candidate = messages[next]!;
+			if (candidate.role === "toolResult" && !results.has(candidate.toolCallId)) {
+				results.set(candidate.toolCallId, next);
+			}
+		}
+		for (const call of calls) {
+			const resultIndex = results.get(call.id);
+			if (resultIndex !== undefined) {
+				consumed.add(resultIndex);
+				ordered.push(messages[resultIndex]!);
+			}
+		}
+	}
+	return ordered;
+}
 
 function live(view: ConversationView | undefined): Readonly<LiveState> | undefined {
 	return view?.docs[LiveDoc.definition.kind] as Readonly<LiveState> | undefined;
@@ -67,14 +179,7 @@ export function publishMirrorAdvance(
 	const nextFirst = replaced ? after?.run?.first : undefined;
 	const publish = (entries: typeof added, activePartial: AssistantMessage | undefined) => {
 		for (const entry of entries) {
-			if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
-				// This entry kind's data is written by AgentSession.sendCustomMessage.
-				const message = entry.data as unknown as CustomMessage;
-				emit({ type: "message_start", message });
-				emit({ type: "message_end", message });
-				continue;
-			}
-			for (const message of entry.model ?? []) {
+			for (const message of projectEntryMessages(entry)) {
 				if (message.role === "assistant" && activePartial === undefined) emit({ type: "turn_start" });
 				if (message.role !== "assistant" || activePartial === undefined) emit({ type: "message_start", message });
 				emit({ type: "message_end", message });

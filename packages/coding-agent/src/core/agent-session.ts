@@ -91,7 +91,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
-import { CUSTOM_ENTRY_KIND, publishMirrorAdvance, runTransition } from "./durable/events.ts";
+import { CUSTOM_ENTRY_KIND, projectEntriesToMessages, publishMirrorAdvance, runTransition } from "./durable/events.ts";
 import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -1836,9 +1836,10 @@ export class AgentSession {
 		);
 	}
 
-	/** Legacy transcript projection pending P8; use getMessages for model context. */
+	/** Committed durable transcript projection, or legacy agent state when no durable host is present. */
 	get messages(): AgentMessage[] {
-		return this._legacyState().messages;
+		const host = this._durable;
+		return host ? projectEntriesToMessages(host.mirror.entries) : this._legacyState().messages;
 	}
 
 	/** Full model context, never the synchronous entries window. */
