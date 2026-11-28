@@ -55,6 +55,22 @@ export function getMessageText(message: unknown): string {
 		.join("\n");
 }
 
+/** Seed two completed turns through the session and return the navigation IDs it issued. */
+export async function seedTwoTurns(session: AgentSession, firstPrompt: string, secondPrompt: string) {
+	await session.prompt(firstPrompt);
+	await session.waitForIdle();
+	await session.prompt(secondPrompt);
+	await session.waitForIdle();
+
+	const { entries } = await session.getSessionEntries();
+	const firstUser = entries.find((entry) => entry.type === "message" && entry.message.role === "user");
+	const [firstAssistant, secondAssistant] = entries.filter(
+		(entry) => entry.type === "message" && entry.message.role === "assistant",
+	);
+	if (!firstUser || !firstAssistant || !secondAssistant) throw new Error("Expected two completed fixture turns");
+	return { firstUserId: firstUser.id, firstAssistantId: firstAssistant.id, leafId: secondAssistant.id };
+}
+
 export function getUserTexts(harness: Harness): string[] {
 	return harness.session.messages
 		.filter((message) => message.role === "user")

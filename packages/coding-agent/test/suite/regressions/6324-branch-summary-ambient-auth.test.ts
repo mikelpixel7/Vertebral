@@ -1,7 +1,6 @@
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { assistantMsg, userMsg } from "../../utilities.ts";
-import { createHarness, type Harness } from "../harness.ts";
+import { createHarness, type Harness, seedTwoTurns } from "../harness.ts";
 
 describe("issue #6324 branch summary ambient auth", () => {
 	const harnesses: Harness[] = [];
@@ -15,6 +14,16 @@ describe("issue #6324 branch summary ambient auth", () => {
 	it("summarizes tree branches when request auth has no API key", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
+
+		const { modelRuntime } = harness.session;
+		const { provider } = harness.getModel();
+		harness.setResponses([fauxAssistantMessage("first reply"), fauxAssistantMessage("abandoned reply")]);
+		await modelRuntime.setRuntimeApiKey(provider, "faux-seed-key");
+		const { firstUserId: targetId } = await seedTwoTurns(
+			harness.session,
+			"first branch",
+			"abandoned branch work",
+		).finally(() => modelRuntime.removeRuntimeApiKey(provider));
 
 		let streamCallCount = 0;
 		harness.session.agent.streamFunction = (model, _context, options) => {
@@ -45,11 +54,6 @@ describe("issue #6324 branch summary ambient auth", () => {
 			});
 			return stream;
 		};
-
-		const targetId = harness.sessionManager.appendMessage(userMsg("first branch"));
-		harness.sessionManager.appendMessage(assistantMsg("first reply"));
-		harness.sessionManager.appendMessage(userMsg("abandoned branch work"));
-		harness.sessionManager.appendMessage(assistantMsg("abandoned reply"));
 
 		const result = await harness.session.navigateTree(targetId, { summarize: true });
 

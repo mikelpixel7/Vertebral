@@ -1,6 +1,7 @@
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { assistantMsg, userMsg } from "../../utilities.ts";
-import { createHarness, getMessageText, type Harness } from "../harness.ts";
+import { createHarness, getMessageText, type Harness, seedTwoTurns } from "../harness.ts";
 
 function createDeferred(): { promise: Promise<void>; resolve: () => void } {
 	let resolve!: () => void;
@@ -83,23 +84,29 @@ describe("issue #9178: tree navigation during manual compaction", () => {
 			],
 		});
 
-		const secondTargetId = harness.sessionManager.appendMessage(userMsg("first user"));
-		const firstTargetId = harness.sessionManager.appendMessage(assistantMsg("first assistant"));
-		harness.sessionManager.appendMessage(userMsg("second user"));
-		const originalLeafId = harness.sessionManager.appendMessage(assistantMsg("second assistant"));
-		harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
+		harness.setResponses([fauxAssistantMessage("first assistant"), fauxAssistantMessage("second assistant")]);
+		const {
+			firstUserId: secondTargetId,
+			firstAssistantId: firstTargetId,
+			leafId: originalLeafId,
+		} = await seedTwoTurns(harness.session, "first user", "second user");
 
 		const firstNavigation = harness.session.navigateTree(firstTargetId, { summarize: false });
-		await navigationStarted.promise;
+		await Promise.race([navigationStarted.promise, firstNavigation]);
 
 		const secondNavigation = harness.session.navigateTree(secondTargetId, { summarize: false });
-		expect(harness.sessionManager.getLeafId()).toBe(originalLeafId);
-		navigationReleased.resolve();
+		// Observe rejection while the durable leaf is read; assert it below after unblocking the hook.
+		void secondNavigation.catch(() => {});
+		try {
+			expect(await harness.session.getSessionLeafId()).toBe(originalLeafId);
+		} finally {
+			navigationReleased.resolve();
+			await firstNavigation;
+		}
 
 		await expect(secondNavigation).rejects.toThrow(
 			"Wait for the current compaction or tree navigation to finish before navigating the session tree.",
 		);
-		await firstNavigation;
-		expect(harness.sessionManager.getLeafId()).toBe(firstTargetId);
+		expect(await harness.session.getSessionLeafId()).toBe(firstTargetId);
 	});
 });

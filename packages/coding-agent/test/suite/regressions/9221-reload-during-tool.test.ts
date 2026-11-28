@@ -3,7 +3,7 @@ import type { ToolResultMessage } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assistantMsg, userMsg } from "../../utilities.ts";
-import { createHarness, getMessageText, type Harness } from "../harness.ts";
+import { createHarness, getMessageText, type Harness, seedTwoTurns } from "../harness.ts";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
 	let resolve!: () => void;
@@ -135,14 +135,22 @@ describe("reload during an active session operation", () => {
 			],
 		});
 		harness = h;
-		h.sessionManager.appendMessage(userMsg("first user"));
-		const targetId = h.sessionManager.appendMessage(assistantMsg("first assistant"));
-		h.sessionManager.appendMessage(userMsg("second user"));
-		h.sessionManager.appendMessage(assistantMsg("second assistant"));
-		h.session.agent.state.messages = h.sessionManager.buildSessionContext().messages;
 		const runner = h.session.extensionRunner;
-		const pending = operation === "compaction" ? h.session.compact() : h.session.navigateTree(targetId);
-		await started.promise;
+		let pending: Promise<unknown>;
+		if (operation === "compaction") {
+			h.sessionManager.appendMessage(userMsg("first user"));
+			h.sessionManager.appendMessage(assistantMsg("first assistant"));
+			h.sessionManager.appendMessage(userMsg("second user"));
+			h.sessionManager.appendMessage(assistantMsg("second assistant"));
+			h.session.agent.state.messages = h.sessionManager.buildSessionContext().messages;
+			pending = h.session.compact();
+			await started.promise;
+		} else {
+			h.setResponses([fauxAssistantMessage("first assistant"), fauxAssistantMessage("second assistant")]);
+			const { firstAssistantId } = await seedTwoTurns(h.session, "first user", "second user");
+			pending = h.session.navigateTree(firstAssistantId);
+			await Promise.race([started.promise, pending]);
+		}
 		try {
 			expect(h.session.isStreaming).toBe(false);
 			await expect(h.session.reload()).rejects.toThrow("Wait for compaction to finish before reloading.");

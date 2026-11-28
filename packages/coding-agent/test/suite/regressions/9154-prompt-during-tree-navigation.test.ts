@@ -1,7 +1,6 @@
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assistantMsg, userMsg } from "../../utilities.ts";
-import { createHarness, getMessageText, getUserTexts, type Harness } from "../harness.ts";
+import { createHarness, getMessageText, getUserTexts, type Harness, seedTwoTurns } from "../harness.ts";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
 	let resolve!: () => void;
@@ -11,13 +10,9 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 	return { promise, resolve };
 }
 
-function seedHistory(harness: Harness): string {
-	harness.sessionManager.appendMessage(userMsg("first prompt"));
-	const targetId = harness.sessionManager.appendMessage(assistantMsg("first response"));
-	harness.sessionManager.appendMessage(userMsg("second prompt"));
-	harness.sessionManager.appendMessage(assistantMsg("second response"));
-	harness.session.refreshContext();
-	return targetId;
+function seedHistory(harness: Harness) {
+	harness.setResponses([fauxAssistantMessage("first response"), fauxAssistantMessage("second response")]);
+	return seedTwoTurns(harness.session, "first prompt", "second prompt");
 }
 
 describe("issue #9154: prompt during tree navigation", () => {
@@ -46,11 +41,13 @@ describe("issue #9154: prompt during tree navigation", () => {
 		});
 		harnesses.push(harness);
 
-		const targetId = seedHistory(harness);
+		const { firstAssistantId: targetId } = await seedHistory(harness);
+		// The completed seed turns are not part of the operation under test.
+		harness.events.length = 0;
 		harness.setResponses([fauxAssistantMessage("unexpected response")]);
 
 		const navigationPromise = harness.session.navigateTree(targetId, { summarize: true });
-		await summaryStarted.promise;
+		await Promise.race([summaryStarted.promise, navigationPromise]);
 
 		const preflightResult = vi.fn();
 		let promptError: unknown;
@@ -66,11 +63,10 @@ describe("issue #9154: prompt during tree navigation", () => {
 			await navigationPromise;
 		}
 
-		const persistedUserTexts = harness.sessionManager
-			.getEntries()
-			.flatMap((entry) =>
-				entry.type === "message" && entry.message.role === "user" ? [getMessageText(entry.message)] : [],
-			);
+		const { entries } = await harness.session.getSessionEntries();
+		const persistedUserTexts = entries.flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "user" ? [getMessageText(entry.message)] : [],
+		);
 
 		expect(preflightResult).not.toHaveBeenCalled();
 		expect(promptError).toEqual(
@@ -88,10 +84,12 @@ describe("issue #9154: prompt during tree navigation", () => {
 		const promptReleased = deferred();
 		const treeStarted = deferred();
 		const treeReleased = deferred();
+		let pausePrompt = false;
 		const harness = await createHarness({
 			extensionFactories: [
 				(pi) => {
 					const pause = async () => {
+						if (!pausePrompt) return;
 						promptStarted.resolve();
 						await promptReleased.promise;
 					};
@@ -105,7 +103,8 @@ describe("issue #9154: prompt during tree navigation", () => {
 			],
 		});
 		harnesses.push(harness);
-		const targetId = seedHistory(harness);
+		const { firstAssistantId: targetId } = await seedHistory(harness);
+		pausePrompt = true;
 		harness.setResponses([fauxAssistantMessage("response to racing prompt")]);
 		const prompt = harness.session.prompt("racing prompt", { source: "rpc" });
 		await promptStarted.promise;
@@ -140,12 +139,21 @@ describe("issue #9154: prompt during tree navigation", () => {
 				withConfiguredAuth: outcome !== "rejected",
 				extensionFactories: [
 					(pi) => {
-						if (outcome === "handled") pi.on("input", async () => ({ action: "handled" }));
+						if (outcome === "handled") {
+							pi.on("input", async (event) => {
+								if (event.text === "not sent to the model") return { action: "handled" };
+							});
+						}
 					},
 				],
 			});
 			harnesses.push(harness);
-			const targetId = seedHistory(harness);
+			const { modelRuntime } = harness.session;
+			const { provider } = harness.getModel();
+			if (outcome === "rejected") await modelRuntime.setRuntimeApiKey(provider, "faux-seed-key");
+			const { firstAssistantId: targetId } = await seedHistory(harness).finally(async () => {
+				if (outcome === "rejected") await modelRuntime.removeRuntimeApiKey(provider);
+			});
 			const prompt = harness.session.prompt("not sent to the model");
 			if (outcome === "handled") await prompt;
 			else await expect(prompt).rejects.toThrow("No API key");
@@ -164,13 +172,15 @@ describe("issue #9154: prompt during tree navigation", () => {
 							started.resolve();
 							await released.promise;
 						}
-						return { action: "handled" };
+						if (event.text === "waiting prompt" || event.text === "handled immediately") {
+							return { action: "handled" };
+						}
 					});
 				},
 			],
 		});
 		harnesses.push(harness);
-		const targetId = seedHistory(harness);
+		const { firstAssistantId: targetId } = await seedHistory(harness);
 		const waiting = harness.session.prompt("waiting prompt");
 		await started.promise;
 		try {
@@ -198,7 +208,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 		});
 		harnesses.push(harness);
 		await harness.session.bindExtensions({ onError: (error) => errors.push(error.error) });
-		const targetId = seedHistory(harness);
+		const { firstAssistantId: targetId } = await seedHistory(harness);
 		harness.setResponses([fauxAssistantMessage("continued")]);
 		await harness.session.navigateTree(targetId);
 		await harness.session.waitForIdle();
@@ -231,8 +241,8 @@ describe("issue #9154: prompt during tree navigation", () => {
 			],
 		});
 		harnesses.push(harness);
-		const targetId = seedHistory(harness);
-		nextTargetId = harness.sessionManager.getLeafId()!;
+		const { firstAssistantId: targetId, leafId } = await seedHistory(harness);
+		nextTargetId = leafId;
 		try {
 			await harness.session.navigateTree(targetId);
 			expect(continuation).toBeDefined();
@@ -246,7 +256,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 			await continuation;
 		}
 		expect(await continuation).toBeUndefined();
-		expect(harness.sessionManager.getLeafId()).toBe(nextTargetId);
+		expect(await harness.session.getSessionLeafId()).toBe(nextTargetId);
 		expect(harness.session.isCompacting).toBe(false);
 	});
 
@@ -257,6 +267,7 @@ describe("issue #9154: prompt during tree navigation", () => {
 			extensionFactories: [
 				(pi) => {
 					const navigate = async () => {
+						if (!targetId) return; // Seed turns also emit agent_settled.
 						await harness.session.navigateTree(targetId);
 						navigated = true;
 					};
@@ -266,11 +277,11 @@ describe("issue #9154: prompt during tree navigation", () => {
 			],
 		});
 		harnesses.push(harness);
-		targetId = seedHistory(harness);
+		({ firstAssistantId: targetId } = await seedHistory(harness));
 		harness.setResponses([fauxAssistantMessage("done")]);
 		await harness.session.prompt(event === "command" ? "/rewind" : "finish then rewind");
 		await harness.session.waitForIdle();
 		expect(navigated).toBe(true);
-		expect(harness.sessionManager.getLeafId()).toBe(targetId);
+		expect(await harness.session.getSessionLeafId()).toBe(targetId);
 	});
 });
