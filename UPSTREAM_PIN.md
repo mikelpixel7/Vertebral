@@ -17,7 +17,8 @@ Vertebral is built on a fork of `github.com/earendil-works/pi`. This file record
 ## Remotes
 
 - `upstream` → `https://github.com/earendil-works/pi.git` — **fetch only. Push is deliberately set to an invalid URL.** Nothing can be sent to their repository by accident.
-- No `origin` yet. Vertebral's own remote is not configured; that requires Angel's credentials and is his decision.
+- **`origin`** = `https://github.com/mikelpixel7/Vertebral` (private), with **push enabled**. `main` tracks `origin/main`. Angel holds the credentials; pushes go through Git Credential Manager, and no agent holds a token. A bot account and branch protection are deferred until friction appears.
+- **`upstream`** = `https://github.com/earendil-works/pi.git`, **fetch only** — its push URL is deliberately set to `DISABLED-never-push-upstream`.
 
 ## The one command that proves the rule
 
