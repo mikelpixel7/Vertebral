@@ -80,6 +80,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
+import type { DurableHost } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
@@ -276,6 +277,12 @@ export interface AgentSessionConfig {
 	customTools?: ToolDefinition[];
 	/** Canonical model/auth runtime used by coding-agent internals. */
 	modelRuntime: ModelRuntime;
+	/**
+	 * Durable host opened beside this session (packet P1). Present only when the session was created through
+	 * `createAgentSession()` with a model. Nothing reads it yet: the pi-agent-core path stays authoritative until the
+	 * mirror packets land. `dispose()` closes it.
+	 */
+	durable?: DurableHost;
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
@@ -503,6 +510,7 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
+	private readonly _durable?: DurableHost;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
 
 	// Tool registry for extension getTools/setTools
@@ -528,6 +536,7 @@ export class AgentSession {
 		this._customTools = config.customTools ?? [];
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
+		this._durable = config.durable;
 		this._cacheWarmer = config.cacheWarmer;
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = (entry) => this._emit({ type: "entry_appended", entry });
@@ -1499,6 +1508,9 @@ export class AgentSession {
 			this._cacheWarmer.cancel();
 		}
 		cleanupSessionResources(this.sessionId);
+		// Closes the shell's codemode sandbox then the harness. Started, not awaited: `dispose()` is synchronous by
+		// contract, and `harness.closed` is the handle a caller awaits to observe completion (P1 assertion d).
+		void this._durable?.close();
 	}
 
 	// =========================================================================

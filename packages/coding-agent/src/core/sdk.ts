@@ -9,8 +9,10 @@ import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+import { openDurableHost } from "./durable/host.ts";
+import { createDurableBuiltinTools } from "./durable/tools.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
-import { createToolNameMatcher } from "./mcp-servers.ts";
+import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { convertToLlm } from "./messages.ts";
 import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
@@ -452,6 +454,41 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionManager.appendThinkingLevelChange(thinkingLevel);
 	}
 
+	const extensionsResult = resourceLoader.getExtensions();
+	// Match the existing lookup precedence: first extension wins; SDK overrides extension and built-in.
+	const toolDefinitions = new Map<string, ToolDefinition>();
+	for (const extension of extensionsResult.extensions) {
+		for (const { definition } of extension.tools.values()) {
+			if (!toolDefinitions.has(definition.name)) toolDefinitions.set(definition.name, definition);
+		}
+	}
+	for (const definition of options.customTools ?? []) toolDefinitions.set(definition.name, definition);
+	for (const definition of createDurableBuiltinTools(cwd, {
+		read: { autoResizeImages: settingsManager.getImageAutoResize() },
+		bash: { commandPrefix: settingsManager.getShellCommandPrefix(), shellPath: settingsManager.getShellPath() },
+	})) {
+		if (!toolDefinitions.has(definition.name)) toolDefinitions.set(definition.name, definition);
+	}
+	const isAllowedTool = allowedToolNames && createToolNameMatcher(allowedToolNames);
+	const keepUnmatchedMcp = allowedToolNames?.length && !allowedToolNames.some((name) => name.startsWith("mcp__"));
+
+	// Durable opens beside the session; the pi-agent-core path below stays authoritative for SDK runs.
+	const durable = await openDurableHost({
+		modelRuntime,
+		settingsManager,
+		model,
+		// pi's `off` means "no reasoning", which durable expresses as an absent level rather than a seventh value.
+		thinkingLevel: thinkingLevel === "off" ? undefined : thinkingLevel,
+		cwd,
+		toolDefinitions: [...toolDefinitions.values()].filter(
+			({ name }) =>
+				!isExcludedTool?.(name) &&
+				(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
+		),
+		createToolContext: () => extensionRunnerRef.current?.createContext(),
+		storageDirectory: join(agentDir, "durable"),
+	});
+
 	const session = new AgentSession({
 		agent,
 		sessionManager,
@@ -469,9 +506,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		durable,
 	});
-
-	const extensionsResult = resourceLoader.getExtensions();
 
 	return {
 		session,
