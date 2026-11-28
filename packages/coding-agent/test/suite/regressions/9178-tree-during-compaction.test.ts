@@ -63,7 +63,10 @@ describe("issue #9178: tree navigation during manual compaction", () => {
 			type: "compaction",
 			parentId: originalLeafId,
 		});
-		expect(harness.session.messages.map(getMessageText)).toContain("second assistant");
+		// compact() and navigateTree() still run on the session tree, not durable: read the context they leave.
+		expect(harness.sessionManager.buildSessionProjection().messages.map(getMessageText)).toContain(
+			"second assistant",
+		);
 	});
 
 	it("rejects a second navigation while the first is waiting", async () => {

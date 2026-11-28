@@ -802,7 +802,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 
 	it("keeps the codemode description unchanged when the server connects", async () => {
 		const { harness } = await setupSlow({}, 20);
-		const description = () => harness.session.agent.state.tools.find((tool) => tool.name === "codemode")?.description;
+		const description = () => harness.session.state.tools.find((tool) => tool.name === "codemode")?.description;
 		const before = description();
 		expect(before).toBeDefined();
 		await vi.waitFor(() => expect(harness.session.getCallableToolNames()).toContain("mcp__slow__search"));

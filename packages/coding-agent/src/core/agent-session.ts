@@ -4034,7 +4034,7 @@ export class AgentSession {
 				},
 			);
 
-			this.recordBashResult(command, result, options);
+			await this.recordBashResult(command, result, options);
 			return result;
 		} finally {
 			this._bashAbortControllers.delete(abortController);
@@ -4044,8 +4044,13 @@ export class AgentSession {
 	/**
 	 * Record a bash execution result in session history.
 	 * Used by executeBash and by extensions that handle bash execution themselves.
+	 * Resolves once the result is committed to the durable transcript, or at once when it is deferred.
 	 */
-	recordBashResult(command: string, result: BashResult, options?: { excludeFromContext?: boolean }): void {
+	async recordBashResult(
+		command: string,
+		result: BashResult,
+		options?: { excludeFromContext?: boolean },
+	): Promise<void> {
 		const bashMessage: BashExecutionMessage = {
 			role: "bashExecution",
 			command,
@@ -4066,7 +4071,27 @@ export class AgentSession {
 		} else {
 			this.sessionManager.appendMessage(bashMessage);
 			this._refreshFinalizedContext();
+			await this._writeDurableBashMessages([bashMessage]);
 		}
+	}
+
+	/** Commit user bash results to the durable transcript, which is what the model and `messages` read. */
+	private async _writeDurableBashMessages(messages: readonly BashExecutionMessage[]): Promise<void> {
+		await this._withCurrentDurable(async ({ conversation }) => {
+			for (const message of messages) {
+				await conversation.submit(
+					{
+						type: "write",
+						entry: {
+							kind: CUSTOM_ENTRY_KIND,
+							data: copyJson(message, { omitUndefinedProperties: true }),
+							model: convertToLlm([message]),
+						},
+					},
+					BACKGROUND_CONTEXT,
+				);
+			}
+		});
 	}
 
 	/**
@@ -4095,11 +4120,16 @@ export class AgentSession {
 	private _flushPendingBashMessages(): void {
 		if (this._pendingBashMessages.length === 0) return;
 
-		for (const bashMessage of this._pendingBashMessages) {
+		const messages = this._pendingBashMessages;
+		for (const bashMessage of messages) {
 			this.sessionManager.appendMessage(bashMessage);
 		}
 		this._pendingBashMessages = [];
 		this._refreshFinalizedContext();
+		// Runs from the mirror observer, which must not throw; the write itself is the commit.
+		this._writeDurableBashMessages(messages).catch((error: unknown) => {
+			console.error("Could not record deferred bash results in the durable transcript", error);
+		});
 	}
 
 	// =========================================================================

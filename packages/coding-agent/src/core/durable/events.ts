@@ -20,7 +20,7 @@ import {
 	SystemEntry,
 } from "@earendil-works/pi-durable";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
-import type { CustomMessage } from "../messages.ts";
+import type { BashExecutionMessage, CustomMessage } from "../messages.ts";
 import type { MirrorUpdate } from "./mirror.ts";
 
 export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
@@ -28,8 +28,8 @@ export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
 /** Project one committed durable entry into pi AgentMessages. */
 export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[] {
 	if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
-		// This entry kind's data is written by AgentSession.sendCustomMessage.
-		return [entry.data as unknown as CustomMessage];
+		// This entry kind's data is the message AgentSession.sendCustomMessage or recordBashResult wrote.
+		return [entry.data as unknown as CustomMessage | BashExecutionMessage];
 	}
 	return entry.model ?? [];
 }
@@ -180,6 +180,8 @@ export function publishMirrorAdvance(
 	const publish = (entries: typeof added, activePartial: AssistantMessage | undefined) => {
 		for (const entry of entries) {
 			for (const message of projectEntryMessages(entry)) {
+				// User bash results never emit message events; the caller of executeBash presents them.
+				if (message.role === "bashExecution") continue;
 				if (message.role === "assistant" && activePartial === undefined) emit({ type: "turn_start" });
 				if (message.role !== "assistant" || activePartial === undefined) emit({ type: "message_start", message });
 				emit({ type: "message_end", message });
