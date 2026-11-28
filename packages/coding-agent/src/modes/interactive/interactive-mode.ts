@@ -5787,8 +5787,11 @@ export class InteractiveMode {
 		});
 	}
 
-	private showUserMessageSelector(): void {
-		const userMessages = this.session.getUserMessagesForForking();
+	private async showUserMessageSelector(): Promise<void> {
+		const userMessages = await this.session.getUserMessagesForForking().catch((error: unknown) => {
+			this.showError(error instanceof Error ? error.message : String(error));
+		});
+		if (!userMessages) return;
 
 		if (userMessages.length === 0) {
 			this.showStatus("No messages to fork from");
@@ -5826,13 +5829,12 @@ export class InteractiveMode {
 	}
 
 	private async handleCloneCommand(): Promise<void> {
-		const leafId = this.sessionManager.getLeafId();
-		if (!leafId) {
-			this.showStatus("Nothing to clone yet");
-			return;
-		}
-
 		try {
+			const leafId = await this.session.getSessionLeafId();
+			if (!leafId) {
+				this.showStatus("Nothing to clone yet");
+				return;
+			}
 			const result = await this.runtimeHost.fork(leafId, { position: "at" });
 			if (result.cancelled) {
 				this.ui.requestRender();
@@ -5846,9 +5848,12 @@ export class InteractiveMode {
 		}
 	}
 
-	private showTreeSelector(initialSelectedId?: string): void {
-		const tree = this.sessionManager.getTree();
-		const realLeafId = this.sessionManager.getLeafId();
+	private async showTreeSelector(initialSelectedId?: string): Promise<void> {
+		const state = await this.session.getSessionTree().catch((error: unknown) => {
+			this.showError(error instanceof Error ? error.message : String(error));
+		});
+		if (!state) return;
+		const { tree, leafId: realLeafId } = state;
 		const initialFilterMode = this.settingsManager.getTreeFilterMode();
 
 		if (tree.length === 0) {
@@ -5863,7 +5868,7 @@ export class InteractiveMode {
 				this.ui.terminal.rows,
 				async (entryId) => {
 					// Selecting the current leaf is a no-op (already there)
-					if (entryId === this.sessionManager.getLeafId()) {
+					if (entryId === realLeafId) {
 						done();
 						this.showStatus("Already at this point");
 						return;

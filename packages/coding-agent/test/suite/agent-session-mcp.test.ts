@@ -6,7 +6,7 @@ import type { SystemMessage, ToolResultMessage } from "@earendil-works/pi-ai/com
 import { createMcpToolName, type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@earendil-works/pi-mcp";
 import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../src/core/extensions/types.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
@@ -136,6 +136,7 @@ describe("AgentSession MCP integration", () => {
 			excludedToolNames?: string[];
 			/** Session to continue. */
 			sessionManager?: SessionManager;
+			durableStorageDirectory?: string;
 			/** Whether to wait for `mcp__docs__search` to register. Default: true. */
 			waitForTools?: boolean;
 			extensionFactories?: ExtensionFactory[];
@@ -151,6 +152,7 @@ describe("AgentSession MCP integration", () => {
 			allowedToolNames,
 			excludedToolNames,
 			sessionManager,
+			durableStorageDirectory,
 			waitForTools = true,
 			extensionFactories = [],
 			toolExposure,
@@ -180,6 +182,7 @@ describe("AgentSession MCP integration", () => {
 			allowedToolNames,
 			excludedToolNames,
 			sessionManager,
+			durableStorageDirectory,
 			extensionFactories: [
 				...extensionFactories,
 				createCodemodeExtension(),
@@ -266,7 +269,11 @@ describe("AgentSession MCP integration", () => {
 	});
 
 	it("does not declare unnamed MCP tools restored from the transcript", async () => {
-		const first = await setup("direct");
+		const directory = mkdtempSync(join(tmpdir(), "pi-mcp-tree-"));
+		const index = SessionManager.create(directory, join(directory, "sessions"));
+		const durableStorageDirectory = join(directory, "durable");
+		const first = await setup("direct", undefined, { sessionManager: index, durableStorageDirectory });
+		onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
 		first.harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await first.harness.session.prompt("first");
 		await first.harness.session.waitForIdle();
@@ -274,16 +281,25 @@ describe("AgentSession MCP integration", () => {
 		await first.harness.session.waitForIdle();
 		expect(declaredToolNames(first.harness)).toContain("mcp__docs__search");
 
+		const indexFile = first.harness.session.sessionFile!;
+		first.harness.session.dispose();
+		await first.harness.session.waitForDisposed();
 		// Like `pi --tools read,codemode -c` followed by /tree.
 		const second = await setup("direct", undefined, {
 			allowedToolNames: ["read", "codemode"],
-			sessionManager: first.harness.sessionManager,
+			sessionManager: SessionManager.open(indexFile),
+			durableStorageDirectory,
 		});
-		const firstAssistant = second.harness.sessionManager
-			.getBranch()
-			.find((entry) => entry.type === "message" && entry.message.role === "assistant");
+		onTestFinished(async () => {
+			second.harness.session.dispose();
+			await second.harness.session.waitForDisposed();
+		});
+		const firstAssistant = (await second.harness.session.getSessionEntries()).entries.find(
+			(entry) => entry.type === "message" && entry.message.role === "assistant",
+		);
 		if (!firstAssistant) throw new Error("No assistant entry");
-		await second.harness.session.navigateTree(firstAssistant.id);
+		expect(await second.harness.session.navigateTree(firstAssistant.id)).toMatchObject({ cancelled: false });
+		expect(getAssistantTexts(second.harness)).toEqual(["one"]);
 
 		// The transcript's loadout is restored without the MCP tools it declared.
 		expect(second.harness.session.getActiveToolNames()).toEqual([]);
@@ -393,7 +409,7 @@ describe("AgentSession MCP integration", () => {
 	});
 
 	it("keeps codemode-only MCP tools callable across tree navigation", async () => {
-		const { harness } = await setup("codemode");
+		const { harness, calls } = await setup("codemode");
 		const searchName = createMcpToolName("docs", "search");
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await harness.session.prompt("first");
@@ -403,14 +419,25 @@ describe("AgentSession MCP integration", () => {
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 		expect(nestedToolNames(harness)).toContain(searchName);
 
-		const firstAssistant = harness.sessionManager
-			.getBranch()
-			.find((entry) => entry.type === "message" && entry.message.role === "assistant");
+		const firstAssistant = (await harness.session.getSessionEntries()).entries.find(
+			(entry) => entry.type === "message" && entry.message.role === "assistant",
+		);
 		if (!firstAssistant) throw new Error("No assistant entry");
-		await harness.session.navigateTree(firstAssistant.id);
+		expect(await harness.session.navigateTree(firstAssistant.id)).toMatchObject({ cancelled: false });
+		expect(getAssistantTexts(harness)).toEqual(["one"]);
 
 		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
 		expect(nestedToolNames(harness)).toContain(searchName);
+		harness.setResponses([
+			fauxAssistantMessage([fauxToolCall("codemode", { code: `await tools.${searchName}({ query: "branch" });` })], {
+				stopReason: "toolUse",
+			}),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("after navigation");
+		await harness.session.waitForIdle();
+		expect(toolResult(harness, "codemode").isError).toBe(false);
+		expect(calls).toEqual(['search:{"query":"branch"}']);
 	});
 
 	// Regression: #10239.

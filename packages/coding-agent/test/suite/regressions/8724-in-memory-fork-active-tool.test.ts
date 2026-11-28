@@ -73,7 +73,7 @@ describe("regression #8724: in-memory fork during an active tool turn", () => {
 			fauxAssistantMessage("unused after abort"),
 		]);
 		await runtime.session.prompt("first prompt");
-		const firstUserEntryId = runtime.session.getUserMessagesForForking()[0]?.entryId;
+		const firstUserEntryId = (await runtime.session.getUserMessagesForForking())[0]?.entryId;
 		expect(firstUserEntryId).toBeDefined();
 
 		const outgoingPrompt = runtime.session.prompt("start blocking tool");

@@ -27,6 +27,7 @@ import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
 	type AgentState,
 	type Conversation,
+	type ConversationId,
 	createRegistry,
 	type Extension,
 	Harness,
@@ -93,7 +94,9 @@ export interface DurableHostOptions {
 	/** Directory for the default JSONL storage when `storage` is not supplied. */
 	readonly storageDirectory?: string;
 	/** An index link requires its original root; only an unlinked session may seed a root from JSONL. */
-	readonly transcript?: { kind: "linked" } | { kind: "legacy"; messages: readonly AgentMessage[] };
+	readonly transcript?:
+		| { kind: "linked"; conversationId?: ConversationId }
+		| { kind: "legacy"; messages: readonly AgentMessage[] };
 	readonly codemodeMemoryLimitBytes?: number;
 }
 
@@ -109,6 +112,7 @@ export interface DurableHost {
 	readonly conversation: Conversation;
 	readonly mirror: ConversationMirror;
 	readonly registry: Registry;
+	selectConversation(conversation: Conversation): Promise<void>;
 	/** Record the caller-supplied model object corresponding to durable's configured ModelRef. */
 	setSelectedModel(model: Model<Api> | undefined): void;
 	/** Install the session's virtual-model router for durable generation requests. */
@@ -141,6 +145,12 @@ export async function openDurableHost(options: DurableHostOptions): Promise<Dura
 			let closing: Promise<void> | undefined;
 			return {
 				...host,
+				get conversation() {
+					return host.conversation;
+				},
+				get mirror() {
+					return host.mirror;
+				},
 				close() {
 					closing ??= host.close().finally(release);
 					return closing;
@@ -270,7 +280,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		BACKGROUND_CONTEXT,
 	);
 
-	const { conversation, mirror } = await (async () => {
+	let { conversation, mirror } = await (async () => {
 		try {
 			const conversation = await openRoot(harness, options);
 			const mirror = await ConversationMirror.attach(harness, conversation.id, BACKGROUND_CONTEXT);
@@ -283,9 +293,19 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 	let closing: Promise<void> | undefined;
 	return {
 		harness,
-		conversation,
-		mirror,
+		get conversation() {
+			return conversation;
+		},
+		get mirror() {
+			return mirror;
+		},
 		registry,
+		async selectConversation(next) {
+			const nextMirror = await ConversationMirror.attach(harness, next.id, BACKGROUND_CONTEXT);
+			mirror.detach();
+			conversation = next;
+			mirror = nextMirror;
+		},
 		setSelectedModel(model) {
 			selectedModel = model;
 		},
@@ -340,8 +360,12 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 async function openRoot(harness: HarnessType, options: DurableHostOptions): Promise<Conversation> {
 	const ctx = BACKGROUND_CONTEXT;
 	if (options.transcript?.kind === "linked") {
-		const conversation = await harness.conversation(ROOT_CONVERSATION_ID, ctx);
-		if (!conversation || (await conversation.entries({}, 1, undefined, ctx)).items.length === 0) {
+		const { conversationId } = options.transcript;
+		const conversation = await harness.conversation(conversationId ?? ROOT_CONVERSATION_ID, ctx);
+		if (
+			!conversation ||
+			(conversationId === undefined && (await conversation.entries({}, 1, undefined, ctx)).items.length === 0)
+		) {
 			throw new Error(`Missing linked durable transcript at ${options.storageDirectory}`);
 		}
 		return conversation;

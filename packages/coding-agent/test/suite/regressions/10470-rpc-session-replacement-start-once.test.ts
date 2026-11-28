@@ -215,13 +215,12 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 		await vi.waitFor(() => expect(parseOutputLines().some((line) => line.type === "agent_settled")).toBe(true));
 	}
 
-	async function promptOnce(runtime: AgentSessionRuntime): Promise<string> {
+	async function promptOnce(): Promise<string> {
 		await promptAndSettle();
-		const userEntry = runtime.session.sessionManager
-			.getEntries()
-			.find((entry) => entry.type === "message" && entry.message.role === "user");
-		expect(userEntry).toBeDefined();
-		return userEntry?.id ?? "";
+		const { data } = await send({ type: "get_fork_messages" });
+		const userEntry = (data as { messages: { entryId: string; text: string }[] }).messages[0];
+		expect(userEntry).toMatchObject({ entryId: expect.stringMatching(/^durable:/), text: "hello" });
+		return userEntry.entryId;
 	}
 
 	/** Sends a replacing command and checks it ran session_start once and streamed the entry that handler appended. */
@@ -258,13 +257,30 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 
 	test("fork", async () => {
 		const { runtime, starts } = await startRpc();
-		const entryId = await promptOnce(runtime);
+		const entryId = await promptOnce();
 		await expectOneStart(starts, { type: "fork", entryId }, "fork");
+		expect(runtime.session.messages.filter(({ role }) => role === "user")).toEqual([]);
 	});
 
 	test("clone", async () => {
 		const { runtime, starts } = await startRpc();
-		await promptOnce(runtime);
+		const entryId = await promptOnce();
+		const parent = runtime.session.sessionFile!;
+		const { data } = await send({ type: "get_entries" });
+		const { leafId, entries } = data as { leafId: string; entries: { id: string }[] };
+		expect(entries.some(({ id }) => id === entryId)).toBe(true);
+		const tree = await send({ type: "get_tree" });
+		expect(tree.data).toMatchObject({ leafId });
 		await expectOneStart(starts, { type: "clone" }, "fork");
+		const child = runtime.session.sessionFile!;
+		expect(child).not.toBe(parent);
+		const transcript = () =>
+			runtime.session.messages.filter(({ role }) => role === "user" || role === "assistant").map(getMessageText);
+		expect(transcript()).toEqual(["hello", "reply"]);
+		await send({ type: "switch_session", sessionPath: parent });
+		expect(transcript()).toEqual(["hello", "reply"]);
+		await send({ type: "switch_session", sessionPath: child });
+		expect(transcript()).toEqual(["hello", "reply"]);
+		expect(await runtime.session.getSessionLeafId()).toBe(leafId);
 	});
 });

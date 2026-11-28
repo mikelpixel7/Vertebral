@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
@@ -10,6 +9,7 @@ import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+import { sessionMemoryStorage } from "./durable/history.ts";
 import { openDurableHost } from "./durable/host.ts";
 import { createDurableBuiltinTools } from "./durable/tools.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
@@ -19,7 +19,7 @@ import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
-import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
+import { assertValidSessionId, getDefaultSessionDir, SessionManager } from "./session-manager.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
@@ -473,7 +473,10 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
 	const sessionRef: { current?: AgentSession } = {};
 	const openDurable = async (sessionId: string) => {
-		const linked = sessionManager.hasDurableTranscript();
+		const location = sessionManager.getDurableLocation();
+		const storageId = location?.storageId ?? sessionId;
+		assertValidSessionId(storageId);
+		const linked = location !== undefined || sessionManager.hasDurableTranscript();
 		const messages = linked ? [] : sessionManager.buildSessionContext().messages;
 		const host = await openDurableHost({
 			modelRuntime,
@@ -489,9 +492,9 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			),
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
-			storage: sessionManager.getSessionFile() ? undefined : new MemoryStorage(),
-			storageDirectory: join(agentDir, "durable", sessionId),
-			transcript: linked ? { kind: "linked" } : { kind: "legacy", messages },
+			storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
+			storageDirectory: join(agentDir, "durable", storageId),
+			transcript: linked ? { kind: "linked", conversationId: location?.active } : { kind: "legacy", messages },
 		});
 		try {
 			if (messages.length > 0) sessionManager.markDurableTranscript();

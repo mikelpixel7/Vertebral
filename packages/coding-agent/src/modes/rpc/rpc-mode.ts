@@ -625,7 +625,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "clone": {
-				const leafId = session.sessionManager.getLeafId();
+				const leafId = await session.getSessionLeafId();
 				if (!leafId) {
 					return error(id, "clone", "Cannot clone session: no current entry selected");
 				}
@@ -634,26 +634,24 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "get_fork_messages": {
-				const messages = session.getUserMessagesForForking();
+				const messages = await session.getUserMessagesForForking();
 				return success(id, "get_fork_messages", { messages });
 			}
 
 			case "get_entries": {
-				const sessionManager = session.sessionManager;
-				let entries = sessionManager.getEntries();
+				const { entries, leafId } = await session.getSessionEntries();
 				if (command.since !== undefined) {
 					const sinceIndex = entries.findIndex((e) => e.id === command.since);
 					if (sinceIndex === -1) {
 						return error(id, "get_entries", `Entry not found: ${command.since}`);
 					}
-					entries = entries.slice(sinceIndex + 1);
+					return success(id, "get_entries", { entries: entries.slice(sinceIndex + 1), leafId });
 				}
-				return success(id, "get_entries", { entries, leafId: sessionManager.getLeafId() });
+				return success(id, "get_entries", { entries, leafId });
 			}
 
 			case "get_tree": {
-				const sessionManager = session.sessionManager;
-				return success(id, "get_tree", { tree: sessionManager.getTree(), leafId: sessionManager.getLeafId() });
+				return success(id, "get_tree", await session.getSessionTree());
 			}
 
 			case "get_last_assistant_text": {

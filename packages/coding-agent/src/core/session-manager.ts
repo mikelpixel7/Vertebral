@@ -11,6 +11,7 @@ import {
 	type UserMessage,
 	uuidv7,
 } from "@earendil-works/pi-ai";
+import type { ConversationId } from "@earendil-works/pi-durable";
 import { randomUUID } from "crypto";
 import {
 	appendFileSync,
@@ -21,6 +22,8 @@ import {
 	openSync,
 	readdirSync,
 	readSync,
+	renameSync,
+	rmSync,
 	type Stats,
 	statSync,
 	writeFileSync,
@@ -48,6 +51,14 @@ export interface SessionHeader {
 	timestamp: string;
 	cwd: string;
 	parentSession?: string;
+	durableLocation?: DurableLocation;
+}
+
+/** Index metadata only: the storage owner and this session's active/visited conversations. */
+export interface DurableLocation {
+	storageId: string;
+	active: ConversationId;
+	branches: readonly ConversationId[];
 }
 
 export interface NewSessionOptions {
@@ -1168,6 +1179,35 @@ export class SessionManager {
 
 	getSessionFile(): string | undefined {
 		return this.sessionFile;
+	}
+
+	getDurableLocation(): DurableLocation | undefined {
+		return this.getHeader()?.durableLocation;
+	}
+
+	setDurableLocation(location: DurableLocation): void {
+		const header = this.getHeader()!;
+		const previous = header.durableLocation;
+		header.durableLocation = location;
+		try {
+			if (this.sessionFile && this.hasDurableTranscript()) {
+				// Replacing an existing pointer must not leave a torn index after a failed write.
+				const pending = `${this.sessionFile}.${randomUUID()}.tmp`;
+				try {
+					writeFileSync(pending, this.fileEntries.map((entry) => `${JSON.stringify(entry)}\n`).join(""), {
+						flag: "wx",
+					});
+					renameSync(pending, this.sessionFile);
+				} finally {
+					rmSync(pending, { force: true });
+				}
+			} else {
+				this.markDurableTranscript();
+			}
+		} catch (error) {
+			header.durableLocation = previous;
+			throw error;
+		}
 	}
 
 	/** A link belongs only to its original session, not any fork that copies its JSONL entries. */

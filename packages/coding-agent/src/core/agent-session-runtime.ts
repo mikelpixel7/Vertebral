@@ -288,6 +288,25 @@ export class AgentSessionRuntime {
 		if (beforeResult.cancelled) {
 			return { cancelled: true };
 		}
+		if (this.session.hasDurableHistory) {
+			const previousSessionFile = this.session.sessionFile;
+			const current = this.session.sessionManager;
+			const sessionManager = current.isPersisted()
+				? SessionManager.create(this.cwd, current.getSessionDir(), { parentSession: previousSessionFile })
+				: SessionManager.inMemory(this.cwd);
+			const selectedText = await this.session.forkDurableHistory(entryId, position, sessionManager);
+			await this.teardownCurrent("fork", sessionManager.getSessionFile());
+			this.apply(
+				await this.createRuntime({
+					cwd: this.cwd,
+					agentDir: this.services.agentDir,
+					sessionManager,
+					sessionStartEvent: { type: "session_start", reason: "fork", previousSessionFile },
+				}),
+			);
+			await this.finishSessionReplacement(options?.withSession);
+			return { cancelled: false, selectedText };
+		}
 		let targetLeafId: string | null;
 		let selectedText: string | undefined;
 

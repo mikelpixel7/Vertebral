@@ -378,19 +378,29 @@ describe("createAgentSession with virtual models", () => {
 			const session = await open(sessionManager, before);
 			await session.prompt("one");
 			await session.waitForIdle();
-			const firstAnswer = sessionManager.getLeafId()!;
+			const firstAnswer = (await session.getSessionEntries()).entries.find(
+				(entry) => entry.type === "message" && entry.message.role === "assistant",
+			);
+			if (!firstAnswer) throw new Error("No assistant entry");
 			await session.setModel(after);
 			await session.prompt("two");
 			await session.waitForIdle();
 			// Navigating back to before the switch keeps `after` selected, but its model_change is on the old branch.
-			await session.navigateTree(firstAnswer);
+			await session.navigateTree(firstAnswer.id);
+			expect(session.model).toMatchObject({ provider: after.provider, id: after.id });
 			await session.prompt("three");
 			await session.waitForIdle();
 			session.dispose();
+			await session.waitForDisposed();
 
 			const resumed = await open(sessionManager);
 			onTestFinished(() => resumed.dispose());
 			expect(resumed.model).toMatchObject({ provider: after.provider, id: after.id });
+			const { messages } = resumed;
+			expect(messages.filter((message) => message.role === "user").map(({ content }) => content)).toEqual([
+				[{ type: "text", text: "one" }],
+				[{ type: "text", text: "three" }],
+			]);
 		}
 	});
 

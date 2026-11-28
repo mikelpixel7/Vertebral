@@ -69,8 +69,11 @@ import {
 import { estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
 import {
 	type AgentChange,
+	type Conversation,
 	ConversationBusy,
 	type Cursor,
+	type EntryId,
+	type EntryRecord,
 	type InputSubmissionDraft,
 	type JsonObject,
 	type RunFailure,
@@ -110,6 +113,15 @@ import {
 	publishMirrorAdvance,
 	runTransition,
 } from "./durable/events.ts";
+import {
+	entryIds,
+	exactEntry,
+	historyEntries,
+	historyTree,
+	inheritSessionMemory,
+	scanHistory,
+	TREE_LABEL_KIND,
+} from "./durable/history.ts";
 import { createDurableHooksExtension } from "./durable/hooks.ts";
 import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
@@ -149,7 +161,7 @@ import {
 } from "./extensions/index.ts";
 import { emitSessionShutdownEvent } from "./extensions/runner.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
-import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
+import { type BashExecutionMessage, type CustomMessage, convertToLlm, createBranchSummaryMessage } from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
@@ -2108,7 +2120,9 @@ export class AgentSession {
 	/** Current transcript leaf, in the ID space of the active transcript store. */
 	get activeLeafId(): string | null {
 		const host = this._durable;
-		return host ? (host.mirror.entries.at(-1)?.id.toString() ?? null) : this.sessionManager.getLeafId();
+		if (!host) return this.sessionManager.getLeafId();
+		const leaf = host.mirror.entries.at(-1);
+		return leaf ? this._historyIds().format(leaf.id) : null;
 	}
 
 	/** Whether the session is currently processing an agent run or post-run continuation. */
@@ -2557,14 +2571,19 @@ export class AgentSession {
 	 * set, so the transcript's declarations are the whole loadout.
 	 * @param modifiers `+name`/`-name` entries applied to the restored loadout.
 	 */
-	private _restoreToolsFromTranscript(modifiers: readonly string[] = []): void {
+	private _restoreToolsFromTranscript(
+		modifiers: readonly string[] = [],
+		durableEntries?: readonly EntryRecord[],
+	): void {
 		this._pendingToolNames.clear();
 		this._restoredToolNames.clear();
 		const host = this._durable;
 		// Durable's active projection includes the system baseline at the current head, followed by its patches.
 		// On the legacy path, replay the branch's original system messages instead of its derived checkpoint.
 		const systemMessages = host
-			? projectEntriesToMessages(host.mirror.entries).filter((message) => message.role === "system")
+			? projectEntriesToMessages(durableEntries ?? host.mirror.entries).filter(
+					(message) => message.role === "system",
+				)
 			: this.sessionManager
 					.getBranch()
 					.flatMap((entry) =>
@@ -4947,6 +4966,123 @@ export class AgentSession {
 	// Tree Navigation
 	// =========================================================================
 
+	get hasDurableHistory(): boolean {
+		return this._durable !== undefined;
+	}
+
+	private _historyIds() {
+		return entryIds(this.sessionManager.getDurableLocation()?.storageId ?? this.sessionId);
+	}
+
+	private async _historyBranches(host: DurableHost): Promise<Conversation[]> {
+		const location = this.sessionManager.getDurableLocation();
+		const branches = [host.conversation];
+		for (const id of location?.branches ?? []) {
+			if (id === host.conversation.id) continue;
+			const branch = await host.harness.conversation(id, BACKGROUND_CONTEXT);
+			if (!branch) throw new Error(`Missing linked durable conversation: ${id}`);
+			branches.push(branch);
+		}
+		return branches;
+	}
+
+	async getSessionLeafId(): Promise<string | null> {
+		if (!this._durable) return this.sessionManager.getLeafId();
+		return this._withCurrentDurable(async ({ conversation }) => {
+			const leaf = (await conversation.entries({}, 1, undefined, BACKGROUND_CONTEXT)).items[0];
+			return leaf ? this._historyIds().format(leaf.id) : null;
+		});
+	}
+
+	async getSessionEntries(): Promise<{ entries: SessionEntry[]; leafId: string | null }> {
+		if (!this._durable) return { entries: this.sessionManager.getEntries(), leafId: this.sessionManager.getLeafId() };
+		return this._withCurrentDurable(async (host) => {
+			const ids = this._historyIds();
+			const paths = await Promise.all((await this._historyBranches(host)).map(scanHistory));
+			const entries = new Map<EntryId, SessionEntry>();
+			for (const path of paths) {
+				historyEntries(ids, path).forEach((entry, i) => {
+					entries.set(path[i]!.id, entry);
+				});
+			}
+			const leaf = paths[0]?.at(-1);
+			return {
+				entries: [...entries.keys()].sort((a, b) => a - b).map((id) => entries.get(id)!),
+				leafId: leaf ? ids.format(leaf.id) : null,
+			};
+		});
+	}
+
+	async getSessionTree(): Promise<{ tree: ReturnType<SessionManager["getTree"]>; leafId: string | null }> {
+		if (!this._durable) return { tree: this.sessionManager.getTree(), leafId: this.sessionManager.getLeafId() };
+		const { entries, leafId } = await this.getSessionEntries();
+		return { tree: historyTree(entries), leafId };
+	}
+
+	/** Fork the active durable history without copying its entries into the session index. */
+	async forkDurableHistory(
+		entryId: string,
+		position: "before" | "at",
+		index: SessionManager,
+	): Promise<string | undefined> {
+		return this._withCurrentDurable(async (host) => {
+			const ctx = BACKGROUND_CONTEXT;
+			const id = this._historyIds().parse(entryId);
+			const target = id === undefined ? undefined : await exactEntry(host.conversation, id);
+			if (!target) {
+				const unsaved =
+					position === "at" && this.sessionManager.isPersisted() && !this.sessionManager.hasDurableTranscript();
+				const hint = unsaved
+					? ". This session has not been saved yet. Send a message before cloning or forking it."
+					: "";
+				throw new Error(`Invalid entry ID for forking: ${entryId}${hint}`);
+			}
+			let at: EntryId | undefined = target.id;
+			let text: string | undefined;
+			if (position === "before") {
+				const user = target.model?.find((message) => message.role === "user");
+				if (!user || target.kind === CUSTOM_ENTRY_KIND) throw new Error(`Invalid entry ID for forking: ${entryId}`);
+				text = contentText(user.content, "");
+				at = (await host.conversation.entries({ maxEntryId: target.id }, 2, undefined, ctx)).items[1]?.id;
+			}
+			await this.abort();
+			const child =
+				at === undefined
+					? await host.harness.createConversation(
+							{ ownership: { kind: "ownerless" }, agent: this._navigationAgent(host) },
+							ctx,
+						)
+					: await host.conversation.fork(at, { ownership: { kind: "ownerless" } }, ctx);
+			inheritSessionMemory(this.sessionManager, index);
+			index.setDurableLocation({
+				storageId: this.sessionManager.getDurableLocation()?.storageId ?? this.sessionId,
+				active: child.id,
+				branches: [child.id],
+			});
+			return text;
+		});
+	}
+
+	/** Tree navigation changes history, not the operator's selected model or thinking level. */
+	private _navigationAgent(host: DurableHost): AgentChange {
+		const agent = host.mirror.agent;
+		return { model: agent?.model ?? null, thinkingLevel: agent?.thinkingLevel ?? null, cwd: agent?.cwd };
+	}
+
+	private async _resolveDurableTreeTarget(host: DurableHost, targetId: string) {
+		const ids = this._historyIds();
+		const id = ids.parse(targetId);
+		if (id === undefined) throw new Error(`Entry ${targetId} not found`);
+		for (const source of await this._historyBranches(host)) {
+			if (!(await exactEntry(source, id))) continue;
+			const path = await scanHistory(source);
+			const index = path.findIndex((entry) => entry.id === id);
+			const prefix = path.slice(0, index + 1);
+			return { source, prefix, target: historyEntries(ids, prefix).at(-1)! };
+		}
+		throw new Error(`Entry ${targetId} not found`);
+	}
+
 	/**
 	 * Navigate to a different node in the session tree.
 	 * Unlike fork() which creates a new session file, this stays in the same file.
@@ -4971,51 +5107,61 @@ export class AgentSession {
 			);
 		}
 
-		const oldLeafId = this.sessionManager.getLeafId();
-
-		// No-op if already at target
-		if (targetId === oldLeafId) {
-			return { cancelled: false };
-		}
-
-		// Model required for summarization
-		if (options.summarize && !this.model) {
-			throw new Error("No model available for summarization");
-		}
-
-		const targetEntry = this.sessionManager.getEntry(targetId);
-		if (!targetEntry) {
-			throw new Error(`Entry ${targetId} not found`);
-		}
-
-		// Collect entries to summarize (from old leaf to common ancestor)
-		const { entries: entriesToSummarize, commonAncestorId } = collectEntriesForBranchSummary(
-			this.sessionManager,
-			oldLeafId,
-			targetId,
-		);
-
-		// Prepare event data - mutable so extensions can override
-		let customInstructions = options.customInstructions;
-		let replaceInstructions = options.replaceInstructions;
-		let label = options.label;
-
-		const preparation: TreePreparation = {
-			targetId,
-			oldLeafId,
-			commonAncestorId,
-			entriesToSummarize,
-			userWantsSummary: options.summarize ?? false,
-			customInstructions,
-			replaceInstructions,
-			label,
-		};
-
-		// Set up abort controller for summarization
 		const abortController = new AbortController();
 		this._branchSummaryAbortController = abortController;
-
 		try {
+			await this.flushDurableConfig();
+			const host = this._durable && (await this._ensureCurrentDurable());
+			const durableTarget = host && (await this._resolveDurableTreeTarget(host, targetId));
+			const oldPath = host && historyEntries(this._historyIds(), await scanHistory(host.conversation));
+			const oldLeafId = oldPath ? (oldPath.at(-1)?.id ?? null) : this.sessionManager.getLeafId();
+
+			// No-op if already at target
+			if (targetId === oldLeafId) {
+				return { cancelled: false };
+			}
+
+			// Model required for summarization
+			if (options.summarize && !this.model) {
+				throw new Error("No model available for summarization");
+			}
+
+			const targetEntry = durableTarget?.target ?? this.sessionManager.getEntry(targetId);
+			if (!targetEntry) {
+				throw new Error(`Entry ${targetId} not found`);
+			}
+
+			let entriesToSummarize: SessionEntry[];
+			let commonAncestorId: string | null;
+			if (durableTarget && oldPath) {
+				const targetPath = new Set(durableTarget.prefix.map(({ id }) => this._historyIds().format(id)));
+				const common = oldPath.findLastIndex(({ id }) => targetPath.has(id));
+				commonAncestorId = oldPath[common]?.id ?? null;
+				entriesToSummarize = oldPath.slice(common + 1);
+			} else {
+				({ entries: entriesToSummarize, commonAncestorId } = collectEntriesForBranchSummary(
+					this.sessionManager,
+					oldLeafId,
+					targetId,
+				));
+			}
+
+			// Prepare event data - mutable so extensions can override
+			let customInstructions = options.customInstructions;
+			let replaceInstructions = options.replaceInstructions;
+			let label = options.label;
+
+			const preparation: TreePreparation = {
+				targetId,
+				oldLeafId,
+				commonAncestorId,
+				entriesToSummarize,
+				userWantsSummary: options.summarize ?? false,
+				customInstructions,
+				replaceInstructions,
+				label,
+			};
+
 			let extensionSummary: { summary: string; details?: unknown; usage?: Usage } | undefined;
 			let fromExtension = false;
 
@@ -5103,7 +5249,65 @@ export class AgentSession {
 			// Switch leaf (with or without summary)
 			// Summary is attached at the navigation target position (newLeafId), not the old branch
 			let summaryEntry: BranchSummaryEntry | undefined;
-			if (summaryText) {
+			if (host && durableTarget) {
+				const ctx = BACKGROUND_CONTEXT;
+				const ids = this._historyIds();
+				const at = newLeafId === null ? undefined : ids.parse(newLeafId)!;
+				const { source } = durableTarget;
+				const contextAt = at === undefined ? undefined : await source.context(ctx, { at });
+				const agent = this._navigationAgent(host);
+				const child =
+					at === undefined
+						? await host.harness.createConversation({ ownership: { kind: "ownerless" }, agent }, ctx)
+						: await source.fork(at, { ownership: { kind: "ownerless" }, agent }, ctx);
+				if (summaryText) {
+					const timestamp = new Date().toISOString();
+					const fromId = oldLeafId ?? targetId;
+					const message = createBranchSummaryMessage(summaryText, fromId, timestamp);
+					await child.submit(
+						{
+							type: "write",
+							entry: {
+								kind: CUSTOM_ENTRY_KIND,
+								data: copyJson(message, { omitUndefinedProperties: true }),
+								model: convertToLlm([message]),
+							},
+						},
+						ctx,
+					);
+					const record = (await child.entries({}, 1, undefined, ctx)).items[0]!;
+					summaryEntry = {
+						type: "branch_summary",
+						id: ids.format(record.id),
+						parentId: newLeafId,
+						fromId,
+						timestamp,
+						summary: summaryText,
+						details: summaryDetails,
+						usage: summaryUsage,
+						fromHook: fromExtension,
+					};
+				}
+				if (label) {
+					await child.submit(
+						{
+							type: "write",
+							entry: { kind: TREE_LABEL_KIND, data: { targetId: summaryEntry?.id ?? targetId, label } },
+						},
+						ctx,
+					);
+				}
+				const previous = this.sessionManager.getDurableLocation();
+				this.sessionManager.setDurableLocation({
+					storageId: previous?.storageId ?? this.sessionId,
+					active: child.id,
+					branches: [...(previous?.branches ?? [host.conversation.id]), child.id],
+				});
+				await host.selectConversation(child);
+				this._disconnectFromAgent();
+				this._bindDurableMirror(host);
+				this._restoreToolsFromTranscript([], contextAt?.entries ?? []);
+			} else if (summaryText) {
 				// Create summary at target position (can be null for root)
 				const summaryId = this.sessionManager.branchWithSummary(
 					newLeafId,
@@ -5127,20 +5331,22 @@ export class AgentSession {
 			}
 
 			// Attach label to target entry when not summarizing (no summary entry to label)
-			if (label && !summaryText) {
+			if (!host && label && !summaryText) {
 				this.sessionManager.appendLabelChange(targetId, label);
 			}
 
 			// Update finalized context from the canonical session projection.
-			this._refreshFinalizedContext();
-			this._restoreToolsFromTranscript();
+			if (!host) {
+				this._refreshFinalizedContext();
+				this._restoreToolsFromTranscript();
+			}
 			await this.flushDurableConfig();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;
 			await this._extensionRunner.emit({
 				type: "session_tree",
-				newLeafId: this.sessionManager.getLeafId(),
+				newLeafId: await this.getSessionLeafId(),
 				oldLeafId,
 				summaryEntry,
 				fromExtension: summaryText ? fromExtension : undefined,
@@ -5161,8 +5367,12 @@ export class AgentSession {
 	/**
 	 * Get all user messages from session for fork selector.
 	 */
-	getUserMessagesForForking(): Array<{ entryId: string; text: string }> {
-		const entries = this.sessionManager.getEntries();
+	async getUserMessagesForForking(): Promise<Array<{ entryId: string; text: string }>> {
+		const entries = this._durable
+			? await this._withCurrentDurable(async ({ conversation }) =>
+					historyEntries(this._historyIds(), await scanHistory(conversation)),
+				)
+			: this.sessionManager.getEntries();
 		const result: Array<{ entryId: string; text: string }> = [];
 
 		for (const entry of entries) {
