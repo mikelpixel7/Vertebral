@@ -6,7 +6,6 @@ import {
 	fauxToolCall,
 	getCurrentSystemPrompt,
 	getCurrentTools,
-	type Model,
 	type SimpleStreamOptions,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
@@ -97,6 +96,13 @@ function seedCompactableSession(harness: Harness): void {
 	harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
 }
 
+async function seedDurableCompactableSession(harness: Harness): Promise<void> {
+	harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
+	const assistant = createAssistant(harness, { stopReason: "stop", totalTokens: 100 });
+	assistant.content = [{ type: "text", text: "assistant response to compact" }];
+	await harness.seedMessages([{ role: "user", content: "message to compact", timestamp: Date.now() }, assistant]);
+}
+
 async function createAbortableCompactionHarness(): Promise<{
 	harness: Harness;
 	compactionStarted: Promise<void>;
@@ -118,7 +124,7 @@ async function createAbortableCompactionHarness(): Promise<{
 			},
 		],
 	});
-	seedCompactableSession(harness);
+	await seedDurableCompactableSession(harness);
 	return { harness, compactionStarted };
 }
 
@@ -255,7 +261,7 @@ describe("AgentSession compaction characterization", () => {
 			],
 		});
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		harness.setResponses([fauxAssistantMessage("queued response")]);
 
 		let queuedPrompt: ReturnType<typeof harness.session.prompt> | undefined;
@@ -276,9 +282,8 @@ describe("AgentSession compaction characterization", () => {
 	});
 
 	it("throws when compacting without a model", async () => {
-		const harness = await createHarness();
+		const harness = await createHarness({ startWithoutModel: true });
 		harnesses.push(harness);
-		harness.session.agent.state.model = undefined as unknown as Model<any>;
 
 		await expect(harness.session.compact()).rejects.toThrow("No model selected");
 	});
@@ -287,7 +292,7 @@ describe("AgentSession compaction characterization", () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
 		// Auth is resolved only when Pi summarizes itself, after checking there is something to compact.
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 
 		await expect(harness.session.compact()).rejects.toThrow(`No API key found for ${harness.getModel().provider}.`);
 	});
@@ -295,7 +300,7 @@ describe("AgentSession compaction characterization", () => {
 	it("manually compacts with a custom streamFn when registry auth is absent", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		const getStreamCallCount = useSummaryStreamFn(harness, "summary from custom stream");
 
 		const result = await harness.session.compact();
@@ -324,7 +329,7 @@ describe("AgentSession compaction characterization", () => {
 			stream: () => createAssistantMessageEventStream(),
 			streamSimple: () => createAssistantMessageEventStream(),
 		});
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		const summaryResponse = (_context: TranscriptContext, options: SimpleStreamOptions | undefined) => {
 			expect(options?.apiKey).toBeUndefined();
 			expect(options?.headers).toEqual({ Authorization: "Bearer ambient-token" });
@@ -341,7 +346,7 @@ describe("AgentSession compaction characterization", () => {
 	it("uses the standalone compaction request context", async () => {
 		const harness = await createHarness({ settings: { compaction: { keepRecentTokens: 1 } } });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 
 		const transformContext = vi.fn(async (messages: AgentMessage[]) => messages);
 		harness.session.agent.transformContext = transformContext;
@@ -360,7 +365,7 @@ describe("AgentSession compaction characterization", () => {
 		expect(transformContext).not.toHaveBeenCalled();
 		expect(getCurrentSystemPrompt(requestContext?.messages ?? [])).not.toBe(harness.session.agent.state.systemPrompt);
 		expect(getCurrentTools(requestContext?.messages ?? [])).toEqual([]);
-		// Regression test for #9652: split-turn summaries use a clear Markdown conversation boundary.
+		// Regression test for #9652: the standalone summary uses a clear Markdown conversation heading.
 		expect(JSON.stringify(requestContext?.messages)).toContain("# Conversation\\n[User]: message to compact");
 		expect(requestOptions).toMatchObject({ cacheRetention: "none" });
 		expect(requestOptions?.sessionId).not.toBe("active-routing-session");
@@ -370,17 +375,20 @@ describe("AgentSession compaction characterization", () => {
 	it("persists usage from pi-generated manual compaction", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		useSummaryStreamFn(harness, "summary from custom stream");
+		const before = harness.session.getUsageTotals();
 
 		const result = await harness.session.compact();
 
-		const compactionEntries = harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction");
+		const { entries } = await harness.session.getSessionEntries();
+		const compactionEntries = entries.filter((entry) => entry.type === "compaction");
 		expect(result.usage).toEqual(createUsage(10));
 		expect(compactionEntries).toHaveLength(1);
 		expect(compactionEntries[0]?.type === "compaction" ? compactionEntries[0].usage : undefined).toEqual(
 			createUsage(10),
 		);
+		expect(harness.session.getUsageTotals().input).toBe(before.input + 10);
 	});
 
 	it("auto-compacts with a custom streamFn when registry auth is absent", async () => {
@@ -752,7 +760,7 @@ describe("AgentSession compaction characterization", () => {
 
 		const compactPromise = harness.session.compact();
 		const compactExpectation = expect(compactPromise).rejects.toThrow("Compaction cancelled");
-		await compactionStarted;
+		await Promise.race([compactionStarted, compactPromise]);
 		harness.session.abortCompaction();
 
 		await compactExpectation;

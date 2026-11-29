@@ -2,6 +2,7 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, Cursor, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import type { SessionEntry, SessionManager, SessionTreeNode } from "../session-manager.ts";
+import { type CompactionMetadata, readCompactionSummary } from "./compaction.ts";
 import { projectEntryMessages } from "./events.ts";
 
 export const TREE_LABEL_KIND = "coding-agent.tree-label";
@@ -57,7 +58,11 @@ export async function exactEntry(conversation: Conversation, id: EntryId): Promi
 }
 
 /** Project IDs for the existing RPC/TUI shapes, without persisting any compatibility entries. */
-export function historyEntries(ids: ReturnType<typeof entryIds>, history: readonly EntryRecord[]): SessionEntry[] {
+export function historyEntries(
+	ids: ReturnType<typeof entryIds>,
+	history: readonly EntryRecord[],
+	metadata?: Readonly<Record<string, CompactionMetadata>>,
+): SessionEntry[] {
 	let parentId: string | null = null;
 	return history.map((entry) => {
 		const message = projectEntryMessages(entry)[0];
@@ -67,6 +72,17 @@ export function historyEntries(ids: ReturnType<typeof entryIds>, history: readon
 		if (entry.kind === TREE_LABEL_KIND) {
 			const data = entry.data as { targetId: string; label: string };
 			return { ...base, type: "label", ...data };
+		}
+		const compaction = readCompactionSummary(entry);
+		if (compaction && entry.head !== undefined) {
+			return {
+				...base,
+				type: "compaction",
+				summary: compaction.summary,
+				firstKeptEntryId: ids.format(entry.head),
+				tokensBefore: 0,
+				...metadata?.[entry.id],
+			};
 		}
 		if (message?.role === "custom") {
 			return { ...base, ...message, type: "custom_message", timestamp: base.timestamp };

@@ -118,6 +118,8 @@ export interface DurableHost {
 	setSelectedModel(model: Model<Api> | undefined): void;
 	/** Install the session's virtual-model router for generation and standalone completions. */
 	setVirtualModelRouter(router: DurableVirtualModelRouter | undefined, directRouter?: DurableVirtualModelRouter): void;
+	/** Install the standalone completion adapter used by coding-agent compaction. */
+	setCompactionCompletion(complete: Models["completeSimple"]): void;
 	/** Resolve durable's ModelRef to the selected model object or the model catalog. */
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
@@ -195,6 +197,8 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 	let selectedModel: Model<Api> | undefined = options.model;
 	let virtualModelRouter: DurableVirtualModelRouter | undefined;
 	let directVirtualModelRouter: DurableVirtualModelRouter | undefined;
+	let completeCompaction: Models["completeSimple"] = (model, context, streamOptions) =>
+		options.modelRuntime.completeSimple(model, context, streamOptions);
 	const resolveModel = (providerId: string, modelId: string): Model<Api> | undefined =>
 		selectedModel && selectedModel.provider === providerId && selectedModel.id === modelId
 			? selectedModel
@@ -256,14 +260,14 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		},
 		completeSimple: async (model, context, streamOptions) => {
 			if (!isVirtualModel(model) || !directVirtualModelRouter) {
-				return options.modelRuntime.completeSimple(model, context, streamOptions);
+				return completeCompaction(model, context, streamOptions);
 			}
 			const realVirtual = resolveModel(model.provider, model.id) ?? model;
 			const route = await directVirtualModelRouter(realVirtual, context.messages, streamOptions);
 			const { apiKey, headers, env, ...rest } = streamOptions ?? {};
 			const auth = route.model.provider === realVirtual.provider ? { apiKey, headers, env } : {};
 			const maxTokens = rest.maxTokens;
-			return options.modelRuntime.completeSimple(route.model, context, {
+			return completeCompaction(route.model, context, {
 				...rest,
 				...auth,
 				...(maxTokens !== undefined && route.model.maxTokens > 0
@@ -330,6 +334,9 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		setVirtualModelRouter(router, directRouter) {
 			virtualModelRouter = router;
 			directVirtualModelRouter = directRouter;
+		},
+		setCompactionCompletion(complete) {
+			completeCompaction = complete;
 		},
 		resolveModel(ref) {
 			return resolveModel(ref.provider, ref.modelId);

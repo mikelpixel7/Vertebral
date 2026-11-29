@@ -138,13 +138,14 @@ describe("reload during an active session operation", () => {
 		const runner = h.session.extensionRunner;
 		let pending: Promise<unknown>;
 		if (operation === "compaction") {
-			h.sessionManager.appendMessage(userMsg("first user"));
-			h.sessionManager.appendMessage(assistantMsg("first assistant"));
-			h.sessionManager.appendMessage(userMsg("second user"));
-			h.sessionManager.appendMessage(assistantMsg("second assistant"));
-			h.session.agent.state.messages = h.sessionManager.buildSessionContext().messages;
+			await h.seedMessages([
+				userMsg("first user"),
+				assistantMsg("first assistant"),
+				userMsg("second user"),
+				assistantMsg("second assistant"),
+			]);
 			pending = h.session.compact();
-			await started.promise;
+			await Promise.race([started.promise, pending]);
 		} else {
 			h.setResponses([fauxAssistantMessage("first assistant"), fauxAssistantMessage("second assistant")]);
 			const { firstAssistantId } = await seedTwoTurns(h.session, "first user", "second user");

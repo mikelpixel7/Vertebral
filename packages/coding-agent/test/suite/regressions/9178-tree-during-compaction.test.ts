@@ -40,34 +40,38 @@ describe("issue #9178: tree navigation during manual compaction", () => {
 			],
 		});
 
-		harness.sessionManager.appendMessage(userMsg("first user"));
-		const navigationTargetId = harness.sessionManager.appendMessage(assistantMsg("first assistant"));
-		harness.sessionManager.appendMessage(userMsg("second user"));
-		const originalLeafId = harness.sessionManager.appendMessage(assistantMsg("second assistant"));
-		harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
+		await harness.seedMessages([
+			userMsg("first user"),
+			assistantMsg("first assistant"),
+			userMsg("second user"),
+			assistantMsg("second assistant"),
+		]);
+		const { entries: seeded, leafId: originalLeafId } = await harness.session.getSessionEntries();
+		const navigationTarget = seeded.find(
+			(entry) => entry.type === "message" && getMessageText(entry.message) === "first assistant",
+		);
+		if (!navigationTarget || !originalLeafId) throw new Error("Missing seeded tree entries");
 
 		const compactionPromise = harness.session.compact();
-		await compactionStarted.promise;
+		await Promise.race([compactionStarted.promise, compactionPromise]);
 
 		expect(harness.session.isCompacting).toBe(true);
 		try {
-			await expect(harness.session.navigateTree(navigationTargetId, { summarize: false })).rejects.toThrow(
+			await expect(harness.session.navigateTree(navigationTarget.id, { summarize: false })).rejects.toThrow(
 				"Wait for the current compaction or tree navigation to finish before navigating the session tree.",
 			);
-			expect(harness.sessionManager.getLeafId()).toBe(originalLeafId);
+			expect(await harness.session.getSessionLeafId()).toBe(originalLeafId);
 		} finally {
 			compactionReleased.resolve();
 		}
 		await compactionPromise;
 
-		expect(harness.sessionManager.getEntries().at(-1)).toMatchObject({
+		const { entries } = await harness.session.getSessionEntries();
+		expect(entries.at(-1)).toMatchObject({
 			type: "compaction",
 			parentId: originalLeafId,
 		});
-		// compact() and navigateTree() still run on the session tree, not durable: read the context they leave.
-		expect(harness.sessionManager.buildSessionProjection().messages.map(getMessageText)).toContain(
-			"second assistant",
-		);
+		expect((await harness.session.getMessages()).map(getMessageText)).toContain("second assistant");
 	});
 
 	it("rejects a second navigation while the first is waiting", async () => {

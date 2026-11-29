@@ -30,14 +30,14 @@ describe("#6647 compaction retries transient summarization failures", () => {
 		};
 	}
 
-	function seedCompactableSession(harness: Harness): void {
+	async function seedCompactableSession(harness: Harness): Promise<void> {
 		harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
 		const now = Date.now();
-		harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: "message to compact" }],
+		const user = {
+			role: "user" as const,
+			content: "message to compact",
 			timestamp: now - 1000,
-		});
+		};
 		const model = harness.getModel();
 		const assistant: AssistantMessage = {
 			...fauxAssistantMessage("", { stopReason: "stop", timestamp: now - 500 }),
@@ -47,8 +47,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 			usage: createUsage(100),
 		};
 		assistant.content = [{ type: "text", text: "assistant response to compact" }];
-		harness.sessionManager.appendMessage(assistant);
-		harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
+		await harness.seedMessages([user, assistant]);
 	}
 
 	/** streamFn that responds with the given sequence of assistant messages across calls. */
@@ -82,7 +81,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	it("retries a transient `terminated` summarization error and compacts successfully", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		harness.settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 0 } });
 
 		const model = harness.getModel();
@@ -114,7 +113,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	it("does not retry a non-retryable error (insufficient_quota)", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		harness.settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 0 } });
 
 		const error: AssistantMessage = {
@@ -131,7 +130,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	it("does not retry when retry is disabled", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		harness.settingsManager.applyOverrides({ retry: { enabled: false, maxRetries: 3, baseDelayMs: 0 } });
 
 		const error: AssistantMessage = {
@@ -148,7 +147,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	it("stops retrying after maxRetries and reports failure", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		harness.settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 2, baseDelayMs: 0 } });
 
 		const error: AssistantMessage = {
@@ -169,23 +168,28 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	it("aborts an in-flight retry backoff via abortCompaction", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		harness.settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 5, baseDelayMs: 30_000 } });
 
 		const error: AssistantMessage = {
 			...fauxAssistantMessage("", { stopReason: "error", errorMessage: "terminated" }),
 			usage: createUsage(10),
 		};
-		useScriptedStreamFn(harness, [error, error, error]);
+		const getCallCount = useScriptedStreamFn(harness, [error, error, error]);
+		const scheduled = Promise.withResolvers<void>();
+		const unsubscribe = harness.session.subscribe((event) => {
+			if (event.type === "summarization_retry_scheduled") scheduled.resolve();
+		});
 
 		const compactPromise = harness.session.compact();
-		// Let the first error resolve and the retry backoff sleep start.
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		harness.session.abortCompaction();
-
-		// The aborted retry backoff is normalized to an aborted assistant message,
-		// which compaction classifies as aborted.
-		await expect(compactPromise).rejects.toThrow();
+		try {
+			await Promise.race([scheduled.promise, compactPromise]);
+			harness.session.abortCompaction();
+			await expect(compactPromise).rejects.toThrow();
+		} finally {
+			unsubscribe();
+		}
+		expect(getCallCount()).toBe(1);
 		const compactionEnd = harness.eventsOfType("compaction_end").at(-1);
 		expect(compactionEnd).toMatchObject({ aborted: true });
 	});

@@ -3,28 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionBeforeCompactEvent } from "../../src/core/extensions/index.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
-function seedHistory(harness: Harness, totalTokens = 650): string {
-	const model = harness.session.model!;
-	let recentUserId = "";
-	for (const label of ["old", "recent"]) {
-		recentUserId = harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: label.padEnd(400, "x") }],
-			timestamp: Date.now() - 2000,
-		});
-		const assistant = fauxAssistantMessage(label.padEnd(400, "y"), { timestamp: Date.now() - 1000 });
-		harness.sessionManager.appendMessage({
-			...assistant,
-			api: model.api,
-			provider: model.provider,
-			model: model.id,
-			usage: { ...assistant.usage, input: totalTokens, totalTokens },
-		});
-	}
-	harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
-	return recentUserId;
-}
-
 async function seedDurableHistory(harness: Harness, totalTokens: number): Promise<string> {
 	const model = harness.session.model!;
 	const messages = ["old", "recent"].flatMap((label): Message[] => {
@@ -181,9 +159,9 @@ describe("AgentSession compaction model overrides", () => {
 			},
 		});
 		harnesses.push(harness);
-		seedHistory(harness);
+		await seedDurableHistory(harness, 650);
 		const getAuth = harness.session.modelRuntime.getAuth.bind(harness.session.modelRuntime);
-		vi.spyOn(harness.session.modelRuntime, "getAuth").mockImplementation(async (model, ...args) => {
+		const auth = vi.spyOn(harness.session.modelRuntime, "getAuth").mockImplementation(async (model, ...args) => {
 			harness.session.agent.state.model = harness.getModel("second")!;
 			return getAuth(model, ...args);
 		});
@@ -195,6 +173,7 @@ describe("AgentSession compaction model overrides", () => {
 			},
 		]);
 		await harness.session.compact();
+		expect(auth).toHaveBeenCalled();
 		expect(requests).toEqual(["first"]);
 	});
 });

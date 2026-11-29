@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { BACKGROUND_CONTEXT, type Context, withCancel } from "@earendil-works/chord/context";
-import { copyJson, type JsonValue } from "@earendil-works/chord/json";
+import { copyJson, type JsonRepresentation, type JsonValue } from "@earendil-works/chord/json";
 import {
 	type AfterToolCallContext,
 	type AfterToolCallResult,
@@ -38,6 +38,8 @@ import {
 	contentText,
 	getCurrentSystemMessage,
 	getCurrentTools,
+	lazyStream,
+	type Context as ModelContext,
 	type ModelsSimpleStreamOptions,
 	retryDelayMs,
 } from "@earendil-works/pi-ai";
@@ -79,6 +81,8 @@ import {
 	type HookApi,
 	type InputSubmissionDraft,
 	type JsonObject,
+	LiveDoc,
+	type LiveState,
 	type CompactionResult as NativeCompactionResult,
 	type RunFailure,
 	type TaskId,
@@ -110,7 +114,12 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
-import { committedCompaction, durableCompactionPreparation } from "./durable/compaction.ts";
+import {
+	committedCompaction,
+	durableCompactionPreparation,
+	ManualCompactionMetadata,
+	manualCompactionTranscript,
+} from "./durable/compaction.ts";
 import {
 	CUSTOM_ENTRY_KIND,
 	type DurableRetryControl,
@@ -471,6 +480,7 @@ interface DurableCompactionPlan {
 	tokensBefore: number;
 	provided?: CompactionResult;
 	declined?: Error;
+	usage?: Usage;
 }
 
 export class AgentSession {
@@ -672,6 +682,9 @@ export class AgentSession {
 					signal: options?.signal,
 				}),
 		);
+		host.setCompactionCompletion((model, context, options) =>
+			this._completeDurableCompaction(host, model, context, options),
+		);
 		const retryControl: DurableRetryControl = {
 			getRetryPolicy: () => this.settingsManager.getRetrySettings(),
 			get activeAttempt() {
@@ -703,6 +716,8 @@ export class AgentSession {
 				}
 			}
 			if (started) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
+			const previous = update.previous?.docs[LiveDoc.definition.kind] as LiveState | undefined;
+			this._publishManualCompactionRetries(previous?.compactions, host.mirror.live?.compactions);
 			publishMirrorAdvance(
 				update,
 				(event) => {
@@ -1237,27 +1252,26 @@ export class AgentSession {
 					signal,
 				})
 			: { model: selectedModel, thinkingLevel: this.thinkingLevel };
-		if (this.agent.streamFunction === streamSimple) {
-			return { ...(await this._getRequiredRequestAuth(model, signal)), thinkingLevel };
-		}
-		if (runtimeStreamFunctions.get(this.agent.streamFunction) === this._modelRuntime) {
-			return { model, thinkingLevel };
-		}
+		return { ...(await this._getSummarizationStreamAuth(model, this.agent.streamFunction, signal)), thinkingLevel };
+	}
+
+	private async _getSummarizationStreamAuth(model: Model<Api>, stream: StreamFn, signal?: AbortSignal) {
+		if (stream === streamSimple) return this._getRequiredRequestAuth(model, signal);
+		if (runtimeStreamFunctions.get(stream) === this._modelRuntime) return { model };
 
 		try {
 			const result = await this._modelRuntime.getAuth(model, { signal });
-			if (!result) return { model, thinkingLevel };
+			if (!result) return { model };
 			const requestModel = result.auth.baseUrl ? { ...model, baseUrl: result.auth.baseUrl } : model;
 			return {
 				model: requestModel,
 				apiKey: result.auth.apiKey,
 				headers: withoutDeletedHeaders(result.auth.headers),
 				env: result.env,
-				thinkingLevel,
 			};
 		} catch (error) {
 			if (signal?.aborted) throw error;
-			return { model, thinkingLevel };
+			return { model };
 		}
 	}
 
@@ -3666,6 +3680,55 @@ export class AgentSession {
 	// Compaction
 	// =========================================================================
 
+	private async _completeDurableCompaction(
+		host: DurableHost,
+		model: Model<Api>,
+		context: ModelContext,
+		options: ModelsSimpleStreamOptions | undefined,
+	): Promise<AssistantMessage> {
+		const statuses = host.mirror.ended ? undefined : host.mirror.live?.compactions;
+		// Manual admission drains the prior run and gates new prompts. Never attribute an ambiguous request.
+		const status = statuses?.length === 1 ? statuses[0] : undefined;
+		const plan = status?.trigger === "manual" ? this._manualCompactionPlans.get(status.taskId) : undefined;
+		if (!plan || host !== this._durable) return this._modelRuntime.completeSimple(model, context, options);
+
+		const stream = this.agent.streamFunction;
+		const response = await lazyStream(
+			model,
+			async () => {
+				const { model: requestModel, ...auth } = await this._getSummarizationStreamAuth(
+					model,
+					stream,
+					options?.signal,
+				);
+				return stream(requestModel, manualCompactionTranscript(context), { ...options, ...auth });
+			},
+			undefined,
+			options?.signal,
+		).result();
+		if (response.stopReason === "stop") plan.usage = response.usage;
+		return response;
+	}
+
+	private _publishManualCompactionRetries(before: LiveState["compactions"], after: LiveState["compactions"]): void {
+		const old = before?.find((status) => this._manualCompactionPlans.has(status.taskId));
+		const now = after?.find((status) => this._manualCompactionPlans.has(status.taskId));
+		if (now?.retry && old?.retry === undefined) {
+			const policy = this.settingsManager.getRetrySettings();
+			this._emit({
+				type: "summarization_retry_scheduled",
+				attempt: now.attempt,
+				maxAttempts: policy.maxRetries,
+				delayMs: retryDelayMs(policy, now.attempt),
+				errorMessage: now.retry.error,
+			});
+		} else if (now && old?.retry && !now.retry) {
+			this._emit({ type: "summarization_retry_attempt_start", source: "compaction", reason: "manual" });
+		} else if (!now && old && (old.attempt > 1 || old.retry)) {
+			this._emit({ type: "summarization_retry_finished" });
+		}
+	}
+
 	private async _durableBeforeCompact(
 		host: DurableHost,
 		cut: Parameters<CompactionHooks["beforeCompact"]>[0],
@@ -3727,7 +3790,18 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		const ids = this._historyIds();
 		const firstKeptEntryId = ids.format(marker.firstKept);
+		if (reason === "manual" && plan.usage) {
+			// The native ledger already counts this call; this document only annotates the committed marker.
+			const metadata = {
+				usage: copyJson(plan.usage, { omitUndefinedProperties: true }) as JsonRepresentation<Usage>,
+				tokensBefore: plan.tokensBefore,
+			};
+			await host.conversation.commit(async (tx) => {
+				(await tx.doc(ManualCompactionMetadata)).entries[marker.entry.id] = metadata;
+			}, BACKGROUND_CONTEXT);
+		}
 		const result: CompactionResult = {
+			usage: plan.usage,
 			...plan.provided,
 			summary: marker.summary,
 			firstKeptEntryId,
@@ -3793,7 +3867,7 @@ export class AgentSession {
 		error: unknown,
 	): Promise<void> {
 		const message = error instanceof Error ? error.message : String(error);
-		const aborted = message === "Compaction cancelled" || this._compactionAbortController?.signal.aborted === true;
+		const aborted = message === "Compaction cancelled";
 		const errorMessage = aborted ? undefined : `Compaction failed: ${message}`;
 		this._emit({ type: "compaction_end", reason, aborted, willRetry: false, result: undefined, errorMessage });
 		await this._emitSessionCompactFailed({
@@ -3841,8 +3915,9 @@ export class AgentSession {
 		} catch (error) {
 			const plan = taskId === undefined ? undefined : this._manualCompactionPlans.get(taskId);
 			this._clearManualCompactionState();
-			await this._failDurableCompaction("manual", false, plan, error);
-			throw error;
+			const failure = controller.signal.aborted ? new Error("Compaction cancelled") : error;
+			await this._failDurableCompaction("manual", false, plan, failure);
+			throw failure;
 		} finally {
 			if (taskId !== undefined) this._manualCompactionPlans.delete(taskId);
 			if (this._compactionAbortController === controller) this._clearManualCompactionState();
@@ -5209,9 +5284,10 @@ export class AgentSession {
 		return this._withCurrentDurable(async (host) => {
 			const ids = this._historyIds();
 			const paths = await Promise.all((await this._historyBranches(host)).map(scanHistory));
+			const metadata = await host.harness.snapshot(ManualCompactionMetadata, BACKGROUND_CONTEXT);
 			const entries = new Map<EntryId, SessionEntry>();
 			for (const path of paths) {
-				historyEntries(ids, path).forEach((entry, i) => {
+				historyEntries(ids, path, metadata?.entries).forEach((entry, i) => {
 					entries.set(path[i]!.id, entry);
 				});
 			}

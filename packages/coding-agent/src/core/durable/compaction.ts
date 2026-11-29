@@ -1,19 +1,55 @@
 // Adapt durable's chosen range and committed summary to coding-agent's compaction events.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
+import type { JsonRepresentation } from "@earendil-works/chord/json";
+import {
+	contentText,
+	type Context as ModelContext,
+	normalizeContext,
+	type TranscriptContext,
+	type Usage,
+} from "@earendil-works/pi-ai";
 import {
 	CompactionEntry,
 	type CompactionHooks,
 	type CompactionResult,
 	type ContextView,
+	defineDoc,
 	type EntryRecord,
 	type SettledTask,
 } from "@earendil-works/pi-durable";
 import { type CompactionPreparation, type CompactionSettings, estimateTokens } from "../compaction/index.ts";
 import { createFileOps, extractFileOpsFromMessage } from "../compaction/utils.ts";
 import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX } from "../messages.ts";
-import { type entryIds, exactEntry } from "./history.ts";
+import type { entryIds } from "./history.ts";
 import type { DurableHost } from "./host.ts";
+
+export type CompactionMetadata = { usage: JsonRepresentation<Usage>; tokensBefore: number };
+
+/** Result metadata keyed by native entry ID, so forks can read it without copying or recounting usage. */
+export const ManualCompactionMetadata = defineDoc<{ entries: Record<string, CompactionMetadata> }>({
+	kind: "coding-agent.manual-compaction-metadata",
+	version: 1,
+	scope: "session",
+	initial: () => ({ entries: {} }),
+	checkpointWhen: () => false,
+});
+
+/** Keep the standalone Markdown heading inside the native transcript delimiters; the cut and text are unchanged. */
+export function manualCompactionTranscript(context: ModelContext): TranscriptContext {
+	const transcript = normalizeContext(context);
+	return {
+		...transcript,
+		messages: transcript.messages.map((message) => {
+			if (message.role !== "user" || typeof message.content === "string") return message;
+			const content = message.content.map((block) =>
+				block.type === "text" && block.text.startsWith("<conversation>\n")
+					? { ...block, text: block.text.replace("<conversation>\n", "<conversation>\n# Conversation\n") }
+					: block,
+			);
+			return { ...message, content };
+		}),
+	};
+}
 
 /** The native marker stores wrapped provider text, not coding-agent's result metadata. */
 export function readCompactionSummary(entry: EntryRecord) {
@@ -53,7 +89,13 @@ export function durableCompactionPreparation(
 export async function committedCompaction(host: DurableHost, receipt: SettledTask<CompactionResult>) {
 	const { outcome } = receipt.state;
 	if (outcome.status === "aborted") throw new Error("Compaction cancelled");
-	if (outcome.status !== "completed") throw new Error(outcome.error?.message ?? outcome.reason);
+	if (outcome.status !== "completed") {
+		const message = outcome.error?.message ?? outcome.reason;
+		if (message === "Summarization hit the token limit; the summary is incomplete") {
+			throw new Error("Compaction failed: generation hit the token cap and the summary is incomplete");
+		}
+		throw new Error(message);
+	}
 	let id = outcome.result.entryId;
 	if (outcome.result.submissionId !== undefined) {
 		const submission = await host.harness.submission(outcome.result.submissionId, BACKGROUND_CONTEXT);
@@ -64,7 +106,8 @@ export async function committedCompaction(host: DurableHost, receipt: SettledTas
 		id = record.entry;
 	}
 	if (id === undefined) return undefined;
-	const entry = await exactEntry(host.conversation, id);
+	const entry = (await host.conversation.entries({ minEntryId: id, maxEntryId: id }, 1, undefined, BACKGROUND_CONTEXT))
+		.items[0];
 	const parsed = entry && readCompactionSummary(entry);
 	if (!entry || entry.head === undefined || !parsed) throw new Error(`Missing committed compaction ${id}`);
 	return { entry, firstKept: entry.head, ...parsed };

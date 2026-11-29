@@ -142,6 +142,7 @@ export interface HarnessOptions {
 	resourceLoader?: ResourceLoader;
 	extensionFactories?: Array<InlineExtension | CreateTestExtensionsResultInput>;
 	withConfiguredAuth?: boolean;
+	startWithoutModel?: boolean;
 	modelsJson?: Record<string, unknown>;
 	/** Session to continue, for example to test a resume. Default: a new in-memory session. */
 	sessionManager?: SessionManager;
@@ -183,6 +184,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	});
 	fauxProvider.setResponses([]);
 	const model = fauxProvider.getModel();
+	const initialModel = options.startWithoutModel ? undefined : model;
 	const toolMap = options.tools ? Object.fromEntries(options.tools.map((tool) => [tool.name, tool])) : undefined;
 	const withConfiguredAuth = options.withConfiguredAuth ?? true;
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
@@ -221,7 +223,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
 		streamFn: streamSimple,
 		initialState: {
-			model,
+			model: initialModel,
 			systemPrompt: "",
 			tools: [],
 		},
@@ -279,7 +281,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		openDurableHost({
 			modelRuntime,
 			settingsManager,
-			model,
+			model: initialModel,
 			cwd: tempDir,
 			toolDefinitions,
 			createToolContext: () => extensionRunnerRef.current?.createContext(),

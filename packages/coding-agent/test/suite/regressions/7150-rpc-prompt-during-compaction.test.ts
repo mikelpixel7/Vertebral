@@ -44,19 +44,14 @@ describe("issue #7150: RPC prompt during manual compaction", () => {
 		harnesses.push(harness);
 
 		const timestamp = Date.now();
-		harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: "old user message" }],
-			timestamp: timestamp - 1000,
-		});
-		harness.sessionManager.appendMessage(
+		await harness.seedMessages([
+			{ role: "user", content: "old user message", timestamp: timestamp - 1000 },
 			fauxAssistantMessage("old assistant response", { timestamp: timestamp - 500 }),
-		);
-		harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
+		]);
 		harness.setResponses([fauxAssistantMessage("probe response")]);
 
 		const compactPromise = harness.session.compact();
-		await compactionStarted;
+		await Promise.race([compactionStarted, compactPromise]);
 
 		let preflightResult: PromptDisposition | undefined;
 		let promptError: unknown;
@@ -74,11 +69,10 @@ describe("issue #7150: RPC prompt during manual compaction", () => {
 			await compactPromise;
 		}
 
-		const persistedUserTexts = harness.sessionManager
-			.getEntries()
-			.flatMap((entry) =>
-				entry.type === "message" && entry.message.role === "user" ? [getMessageText(entry.message)] : [],
-			);
+		const { entries } = await harness.session.getSessionEntries();
+		const persistedUserTexts = entries.flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "user" ? [getMessageText(entry.message)] : [],
+		);
 
 		expect(preflightResult).toBeUndefined();
 		expect(promptError).toEqual(

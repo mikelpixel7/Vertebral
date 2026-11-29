@@ -11,14 +11,14 @@ import { createHarness, type Harness } from "../harness.ts";
 const INDIVIDUAL_BASE_URL = "https://api.individual.githubcopilot.com";
 const ENTERPRISE_BASE_URL = "https://api.enterprise.githubcopilot.com";
 
-function seedCompactableSession(harness: Harness): void {
+async function seedCompactableSession(harness: Harness): Promise<void> {
 	harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
 	const now = Date.now();
-	harness.sessionManager.appendMessage({
-		role: "user",
-		content: [{ type: "text", text: "message to compact" }],
+	const user = {
+		role: "user" as const,
+		content: "message to compact",
 		timestamp: now - 1000,
-	});
+	};
 	const model = harness.getModel();
 	const assistant: AssistantMessage = {
 		...fauxAssistantMessage("assistant response to compact", { timestamp: now - 500 }),
@@ -34,8 +34,7 @@ function seedCompactableSession(harness: Harness): void {
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		},
 	};
-	harness.sessionManager.appendMessage(assistant);
-	harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
+	await harness.seedMessages([user, assistant]);
 }
 
 describe("issue #6768 Copilot compaction base URL", () => {
@@ -48,9 +47,8 @@ describe("issue #6768 Copilot compaction base URL", () => {
 
 	it("uses the auth-resolved base URL through the SDK-style stream wrapper", async () => {
 		harness = await createHarness();
-		seedCompactableSession(harness);
+		await seedCompactableSession(harness);
 		const catalogModel = { ...harness.getModel(), baseUrl: INDIVIDUAL_BASE_URL };
-		harness.session.agent.state.model = catalogModel;
 
 		let requestBaseUrl: string | undefined;
 		const respond = (requestModel: Model<string>) => {
@@ -104,6 +102,7 @@ describe("issue #6768 Copilot compaction base URL", () => {
 		const modelRuntime = harness.session.modelRuntime;
 		modelRuntime.registerNativeProvider(provider);
 		await modelRuntime.refresh({ allowNetwork: false, providers: [catalogModel.provider] });
+		await harness.session.setModel(catalogModel);
 		harness.session.agent.streamFunction = (model, context, options) =>
 			modelRuntime.streamSimple(model, context, options);
 
