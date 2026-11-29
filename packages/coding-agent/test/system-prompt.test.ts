@@ -118,9 +118,11 @@ describe("buildSystemPrompt", () => {
 			});
 
 			expect(prompt).toContain(
-				"- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
+				"- When reading docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
 			);
-			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
+			expect(prompt).toContain(
+				"quickstart.md (install, first session, where the session file lands), sessions.md (transcripts, the .vertebral-cli directory, resuming), limitations.md (what this candidate does not do yet), providers.md (logging in), models.md (listing and choosing models)",
+			);
 			expect(prompt).toContain(
 				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
 			);

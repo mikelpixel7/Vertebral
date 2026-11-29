@@ -1,0 +1,35 @@
+# Limitations
+
+This is the single list. If another document disagrees with this page, this page is right.
+
+## What this candidate deliberately does not do
+
+1. **It does not include the durable-Harness migration.** Sessions run on the ordinary session store.
+   The migration is developed separately and is not part of this artifact.
+2. **It does not separate the package name from upstream.** The package is still
+   `@earendil-works/pi-coding-agent` at version 1.7.0 while the harness runtime on this machine is
+   1.5.2 under the same name. That is why installing into the global prefix is forbidden — see
+   [quickstart.md](quickstart.md). Name separation is pending work.
+3. **It does not ship the upstream Pi agent's documentation.** Those pages describe a product with a
+   different name, a different configuration directory and a global install command. They remain in
+   the source repository as inherited history and are not distributed here.
+4. **Its build is not reproducible.** The build embeds a model catalogue fetched at build time, so two
+   builds of identical source can differ in embedded model data — prices in particular. Functionally
+   the same code, not bit-identical output.
+5. **It does not import sessions from the upstream Pi agent.** See [sessions.md](sessions.md).
+
+## Verification status
+
+- Exercised on Windows: install into a separate prefix, `--version`, a real prompt with a tool call,
+  a transcript on disk, resume by path after moving the configuration root, and removal by deleting
+  the prefix.
+- The global npm prefix was measured before, during and after an install-and-remove cycle over the
+  whole package tree, and was unchanged.
+- The test suite of this build has known failures inherited from the in-progress migration work. They
+  are tracked, and none of them is newly introduced by this candidate.
+
+## Not claimed
+
+Nothing here is a support contract, a compatibility promise across upstream releases, or a statement
+that every provider and every model in the embedded catalogue works with every account. Provider
+availability and account balance are yours to verify.

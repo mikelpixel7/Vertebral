@@ -23,10 +23,13 @@
 	},
 	"files": [
 		"dist",
-		"docs",
+		"docs/quickstart.md",
+		"docs/sessions.md",
+		"docs/limitations.md",
+		"docs/providers.md",
+		"docs/models.md",
 		"examples",
 		"schemas",
-		"containerization.md",
 		"CHANGELOG.md"
 	],
 	"scripts": {
