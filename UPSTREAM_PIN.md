@@ -82,3 +82,9 @@ One row per edit that is not upstream code. "Candidate upstream" means: it fixes
 - `packages/durable` and `packages/codemode` are imported, never modified, never reimplemented.
 - No new session manager, tool registry, agent loop, mode engine, conversation store, or model client may be written. Those exist.
 - A file that is neither theirs nor the wire has no right to exist here.
+
+## RC2 edit — shipped README (candidate `lite-rc2`)
+
+| File:line | Edit | Why | Candidate upstream |
+|---|---|---|---|
+| `packages/coding-agent/README.md` (whole file) | Replaced upstream's Pi README with a Vertebral README: what this is; install into a disposable prefix with `--prefix`; `.vertebral-cli` data locations; first prompt and print mode; removal by deleting the prefix; a one-line statement that the package shares its name with the harness runtime and must not be installed into the global prefix on a machine that runs Lain or Rook. Upstream content is kept only as clearly marked inherited history; upstream's `npm install -g` line is gone. | The packed package ships `package/README.md` from this file, so **only this file reaches a stranger's hands** — everything we wrote in the repo does not. `lite-rc1`'s artifact told the reader to `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` (line 40), which on this machine replaces the runtime that launches Lain and Rook and renames the bins. Raised by Lain from the artifact itself. | **No** — our product identity, and our install hazard |
