@@ -1,7 +1,7 @@
 import type { Usage } from "@earendil-works/pi-ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHarness, type Harness } from "./suite/harness.ts";
-import { assistantMsg, userMsg } from "./utilities.ts";
+import { assistantMsg } from "./utilities.ts";
 
 describe("Branch summary extensions", () => {
 	const harnesses: Harness[] = [];
@@ -24,6 +24,11 @@ describe("Branch summary extensions", () => {
 		const harness = await createHarness({
 			extensionFactories: [
 				(pi) => {
+					pi.on("message_end", (event) =>
+						event.message.role === "assistant"
+							? { message: { ...event.message, usage: assistantMsg("").usage } }
+							: undefined,
+					);
 					pi.on("session_before_tree", () => ({
 						summary: {
 							summary: "Summary provided by extension",
@@ -35,10 +40,15 @@ describe("Branch summary extensions", () => {
 		});
 		harnesses.push(harness);
 
-		const targetId = harness.sessionManager.appendMessage(userMsg("first branch"));
-		harness.sessionManager.appendMessage(assistantMsg("first reply"));
-		harness.sessionManager.appendMessage(userMsg("abandoned branch work"));
-		const sourceId = harness.sessionManager.appendMessage(assistantMsg("abandoned reply"));
+		harness.setResponses([assistantMsg("first reply"), assistantMsg("abandoned reply")]);
+		await harness.session.prompt("first branch");
+		await harness.session.waitForIdle();
+		await harness.session.prompt("abandoned branch work");
+		await harness.session.waitForIdle();
+
+		const { entries } = await harness.session.getSessionEntries();
+		const targetId = entries.find((entry) => entry.type === "message" && entry.message.role === "user")!.id;
+		const sourceId = entries.findLast((entry) => entry.type === "message" && entry.message.role === "assistant")!.id;
 
 		const result = await harness.session.navigateTree(targetId, { summarize: true });
 		const summaryEntry = result.summaryEntry;

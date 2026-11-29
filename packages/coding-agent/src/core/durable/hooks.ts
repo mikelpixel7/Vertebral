@@ -19,6 +19,11 @@ import {
 
 export const HOOKS_BRIDGE_EXTENSION = "pi-coding-agent-hooks";
 
+type AfterResponseResult =
+	| { readonly kind: "overflow"; readonly omit?: { readonly kind: string }; readonly errorMessage?: string }
+	// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing; `undefined` rejects void-returning callbacks
+	| void;
+
 export interface DurableHooksBridge {
 	/** Structured system prompt sections to render into durable SystemEntry patches. */
 	readonly sections: Readonly<Record<string, string>>;
@@ -31,7 +36,7 @@ export interface DurableHooksBridge {
 	/** Run `before_provider_request` extension handlers. */
 	beforeProviderRequest(payload: unknown): Promise<unknown>;
 	/** Observe a terminal provider message before durable commits or classifies it. */
-	afterResponse?(message: AssistantMessage, context: Context): Promise<void> | void;
+	afterResponse?(message: AssistantMessage, context: Context): Promise<AfterResponseResult> | AfterResponseResult;
 	/** Translate the native cut into the coding-agent extension event. */
 	beforeCompact?: CompactionHooks["beforeCompact"];
 	/** Run `tool_call` extension handlers before durable commits tool intent. */
@@ -83,9 +88,7 @@ export function createDurableHooksExtension(bridge: DurableHooksBridge): Extensi
 				beforeProviderRequest: async ({ payload }) => ({
 					payload: await bridge.beforeProviderRequest(payload),
 				}),
-				afterResponse: async (message, _api, context) => {
-					await bridge.afterResponse?.(message, context);
-				},
+				afterResponse: async (message, _api, context) => bridge.afterResponse?.(message, context),
 			}),
 			...(bridge.beforeCompact ? [hook(CompactionTask, { beforeCompact: bridge.beforeCompact })] : []),
 			hook(ToolTask, {

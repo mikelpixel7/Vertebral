@@ -41,7 +41,12 @@ import type {
 } from "./types.ts";
 import { recordUsage } from "./usage.ts";
 
-export type CompactionInput = { reason: CompactionReason; instructions?: string };
+export type CompactionInput = {
+	reason: CompactionReason;
+	instructions?: string;
+	/** Allow summarizing an entire oversized prefix up to a trailing omitted entry when no earlier cut exists. */
+	foldTail?: true;
+};
 
 /** The pinned summarization request. */
 export type SummaryRequest = {
@@ -128,7 +133,9 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 			if (ref === undefined || model === undefined) return failNoModel(runtime, ref, context);
 			const policy = compactionPolicy(settings, ref, agent.compaction);
 			const view = await runtime.context(conversationId, context);
-			const cut = selectCut(view, policy.keepRecentTokens);
+			const cut =
+				selectCut(view, policy.keepRecentTokens) ??
+				(task.input.foldTail === true ? selectFoldTailCut(view, policy.keepRecentTokens) : undefined);
 			if (cut === undefined) return complete(runtime, context);
 			const firstKept = view.entries[cut]!.id;
 			const { reason, instructions } = task.input;
@@ -141,13 +148,18 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 			};
 			let decision:
 				| { readonly kind: "decline" }
-				| { readonly kind: "summary"; readonly summary: string }
+				| { readonly kind: "summary"; readonly summary: string; readonly firstKept?: EntryId }
 				| undefined;
 			await runtime.hooks.each("beforeCompact", async (hook) => {
 				if (decision === undefined) decision = await hook(compaction, runtime, context);
 			});
 			if (decision?.kind === "decline") return complete(runtime, context);
-			if (decision?.kind === "summary") return place(runtime, firstKept, decision.summary, context);
+			if (decision?.kind === "summary") {
+				const requested = decision.firstKept;
+				const kept =
+					requested !== undefined && view.entries.some((entry) => entry.id === requested) ? requested : firstKept;
+				return place(runtime, kept, decision.summary, context);
+			}
 			const request: SummaryRequest = {
 				attempt: 1,
 				model: ref,
@@ -321,6 +333,45 @@ export function selectCut(view: ContextView, keepRecentTokens: number): number |
 	if (cut === undefined) return undefined;
 	for (let index = start; index < cut; index++) if (contributions[index]!.length > 0) return cut;
 	return undefined;
+}
+
+/**
+ * Fallback cut index for hook-requested overflow recovery when a single oversized prompt exceeds `keepRecentTokens`
+ * and is followed by a trailing omitted recovery attempt (so `selectCut` found no earlier candidate to summarize).
+ */
+export function selectFoldTailCut(view: ContextView, keepRecentTokens: number): number | undefined {
+	if (view.head !== undefined) return undefined;
+	const { contributions } = view;
+	let tokens = 0;
+	let lastVisible = -1;
+	for (let index = 0; index < contributions.length; index++) {
+		const messages = contributions[index]!;
+		for (const message of messages) {
+			if (message.role !== "system") {
+				tokens += estimateMessageTokens(message);
+				lastVisible = index;
+			}
+		}
+	}
+	if (lastVisible < 0 || tokens < keepRecentTokens) return undefined;
+	const next = lastVisible + 1;
+	return next < view.entries.length ? next : undefined;
+}
+
+/** Whether `view` has an oversized uncompacted prefix that can be folded once a trailing recovery attempt is appended. */
+export function canFoldOverflowTail(view: ContextView, keepRecentTokens: number): boolean {
+	if (view.head !== undefined) return false;
+	let tokens = 0;
+	let hasVisible = false;
+	for (const messages of view.contributions) {
+		for (const message of messages) {
+			if (message.role !== "system") {
+				tokens += estimateMessageTokens(message);
+				hasVisible = true;
+			}
+		}
+	}
+	return hasVisible && tokens >= keepRecentTokens;
 }
 
 function isCandidate(contributions: ContextView["contributions"], index: number): boolean {

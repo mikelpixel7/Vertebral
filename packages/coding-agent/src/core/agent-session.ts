@@ -647,6 +647,8 @@ export class AgentSession {
 	private _cancelledRetryTaskId: TaskId | undefined;
 	/** Last failed provider response on the durable path, passed as `failed` on the next virtual-model retry. */
 	private _durableFailedResponse: AssistantMessage | undefined;
+	/** Whether recoverable length-stop overflow compaction was already attempted for the current durable turn. */
+	private _durableOverflowAttempted = false;
 	/** Routed thinking level for the in-flight virtual-model request, applied in durable's `afterResponse` hook. */
 	private _pendingRoutedThinkingLevel: ThinkingLevel | undefined;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
@@ -802,6 +804,7 @@ export class AgentSession {
 			if (ended) {
 				this._cancelledRetryTaskId = undefined;
 				this._durableRetryAttempt = 0;
+				this._durableOverflowAttempted = false;
 				this._toolCallGatePassed.clear();
 				this._durableAssistantMessageEndHandled = 0;
 				this._durablePreEmittedAssistantStart = false;
@@ -907,7 +910,12 @@ export class AgentSession {
 		return route;
 	}
 
-	private async _durableAfterResponse(message: AssistantMessage): Promise<void> {
+	private async _durableAfterResponse(message: AssistantMessage): Promise<{
+		readonly kind: "overflow";
+		readonly omit?: { readonly kind: string };
+		readonly errorMessage?: string;
+		// biome-ignore lint/suspicious/noConfusingVoidType: hook may return nothing at all; `undefined` would reject void-returning callbacks
+	} | void> {
 		const routedThinking = this._pendingRoutedThinkingLevel;
 		this._pendingRoutedThinkingLevel = undefined;
 		// Durable stamps the conversation's selected thinkingLevel before `afterResponse`; restore the
@@ -947,6 +955,43 @@ export class AgentSession {
 		}
 		this._durableFailedResponse =
 			message.stopReason === "error" || message.stopReason === "length" ? message : undefined;
+		if (message.stopReason === "stop" || message.stopReason === "toolUse") {
+			this._durableOverflowAttempted = false;
+			return undefined;
+		}
+		if (message.stopReason === "length") {
+			const settings = this.settingsManager.getCompactionSettings(this.model);
+			const messageModel = this._modelForMessage(message);
+			if (settings.enabled && messageModel && isRecoverableLength(message, messageModel.maxTokens)) {
+				if (this._durableOverflowAttempted) {
+					await Promise.all(this._durableCompactionEvents);
+					const errorMessage = "Truncated response recovery failed after one compact-and-retry attempt.";
+					this._emit({
+						type: "compaction_end",
+						reason: "overflow",
+						result: undefined,
+						aborted: false,
+						willRetry: false,
+						errorMessage,
+					});
+					await this._emitSessionCompactFailed({
+						reason: "overflow",
+						errorMessage,
+						aborted: false,
+						willRetry: false,
+						fromExtension: false,
+					});
+					return undefined;
+				}
+				this._durableOverflowAttempted = true;
+				return {
+					kind: "overflow",
+					omit: { kind: CONTEXT_EDIT_ENTRY_KIND },
+					errorMessage: "Truncated response recovery failed",
+				};
+			}
+		}
+		return undefined;
 	}
 
 	private async _durableBeforeRequest(messages: readonly Message[], _context: Context): Promise<readonly Message[]> {
@@ -4360,11 +4405,16 @@ export class AgentSession {
 		}
 		if (!result?.compaction) return undefined;
 		plan.provided = result.compaction;
-		if (result.compaction.firstKeptEntryId !== preparation.firstKeptEntryId) {
+		const parsedFirstKept = this._historyIds().parse(result.compaction.firstKeptEntryId);
+		if (parsedFirstKept === undefined) {
 			plan.declined = new Error("Durable compaction does not support changing the first kept entry");
 			return { kind: "decline" };
 		}
-		return { kind: "summary", summary: result.compaction.summary };
+		return {
+			kind: "summary",
+			summary: result.compaction.summary,
+			...(parsedFirstKept !== cut.firstKept ? { firstKept: parsedFirstKept } : {}),
+		};
 	}
 
 	private async _finishDurableCompaction(
@@ -6202,6 +6252,23 @@ export class AgentSession {
 						},
 						ctx,
 					);
+					if (summaryUsage) {
+						const recorded = copyJson(summaryUsage, {
+							omitUndefinedProperties: true,
+						}) as JsonRepresentation<Usage>;
+						await child.commit(async (tx) => {
+							const doc = await tx.doc(UsageDoc, child.id);
+							if (fromExtension || !this.model) {
+								const key = "coding-agent.session_before_tree";
+								const previous = doc.tools[key];
+								doc.tools[key] = previous ? combineUsage(previous, summaryUsage) : recorded;
+							} else {
+								const key = `${this.model.provider}/${this.model.id}`;
+								const previous = doc.models[key];
+								doc.models[key] = previous ? combineUsage(previous, summaryUsage) : recorded;
+							}
+						}, ctx);
+					}
 					const record = (await child.entries({}, 1, undefined, ctx)).items[0]!;
 					summaryEntry = {
 						type: "branch_summary",
@@ -6343,7 +6410,12 @@ export class AgentSession {
 				}
 			cursor = page.next;
 		} while (cursor !== undefined);
-		const { input, output, cacheRead, cacheWrite, cost } = this.getUsageTotals();
+		const usage = await host.harness.usage(BACKGROUND_CONTEXT);
+		const totals = createUsageTotals();
+		for (const bucket of [usage.models, usage.tools]) {
+			for (const used of Object.values(bucket)) addUsageToTotals(totals, used);
+		}
+		const { input, output, cacheRead, cacheWrite, cost } = totals;
 		return {
 			sessionFile: this.sessionFile,
 			sessionId: this.sessionId,
@@ -6453,6 +6525,10 @@ export class AgentSession {
 				(message): message is AssistantMessage =>
 					message.role === "assistant" && calculateContextTokens(message.usage) > 0,
 			);
+		// After compaction, retained pre-compaction assistant usage is stale; context tokens stay unknown until a new response.
+		if (measured === undefined && view.head !== undefined && DurableCompactionEntry.is(view.head)) {
+			return { tokens: null, contextWindow, percent: null };
+		}
 		const from = measured === undefined ? 0 : view.messages.lastIndexOf(measured) + 1;
 		const tokens = view.messages
 			.slice(from)

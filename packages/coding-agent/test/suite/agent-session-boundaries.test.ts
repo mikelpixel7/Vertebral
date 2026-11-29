@@ -629,13 +629,25 @@ describe("AgentSession actionable boundaries", () => {
 	});
 
 	it("does not treat retained pre-compaction assistant usage as post-compaction usage", async () => {
-		const harness = await createHarness();
+		const harness = await createHarness({
+			settings: { compaction: { keepRecentTokens: 1 } },
+			extensionFactories: [
+				(pi) => {
+					pi.on("session_before_compact", ({ preparation: { firstKeptEntryId, tokensBefore } }) => ({
+						compaction: { summary: "summary", firstKeptEntryId, tokensBefore },
+					}));
+				},
+			],
+		});
 		harnesses.push(harness);
 		const retained = fauxAssistantMessage("retained");
 		retained.usage = { ...retained.usage, input: 10_000, totalTokens: 10_001 };
-		const retainedId = harness.sessionManager.appendMessage(retained);
-		harness.sessionManager.appendCompaction("summary", retainedId, 10_001);
-		harness.session.refreshContext();
+		harness.setResponses([fauxAssistantMessage("earlier"), retained]);
+		await harness.session.prompt("earlier prompt");
+		await harness.session.waitForIdle();
+		await harness.session.prompt("retained prompt");
+		await harness.session.waitForIdle();
+		await harness.session.compact();
 
 		expect((await harness.session.getContextUsage())?.tokens).toBeNull();
 	});

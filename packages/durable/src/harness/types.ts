@@ -1112,8 +1112,17 @@ export interface GenerationHooks {
 		api: HookApi,
 		context: Context,
 	): HookResult<{ readonly payload: unknown }>;
-	/** Every terminal provider message, before classification. */
-	afterResponse(message: AssistantMessage, api: HookApi, context: Context): void | Promise<void>;
+	/** Every terminal provider message, before classification. May optionally classify a response as overflow recovery. */
+	afterResponse(
+		message: AssistantMessage,
+		api: HookApi,
+		context: Context,
+	): HookResult<{
+		readonly kind: "overflow";
+		readonly omit?: { readonly kind: string };
+		readonly errorMessage?: string;
+		// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing
+	} | void>;
 	/**
 	 * A final answer; the first result wins. Kind `continue` appends a user message and continues the run. `tasks` decide
 	 * whether the answer stands (spec suspendable §6): the answer is appended, the run's inputs stay open
@@ -1236,5 +1245,8 @@ export interface CompactionHooks {
 		},
 		api: HookApi,
 		context: Context,
-	): HookResult<{ readonly kind: "decline" } | { readonly kind: "summary"; readonly summary: string }>;
+	): HookResult<
+		| { readonly kind: "decline" }
+		| { readonly kind: "summary"; readonly summary: string; readonly firstKept?: EntryId }
+	>;
 }

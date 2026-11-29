@@ -62,3 +62,17 @@ We do **not** depend on their published npm packages. All `@earendil-works/*` co
 - `packages/durable` and `packages/codemode` are imported, never modified, never reimplemented.
 - No new session manager, tool registry, agent loop, mode engine, conversation store, or model client may be written. Those exist.
 - A file that is neither theirs nor the wire has no right to exist here.
+
+## Local divergences — P8a-J2c compile gate (branch `feat/agent-session-durable-flip`, HEAD `227fd645a`)
+
+Patch `09_output/2A-P8A-J-LONGTAIL/A8J_UNVERIFIED.patch` plus one type-level fix. Rows below are the whole recorded divergence under `packages/durable`; everything else there is still their code.
+
+| file:line | what | why (compiler error) | candidate upstream |
+| --- | --- | --- | --- |
+| `packages/durable/src/harness/compaction.ts:158-162` | hoisted the hook-requested `firstKept` into `const requested` inside the narrowed `kind: "summary"` branch, then used `requested` in the `.some()` predicate | `TS2339: Property 'firstKept' does not exist on type '{ kind: "decline" } \| { kind: "summary"; summary: string; firstKept?: EntryId }'` — control-flow narrowing of the reassigned `let decision` is not carried into the arrow-function callback; `decision!.firstKept` only removed `undefined`, not the `decline` variant | no — compile-only narrowing fix, no API or behaviour change |
+| `packages/durable/src/harness/compaction.ts:44-50` | added optional `foldTail?: true` to `CompactionInput` | patch content (overflow fold-tail recovery), not a compiler fix | yes — generic gap: no cut exists when a single oversized prompt fills the window |
+| `packages/durable/src/harness/compaction.ts:136-138,344-380` | `selectCut` falls back to `selectFoldTailCut`; new exported `selectFoldTailCut` and `canFoldOverflowTail` | patch content (overflow fold-tail recovery) | yes — same generic gap |
+| `packages/durable/src/harness/compaction.ts:151,162-165` | hook `summary` decision may carry `firstKept?: EntryId`, validated against the view | patch content (hook-requested first-kept) | yes — `beforeCompact` hook cannot currently move the cut |
+| `packages/durable/src/harness/generation.ts:34,863-920,962-1005` | `afterResponse` results collected; hook-declared overflow drives compact-and-retry (with optional omit edit) or an omitted answer | patch content (declared overflow recovery) | yes — hook has no way to tell the loop "this was a truncated response" |
+| `packages/durable/src/harness/types.ts:1116-1122` | `GenerationHooks.afterResponse` returns `HookResult<{ kind: "overflow"; omit?; errorMessage? } \| void>` | patch content (declared overflow recovery) | yes |
+| `packages/durable/src/harness/types.ts:1243-1246` | `CompactionHooks.beforeCompact` `summary` result may carry `firstKept?: EntryId` | patch content (hook-requested first-kept) | yes |

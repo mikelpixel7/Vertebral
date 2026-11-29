@@ -641,12 +641,17 @@ describe("AgentSessionRuntime characterization", () => {
 			agentDir: tempDir,
 			sessionManager: SessionManager.create(secondDir),
 		});
-		cleanups.push(async () => {
+		let otherDisposed = false;
+		const disposeOther = async () => {
+			if (otherDisposed) return;
+			otherDisposed = true;
 			await otherRuntime.dispose();
-		});
+		};
+		cleanups.push(disposeOther);
 		await otherRuntime.session.prompt("other");
 		await otherRuntime.session.waitForIdle();
 		const otherSessionFile = otherRuntime.session.sessionFile!;
+		await disposeOther();
 
 		await runtime.switchSession(otherSessionFile);
 
@@ -715,14 +720,19 @@ describe("AgentSessionRuntime characterization", () => {
 			agentDir: tempDir,
 			sessionManager: SessionManager.create(otherDir),
 		});
-		cleanups.push(async () => {
+		let otherDisposed = false;
+		const disposeOther = async () => {
+			if (otherDisposed) return;
+			otherDisposed = true;
 			await otherRuntime.dispose();
-		});
+		};
+		cleanups.push(disposeOther);
 		await otherRuntime.session.setModel(faux.getModel("faux-2")!);
 		otherRuntime.session.setThinkingLevel("off");
 		await otherRuntime.session.prompt("hello");
 		await otherRuntime.session.waitForIdle();
 		const targetSessionFile = otherRuntime.session.sessionFile!;
+		await disposeOther();
 
 		await runtime.switchSession(targetSessionFile);
 

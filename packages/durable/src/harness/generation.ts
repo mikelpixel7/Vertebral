@@ -31,7 +31,7 @@ import type {
 	TypedEntry,
 } from "../types.ts";
 import { addTools, agentHooks, sectionExtension } from "./agent.ts";
-import { compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
+import { canFoldOverflowTail, compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
 import { applyBoundary, type Boundary, hasQueuedReset, prepareBoundary, withdrawQueuedInputs } from "./inbox.ts";
 import {
 	cutOffCount,
@@ -860,35 +860,64 @@ async function classify(
 		}, context);
 		return;
 	}
-	await runtime.hooks.each("afterResponse", (hook) => hook(message, runtime, context));
+	let responseDecision:
+		| { readonly kind: "overflow"; readonly omit?: { readonly kind: string }; readonly errorMessage?: string }
+		| undefined;
+	await runtime.hooks.each("afterResponse", async (hook) => {
+		const decision = await hook(message, runtime, context);
+		if (responseDecision === undefined && decision !== undefined) responseDecision = decision;
+	});
 	const calls = message.content.filter((content): content is ToolCall => content.type === "toolCall");
 	if (message.stopReason === "toolUse" && calls.length > 0) {
 		return startToolRound(runtime, request, message, calls, context);
 	}
-	if (message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse") {
+	const hookOverflow = responseDecision?.kind === "overflow";
+	if (
+		!hookOverflow &&
+		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
+	) {
 		return answer(runtime, message, context);
 	}
 	// The retry and compaction policies govern the next attempt, so they are read now rather than pinned at preparation.
 	const settings = runtime.settings;
-	const overflow = message.stopReason === "error" && isContextOverflow(message);
+	const overflow = hookOverflow || (message.stopReason === "error" && isContextOverflow(message));
 	const compaction =
 		overflow && compacted === undefined
 			? compactionPolicy(settings, ref, (await runtime.agent(context)).compaction)
 			: undefined;
 	if (compaction?.enabled === true) {
 		const view = await runtime.context(conversationId, context, { at: cutoff });
-		if (selectCut(view, compaction.keepRecentTokens) !== undefined) {
-			const text = message.errorMessage ?? "Context overflow";
+		const hasCut = selectCut(view, compaction.keepRecentTokens) !== undefined;
+		const foldTail = !hasCut && hookOverflow && canFoldOverflowTail(view, compaction.keepRecentTokens);
+		if (hasCut || foldTail) {
+			const text = responseDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
 			await runtime.commit(async (tx): Promise<Next> => {
 				const live = await tx.doc(LiveDoc, conversationId);
-				await appendAssistant(tx, conversationId, message);
+				const entry = await appendAssistant(tx, conversationId, message);
+				if (responseDecision?.omit !== undefined) {
+					await tx.appendEntry(conversationId, {
+						kind: responseDecision.omit.kind,
+						edits: [{ target: entry.id, action: "omit" }],
+					});
+				}
 				delete live.generation;
-				const child = await createCompaction(tx, conversationId, { reason: "overflow" }, runtime.taskId);
+				const child = await createCompaction(
+					tx,
+					conversationId,
+					{ reason: "overflow", ...(foldTail ? { foldTail: true } : {}) },
+					runtime.taskId,
+				);
 				const checkpoint = { phase: "prepare", attempt, compacted: child, overflow: text } as const;
 				return { status: "waiting", checkpoint, on: [child], policy: "allSettled" };
 			}, context);
 			return;
 		}
+	}
+	if (
+		hookOverflow &&
+		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
+	) {
+		return answer(runtime, message, context, responseDecision?.omit);
 	}
 	const policy = settings.retry;
 	// An overflow is never retried: only a compaction can make the next request fit.
@@ -930,7 +959,12 @@ async function classify(
  * `afterRun` hooks selected the run waits for the tasks they ask for, in `finish` and `drain`, before the final
  * boundary; without, selected user items start the next run now.
  */
-async function answer(runtime: Runtime, message: AssistantMessage, context: Context): Promise<void> {
+async function answer(
+	runtime: Runtime,
+	message: AssistantMessage,
+	context: Context,
+	omit?: { readonly kind: string },
+): Promise<void> {
 	let decided = false;
 	let continuation: UserInput | undefined;
 	const prepared: PreparedTask[] = [];
@@ -948,6 +982,9 @@ async function answer(runtime: Runtime, message: AssistantMessage, context: Cont
 		await runtime.commit(async (tx): Promise<Next> => {
 			const live = await tx.doc(LiveDoc, conversationId);
 			const entry = await appendAssistant(tx, conversationId, message);
+			if (omit !== undefined) {
+				await tx.appendEntry(conversationId, { kind: omit.kind, edits: [{ target: entry.id, action: "omit" }] });
+			}
 			const tasks = await createHookTasks(tx, runtime, prepared);
 			delete live.generation;
 			if (live.run?.taskId === runtime.taskId) live.run.yield = { answer: entry.id, tasks };
@@ -962,6 +999,9 @@ async function answer(runtime: Runtime, message: AssistantMessage, context: Cont
 		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
 		const live = await tx.doc(LiveDoc, conversationId);
 		const entry = await appendAssistant(tx, conversationId, message);
+		if (omit !== undefined) {
+			await tx.appendEntry(conversationId, { kind: omit.kind, edits: [{ target: entry.id, action: "omit" }] });
+		}
 		return concludeAnswer(tx, runtime, live, boundary, entry.id, continuation, afterRun);
 	}, context);
 }
