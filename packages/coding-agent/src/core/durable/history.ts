@@ -6,6 +6,7 @@ import { type CompactionMetadata, readCompactionSummary } from "./compaction.ts"
 import { projectEntryMessages } from "./events.ts";
 
 export const TREE_LABEL_KIND = "coding-agent.tree-label";
+export const CONTEXT_EDIT_ENTRY_KIND = "coding-agent.context-edit";
 
 /** Durable IDs are scoped to their storage, not to the current index or mirror window. */
 export function entryIds(storageId: string) {

@@ -73,6 +73,7 @@ import {
 	type AgentChange,
 	type CompactionHooks,
 	type CompactionReason,
+	type ContextEdit,
 	type Conversation,
 	ConversationBusy,
 	type Cursor,
@@ -85,6 +86,7 @@ import {
 	type LiveState,
 	type CompactionResult as NativeCompactionResult,
 	type RunFailure,
+	SystemEntry,
 	type TaskId,
 	type ToolExecutionResult,
 	type ToolHookCall,
@@ -125,10 +127,12 @@ import {
 	CUSTOM_ENTRY_KIND,
 	type DurableRetryControl,
 	projectEntriesToMessages,
+	projectEntryMessages,
 	publishMirrorAdvance,
 	runTransition,
 } from "./durable/events.ts";
 import {
+	CONTEXT_EDIT_ENTRY_KIND,
 	entryIds,
 	exactEntry,
 	historyEntries,
@@ -1185,7 +1189,7 @@ export class AgentSession {
 					const entryId = this._findPersistedMessageEntryId(result);
 					return entryId ? [entryId] : [];
 				});
-				await this._extensionRunner.emitBoundary(
+				const boundary = await this._extensionRunner.emitBoundary(
 					{
 						type: "turn_end",
 						turnIndex: this._turnIndex,
@@ -1197,6 +1201,9 @@ export class AgentSession {
 					},
 					(entries) => this._buildBoundaryContext(entries, "turn_end"),
 				);
+				if (boundary.valid && boundary.entries.length > 0) {
+					await this._commitDurableContextEdits(boundary.entries);
+				}
 			}
 			this._turnIndex++;
 			return event;
@@ -1760,10 +1767,63 @@ export class AgentSession {
 		return appended;
 	}
 
+	private _durableBranchEntries(): SessionEntry[] {
+		const host = this._durable;
+		if (host && !host.mirror.ended && host.mirror.entries.length > 0) {
+			return historyEntries(this._historyIds(), host.mirror.entries);
+		}
+		return this.sessionManager.getBranch();
+	}
+
+	/** Commit boundary context_edit drafts into durable so omitted/edited entries update model context and usage. */
+	private async _commitDurableContextEdits(drafts: SessionBoundaryDraft[]): Promise<void> {
+		const host = this._durable;
+		if (!host || host.mirror.ended) return;
+		const ids = this._historyIds();
+		const edits: ContextEdit[] = [];
+		for (const draft of drafts) {
+			if (draft.type !== "context_edit") continue;
+			const target = ids.parse(draft.targetId);
+			if (target === undefined) continue;
+			if (draft.replacement === null) {
+				edits.push({ target, action: "omit" });
+				continue;
+			}
+			const entry =
+				host.mirror.entries.find((candidate) => candidate.id === target) ??
+				(await exactEntry(host.conversation, target));
+			const original = entry?.model?.[0];
+			if (!original) continue;
+			if (original.role === "user" || original.role === "assistant" || original.role === "toolResult") {
+				const content =
+					(original.role === "assistant" || original.role === "toolResult") &&
+					typeof draft.replacement.content === "string"
+						? [{ type: "text" as const, text: draft.replacement.content }]
+						: draft.replacement.content;
+				edits.push({
+					target,
+					action: "replace",
+					messages: [{ ...original, content } as Message],
+				});
+			}
+		}
+		if (edits.length === 0) return;
+		await host.conversation.submit(
+			{
+				type: "write",
+				entry: {
+					kind: CONTEXT_EDIT_ENTRY_KIND,
+					edits,
+				},
+			},
+			BACKGROUND_CONTEXT,
+		);
+	}
+
 	private _createBoundaryPreviewManager(drafts: SessionBoundaryDraft[]): SessionManager {
 		const header = this.sessionManager.getHeader();
 		if (!header) throw new Error("Session header is missing");
-		const manager = SessionManager.inMemory(this._cwd, undefined, [header, ...this.sessionManager.getBranch()]);
+		const manager = SessionManager.inMemory(this._cwd, undefined, [header, ...this._durableBranchEntries()]);
 		this._applyBoundaryDrafts(manager, drafts);
 		return manager;
 	}
@@ -1932,6 +1992,17 @@ export class AgentSession {
 	private _findPersistedMessageEntryId(message: AgentMessage): string | undefined {
 		const mapped = this._entryIdsByMessage.get(message);
 		if (mapped) return mapped;
+		const host = this._durable;
+		if (host && !host.mirror.ended) {
+			for (let i = host.mirror.entries.length - 1; i >= 0; i--) {
+				const entry = host.mirror.entries[i]!;
+				if (projectEntryMessages(entry).includes(message)) {
+					const id = this._historyIds().format(entry.id);
+					this._entryIdsByMessage.set(message, id);
+					return id;
+				}
+			}
+		}
 		for (const entry of [...this.sessionManager.getBranch()].reverse()) {
 			if (entry.type === "message" && entry.message === message) return entry.id;
 		}
@@ -4990,10 +5061,32 @@ export class AgentSession {
 			getSessionId: () => sessionManager.getSessionId(),
 			getSessionFile: () => sessionManager.getSessionFile(),
 			getLeafId: () => this.activeLeafId,
-			getLeafEntry: () => sessionManager.getLeafEntry(),
-			getEntry: (id) => sessionManager.getEntry(id),
+			getLeafEntry: () => {
+				const host = this._durable;
+				if (host && !host.mirror.ended && host.mirror.entries.length > 0) {
+					return historyEntries(this._historyIds(), host.mirror.entries).at(-1);
+				}
+				return sessionManager.getLeafEntry();
+			},
+			getEntry: (id) => {
+				const host = this._durable;
+				if (host && !host.mirror.ended && host.mirror.entries.length > 0) {
+					const found = historyEntries(this._historyIds(), host.mirror.entries).find((entry) => entry.id === id);
+					if (found) return found;
+				}
+				return sessionManager.getEntry(id);
+			},
 			getLabel: (id) => sessionManager.getLabel(id),
-			getBranch: (fromId) => sessionManager.getBranch(fromId),
+			getBranch: (fromId) => {
+				const host = this._durable;
+				if (host && !host.mirror.ended && host.mirror.entries.length > 0) {
+					const entries = historyEntries(this._historyIds(), host.mirror.entries);
+					if (fromId === undefined) return entries;
+					const index = entries.findIndex((entry) => entry.id === fromId);
+					if (index >= 0) return entries.slice(0, index + 1);
+				}
+				return sessionManager.getBranch(fromId);
+			},
 			buildContextEntries: () => sessionManager.buildContextEntries(),
 			buildSessionProjection: () => sessionManager.buildSessionProjection(),
 			getHeader: () => sessionManager.getHeader(),
@@ -5966,8 +6059,12 @@ export class AgentSession {
 		const contextWindow = this._limitsModel()?.contextWindow ?? 0;
 		if (contextWindow <= 0) return undefined;
 		const view = await host.conversation.context(BACKGROUND_CONTEXT);
+		// Do not trust assistant usage captured before a compaction head marker or a later context edit.
+		const latestEditId =
+			view.entries.findLast((entry) => !SystemEntry.is(entry) && (entry.edits?.length ?? 0) > 0)?.id ?? -1;
+		const usageAfterId = Math.max(view.head?.id ?? -1, latestEditId);
 		const measured = view.contributions
-			.flatMap((messages, index) => (view.entries[index]!.id > (view.head?.id ?? -1) ? messages : []))
+			.flatMap((messages, index) => (view.entries[index]!.id > usageAfterId ? messages : []))
 			.findLast(
 				(message): message is AssistantMessage =>
 					message.role === "assistant" && calculateContextTokens(message.usage) > 0,
@@ -5989,8 +6086,10 @@ export class AgentSession {
 			if (contextWindow <= 0) return undefined;
 			const entries = this._durable.mirror.entries;
 			const head = entries.findLast((entry) => entry.head !== undefined);
+			const latestEdit = entries.findLast((entry) => !SystemEntry.is(entry) && (entry.edits?.length ?? 0) > 0);
+			const usageAfterId = Math.max(head?.id ?? -1, latestEdit?.id ?? -1);
 			const response = findLatestResponse(
-				entries.filter((entry) => entry.id > (head?.id ?? -1)).flatMap((entry) => entry.model ?? []),
+				entries.filter((entry) => entry.id > usageAfterId).flatMap((entry) => entry.model ?? []),
 			);
 			const tokens = response ? calculateContextTokens(response.usage) || null : null;
 			return { tokens, contextWindow, percent: tokens === null ? null : (tokens / contextWindow) * 100 };
