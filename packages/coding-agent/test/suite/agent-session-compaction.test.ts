@@ -173,7 +173,8 @@ describe("AgentSession compaction characterization", () => {
 		const statsBefore = await harness.session.getSessionStats();
 
 		const result = await harness.session.compact();
-		const compactionEntries = harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction");
+		const { entries } = await harness.session.getSessionEntries();
+		const compactionEntries = entries.filter((entry) => entry.type === "compaction");
 		const estimatedTokensAfter = harness.session.messages.reduce((sum, message) => sum + estimateTokens(message), 0);
 
 		expect(result.summary).toBe("summary from extension");
@@ -192,6 +193,32 @@ describe("AgentSession compaction characterization", () => {
 		expect(statsAfter.cost).toBe(statsBefore.cost + summaryUsage.cost.total);
 		expect(harness.session.messages[0]?.role).toBe("system");
 		expect(harness.session.messages[1]?.role).toBe("compactionSummary");
+	});
+
+	it("accounts for each committed extension compaction without a summarizer call", async () => {
+		const usage = createUsage(10);
+		const harness = await createHarness({
+			extensionFactories: [
+				(pi) => {
+					pi.on("session_before_compact", ({ preparation: { firstKeptEntryId, tokensBefore } }) => ({
+						compaction: { summary: "from hook", firstKeptEntryId, tokensBefore, usage },
+					}));
+				},
+			],
+		});
+		harnesses.push(harness);
+		for (let i = 0; i < 2; i++) {
+			await seedDurableCompactableSession(harness);
+			const before = harness.session.getUsageTotals();
+			await harness.session.compact();
+			expect(harness.session.getUsageTotals().input).toBe(before.input + usage.input);
+		}
+		const { entries } = await harness.session.getSessionEntries();
+		expect(entries.filter((entry) => entry.type === "compaction").map((entry) => entry.usage)).toEqual([
+			usage,
+			usage,
+		]);
+		expect(harness.faux.state.callCount).toBe(0);
 	});
 
 	it("checkpoints the replayed system state and folds summarized and retained system patches into it", async () => {

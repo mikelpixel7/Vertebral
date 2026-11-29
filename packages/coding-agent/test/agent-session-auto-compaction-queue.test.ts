@@ -130,6 +130,8 @@ describe("AgentSession auto-compaction queue resume", () => {
 		await expect(runAutoCompaction("threshold", false)).resolves.toBe(true);
 
 		expect(continueSpy).not.toHaveBeenCalled();
+		expect(sessionManager.getEntries().filter((entry) => entry.type === "compaction")).toHaveLength(1);
+		expect(session.agent.hasQueuedMessages()).toBe(true);
 	});
 
 	it("should not compact repeatedly after overflow recovery already attempted", async () => {

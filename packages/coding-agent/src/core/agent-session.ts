@@ -89,6 +89,7 @@ import {
 	type ToolExecutionResult,
 	type ToolHookCall,
 	type ToolRegistration,
+	UsageDoc,
 	UserEntry,
 } from "@earendil-works/pi-durable";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
@@ -3804,22 +3805,33 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		const ids = this._historyIds();
 		const firstKeptEntryId = ids.format(marker.firstKept);
-		if (reason === "manual" && plan.usage) {
-			// The native ledger already counts this call; this document only annotates the committed marker.
+		const usage = plan.provided ? plan.provided.usage : plan.usage;
+		const tokensBefore = plan.provided?.tokensBefore ?? plan.tokensBefore;
+		if (reason === "manual" && usage) {
 			const metadata = {
-				usage: copyJson(plan.usage, { omitUndefinedProperties: true }) as JsonRepresentation<Usage>,
-				tokensBefore: plan.tokensBefore,
+				usage: copyJson(usage, { omitUndefinedProperties: true }) as JsonRepresentation<Usage>,
+				tokensBefore,
 			};
 			await host.conversation.commit(async (tx) => {
-				(await tx.doc(ManualCompactionMetadata)).entries[marker.entry.id] = metadata;
+				const { entries } = await tx.doc(ManualCompactionMetadata);
+				if (Object.hasOwn(entries, marker.entry.id)) return;
+				entries[marker.entry.id] = metadata;
+				// Native calls are already counted. Hook summaries have no model identity, so count their
+				// reported usage once under the hook name in the unattributed (tools/summaries) bucket.
+				if (plan.provided) {
+					const { tools } = await tx.doc(UsageDoc, host.conversation.id);
+					const key = "coding-agent.session_before_compact";
+					const previous = tools[key];
+					tools[key] = previous ? combineUsage(previous, usage) : metadata.usage;
+				}
 			}, BACKGROUND_CONTEXT);
 		}
 		const result: CompactionResult = {
-			usage: plan.usage,
 			...plan.provided,
+			usage,
 			summary: marker.summary,
 			firstKeptEntryId,
-			tokensBefore: plan.provided?.tokensBefore ?? plan.tokensBefore,
+			tokensBefore,
 			estimatedTokensAfter: this.messages.reduce((sum, message) => sum + estimateTokens(message), 0),
 		};
 		const fromExtension = plan.provided !== undefined;
@@ -4432,9 +4444,9 @@ export class AgentSession {
 
 			if (willRetry) return true;
 
-			// Auto-compaction can complete while follow-up/steering/custom messages are waiting.
-			// Continue once so queued messages are delivered.
-			return this.pendingMessageCount > 0;
+			// The legacy caller must resume for items queued directly on Agent. Durable generations
+			// instead consume their own inbox; never count or drain the legacy queue for them.
+			return this._durable ? this.pendingMessageCount > 0 : this.agent.hasQueuedMessages();
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "compaction failed";
 			const aborted = abortController?.signal.aborted === true || cancelledByExtension;
