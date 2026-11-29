@@ -7,7 +7,15 @@ import {
 	TuiMainScreen,
 } from "@earendil-works/pi-tui";
 import { existsSync } from "fs";
-import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir, getSettingsPath, PACKAGE_NAME } from "../config.ts";
+import {
+	APP_NAME,
+	CONFIG_DIR_NAME,
+	ENV_AGENT_DIR,
+	getAgentDir,
+	getSettingsPath,
+	PACKAGE_NAME,
+	readAppEnv,
+} from "../config.ts";
 import { areExperimentalFeaturesEnabled } from "../core/experimental.ts";
 import { KeybindingsManager } from "../core/keybindings.ts";
 import { DefaultPackageManager, type ResolvedResource } from "../core/package-manager.ts";
@@ -36,8 +44,11 @@ import { requestTerminalColors } from "../modes/interactive/theme/theme-controll
 import { flushStdout } from "../utils/flush-stdout.ts";
 
 const OFFICIAL_PACKAGE_NAME = "@earendil-works/pi-coding-agent";
-const OFFICIAL_APP_NAME = "pi";
-const OFFICIAL_CONFIG_DIR_NAME = ".pi";
+// This distribution is first-party to itself. A rebranded fork matches no entry here and therefore keeps its
+// own onboarding instead of inheriting ours; a fork that wants this onboarding adds its identity below.
+const FIRST_PARTY_IDENTITIES: readonly DistributionMetadata[] = [
+	{ packageName: OFFICIAL_PACKAGE_NAME, appName: "vertebral", configDirName: ".vertebral-cli" },
+];
 
 interface DistributionMetadata {
 	packageName: string;
@@ -46,10 +57,11 @@ interface DistributionMetadata {
 }
 
 function isOfficialDistribution({ packageName, appName, configDirName }: DistributionMetadata): boolean {
-	return (
-		packageName === OFFICIAL_PACKAGE_NAME &&
-		appName === OFFICIAL_APP_NAME &&
-		configDirName === OFFICIAL_CONFIG_DIR_NAME
+	return FIRST_PARTY_IDENTITIES.some(
+		(identity) =>
+			identity.packageName === packageName &&
+			identity.appName === appName &&
+			identity.configDirName === configDirName,
 	);
 }
 
@@ -161,7 +173,7 @@ export function shouldRunFirstTimeSetup(settingsPath: string = getSettingsPath()
 	if (!areExperimentalFeaturesEnabled()) {
 		return false;
 	}
-	if (process.env[ENV_AGENT_DIR]) {
+	if (readAppEnv(ENV_AGENT_DIR)) {
 		return false;
 	}
 	return !existsSync(settingsPath);

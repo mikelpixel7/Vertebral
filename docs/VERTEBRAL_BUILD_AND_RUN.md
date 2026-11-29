@@ -94,7 +94,7 @@ cd packages/coding-agent && PI_OFFLINE=1 npx vitest --run
 
 ## 5a. Installing Vertebral for a user (verified 2026-11-29)
 
-The installed binary is **`pi`**. `vertebral` is only a root `npm run` script; do not expect a `vertebral` executable.
+The installed binary is **`vertebral`**. The npm package is still `@earendil-works/pi-coding-agent` (not renamed in this release), so the install and uninstall commands name the package, not the binary.
 
 The repository is private, so an install from the Git URL needs a GitHub token. The path verified end to end is a packed tarball.
 
@@ -107,18 +107,35 @@ npm pack
 
 # 2. install globally (add --prefix <dir> to install somewhere you control)
 npm install -g ./earendil-works-pi-coding-agent-1.7.0.tgz
-pi --version            # 1.7.0
+vertebral --version        # 1.7.0
 
 # 3. first run: log in, then give it a task
-pi                      # inside: /login, then ask it to run a command
+vertebral               # inside: /login, then ask it to run a command
 # or non-interactive:
-pi -p --provider <provider> --model <model> "run the tests and fix the failures"
+vertebral -p --provider <provider> --model <model> "run the tests and fix the failures"
 
 # 4. uninstall
 npm uninstall -g @earendil-works/pi-coding-agent
 ```
 
-Verified 2026-11-29 on Windows with a clean `HOME`: pack 7.8 MB, install 126 packages in 16 s, `pi --version` -> `1.7.0`, one non-interactive prompt that executed a real bash tool call (output matched the value generated at invocation), one session file written, `npm uninstall -g` in 2 s with the binaries removed. On Windows the binaries land at `<prefix>\pi.cmd`, not `<prefix>\bin`.
+Verified 2026-11-29 on Windows with a clean `HOME`: pack 7.8 MB, install 126 packages in 16 s, `vertebral --version` -> `1.7.0`, one non-interactive prompt that executed a real bash tool call (output matched the value generated at invocation), one session file written, `npm uninstall -g` in 2 s with the binaries removed. On Windows the binaries land at `<prefix>\vertebral.cmd`, not `<prefix>\bin`.
+
+### Checking that history is really on disk
+
+Print mode prints `Session: <path>` on stderr. Prove persistence by **relocation**, not by asking the model to recall (recall can come from memory):
+
+```bash
+HOME=/tmp/vhome vertebral -p --provider <p> --model <m> "The codeword is PAPAYA-9. Reply OK only."
+mv /tmp/vhome/.vertebral-cli/agent /tmp/moved-agent
+mkdir -p /tmp/vhome/.vertebral-cli/agent && cp <models.json> /tmp/vhome/.vertebral-cli/agent/
+cd /tmp && HOME=/tmp/vhome vertebral -p --session /tmp/moved-agent/sessions/<encoded-cwd>/<file>.jsonl \
+  --provider <p> --model <m> "What is the codeword? Reply with only it."
+# -> PAPAYA-9, read from the moved file with a different working directory
+```
+
+The transcript lives at `<agent dir>/sessions/<encoded-cwd>/<timestamp>_<session-id>.jsonl` and is the only record of the conversation. `<agent dir>/durable/` holds session structure and tool/codemode documents, not message history.
+
+Vertebral is its own agent: it authenticates itself, keeps its state in `~/.vertebral-cli/agent`, and does **not** import sessions from `pi` (or any other agent) — the existing `~/.pi` sessions stay where they are and are not readable from Vertebral. The old `PI_CODING_AGENT_DIR` and `PI_CODING_AGENT_SESSION_DIR` variables still work as fallbacks.
 
 Credentials are never stored in the repository. Supply a provider key through environment variables, or run `/login` to connect a subscription or API key. With no credentials configured the CLI exits non-zero with `No models available. Use /login to log into a provider via OAuth or API key.`
 

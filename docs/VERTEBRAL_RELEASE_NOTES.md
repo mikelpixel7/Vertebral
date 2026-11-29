@@ -45,7 +45,21 @@ packages/ai/test/baseten-models.test.ts(18,30): error TS2345: Argument of type '
 - `EBADENGINE` on `apps/p3` (`node >= 26.3.1` vs the documented `>= 22.19.0` floor).
 - `Unknown project config "min-release-age-exclude"` from `.npmrc` under npm 11.x.
 
+## History and persistence, plainly
+
+- A session's conversation is stored in **one** transcript: `<agent dir>/sessions/<encoded-cwd>/<timestamp>_<session-id>.jsonl`. Written once as a user message, it is the only record of the conversation.
+- Print mode (`-p`) prints `Session: <path>` on **stderr** so the transcript is never invisible; stdout stays parseable for scripts.
+- `<agent dir>/durable/` holds the session's durable structure (conversation record, tool/codemode documents) and **not** message history. Nothing in this release reads conversation history from it, so do not expect it to replay a conversation.
+- Persistence is proven by relocation, not recall: move the agent directory, change the working directory, and open the transcript from the new location. `test/session-relocation.test.ts` does exactly that, and fails if `SessionManager._persist` stops writing.
+
 ## Release status
 
 - Not released, not published, and not accepted. Final acceptance requires Angel's verification against the chosen release tree (Gate A / Gate B).
 - P10 package-level bin/config rebranding (`packages/coding-agent/package.json` `bin.vertebral` + `piConfig` + `install-lock` regeneration + `U7-FLIP` / `U7-P10` tests) is tracked outside these docs and must land with its paired test and lockfile updates.
+
+## Naming, plainly
+
+- The installed command is **`vertebral`**; the npm package is still **`@earendil-works/pi-coding-agent`**. This release does not rename the package, so `npm uninstall -g` names the package while you run the binary.
+- Uninstalling removes the binaries and dependencies but can leave an empty `node_modules/@earendil-works` scope directory behind. It is empty and harmless; delete it if you like a tidy prefix.
+- Vertebral is its own agent with its own auth and its own directory (`~/.vertebral-cli/agent`). Sessions written by `pi`, or by any earlier build, are **not importable**.
+- There is no `pi` binary in this release, so a script that invokes `pi` must be updated to `vertebral`. The pre-rename `PI_*` environment variables are still honoured as fallbacks.

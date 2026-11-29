@@ -601,14 +601,29 @@ try {
 
 const piConfigName: string | undefined = pkg.piConfig?.name;
 export const PACKAGE_NAME: string = pkg.name || "@earendil-works/pi-coding-agent";
-export const APP_NAME: string = piConfigName || "pi";
+export const APP_NAME: string = piConfigName || "vertebral";
 export const APP_TITLE: string = piConfigName ? APP_NAME : "π";
-export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".pi";
+export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".vertebral-cli";
 export const VERSION: string = pkg.version || "0.0.0";
 
 // e.g., PI_CODING_AGENT_DIR or TAU_CODING_AGENT_DIR
 export const ENV_AGENT_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_DIR`;
 export const ENV_SESSION_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_SESSION_DIR`;
+
+// The previous release shipped as `pi` and read PI_-prefixed variables. Read those as a fallback so an
+// existing install keeps its profile after the rename instead of silently starting on a fresh one.
+const LEGACY_ENV_AGENT_DIR = "PI_CODING_AGENT_DIR";
+const LEGACY_ENV_SESSION_DIR = "PI_CODING_AGENT_SESSION_DIR";
+
+/** Read an app-namespaced environment variable, falling back to the pre-rename PI_ name. */
+export function readAppEnv(name: string): string | undefined {
+	const current = process.env[name];
+	if (current !== undefined) return current;
+	if (name === ENV_AGENT_DIR && ENV_AGENT_DIR !== LEGACY_ENV_AGENT_DIR) return process.env[LEGACY_ENV_AGENT_DIR];
+	if (name === ENV_SESSION_DIR && ENV_SESSION_DIR !== LEGACY_ENV_SESSION_DIR)
+		return process.env[LEGACY_ENV_SESSION_DIR];
+	return undefined;
+}
 
 export function expandTildePath(path: string): string {
 	return normalizePath(path);
@@ -623,26 +638,26 @@ export function getShareViewerUrl(gistId: string): string {
 }
 
 // =============================================================================
-// User Config Paths (~/.pi/agent/*)
+// User Config Paths (~/.vertebral-cli/agent/*)
 // Read these when needed, never into a module-level constant. main() applies --agent-dir by setting
-// PI_CODING_AGENT_DIR after every module has loaded, so a value cached at load silently keeps ~/.pi/agent with the
+// PI_CODING_AGENT_DIR after every module has loaded, so a value cached at load silently keeps the default agent directory with the
 // flag, and pi mixes two profiles (for example credentials from the wrong auth.json). With the variable set before
 // pi starts it works, so tests that only set the variable do not catch it.
 // =============================================================================
 
 /**
- * Get the agent config directory (e.g., ~/.pi/agent/). `--agent-dir` sets PI_CODING_AGENT_DIR at startup, so this
+ * Get the agent config directory (e.g., ~/.vertebral-cli/agent/). `--agent-dir` sets PI_CODING_AGENT_DIR at startup, so this
  * reads both. Do not cache the result at module load (see above).
  */
 export function getAgentDir(): string {
-	const envDir = process.env[ENV_AGENT_DIR];
+	const envDir = readAppEnv(ENV_AGENT_DIR);
 	if (envDir) {
 		return expandTildePath(envDir);
 	}
 	return getHomeAgentDir();
 }
 
-/** True unless `--agent-dir` or PI_CODING_AGENT_DIR moved the agent config directory away from ~/.pi/agent/ */
+/** True unless `--agent-dir` or the agent-dir environment variable moved the directory away from the default. */
 export function usesDefaultAgentDir(): boolean {
 	return pathsEqual(getAgentDir(), getHomeAgentDir());
 }
