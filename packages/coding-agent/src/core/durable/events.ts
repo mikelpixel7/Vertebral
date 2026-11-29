@@ -230,6 +230,7 @@ export function publishMirrorAdvance(
 	emit: AgentSessionEventListener,
 	queues: Pick<Extract<AgentSessionEvent, { type: "queue_update" }>, "steering" | "followUp">,
 	retry?: DurableRetryControl,
+	liveAssistantStarted = false,
 ) {
 	const { previous, current } = update;
 	const before = live(previous);
@@ -246,13 +247,20 @@ export function publishMirrorAdvance(
 	const partial = after?.generation?.message;
 	const added = current.entries.filter(({ id }) => id > previousId);
 	const nextFirst = replaced ? after?.run?.first : undefined;
-	const publish = (entries: typeof added, activePartial: AssistantMessage | undefined) => {
+	const publish = (
+		entries: typeof added,
+		activePartial: AssistantMessage | undefined,
+		preStartedAssistant: boolean,
+	) => {
+		let consumedPreStart = false;
 		for (const entry of entries) {
 			for (const message of projectEntryMessages(entry)) {
 				// User bash results never emit message events; the caller of executeBash presents them.
 				if (message.role === "bashExecution") continue;
-				if (message.role === "assistant" && activePartial === undefined) emit({ type: "turn_start" });
-				if (message.role !== "assistant" || activePartial === undefined) emit({ type: "message_start", message });
+				const assistantAlreadyStarted = activePartial !== undefined || (preStartedAssistant && !consumedPreStart);
+				if (message.role === "assistant") consumedPreStart = true;
+				if (message.role === "assistant" && !assistantAlreadyStarted) emit({ type: "turn_start" });
+				if (message.role !== "assistant" || !assistantAlreadyStarted) emit({ type: "message_start", message });
 				emit({ type: "message_end", message });
 				if (message.role === "assistant" && message.stopReason !== "error" && retry && retry.activeAttempt > 0) {
 					const attempt = retry.activeAttempt;
@@ -265,7 +273,11 @@ export function publishMirrorAdvance(
 			}
 		}
 	};
-	publish(nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst), previousPartial);
+	publish(
+		nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst),
+		previousPartial,
+		liveAssistantStarted,
+	);
 
 	const calls = current.entries
 		.flatMap((entry) => entry.model ?? [])
@@ -325,6 +337,7 @@ export function publishMirrorAdvance(
 			});
 	}
 
+	if (ended && !replaced) emit({ type: "conversation_update" });
 	if (ended) publishRunEnd(update, emit, retry);
 	const retryState =
 		!ended &&
@@ -352,9 +365,10 @@ export function publishMirrorAdvance(
 		publish(
 			added.filter(({ id }) => id >= nextFirst!),
 			undefined,
+			false,
 		);
 	}
-	if (partial && partial !== previousPartial) {
+	if (partial && partial !== previousPartial && !liveAssistantStarted) {
 		if (!previousPartial || replaced) {
 			emit({ type: "turn_start" });
 			emit({ type: "message_start", message: partial });
@@ -377,7 +391,7 @@ export function publishMirrorAdvance(
 		}
 		emit({ type: "message_update", message: partial, assistantMessageEvent: updateEvent });
 	}
-	emit({ type: "conversation_update" });
+	if (!ended || replaced) emit({ type: "conversation_update" });
 }
 
 export type DurableRunFailure = RunFailure;

@@ -12,6 +12,7 @@ import { copyJson } from "@earendil-works/chord/json";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	type Api,
+	type AssistantMessageEvent,
 	getCurrentSystemMessage,
 	getSystemMessageText,
 	lazyStream,
@@ -121,6 +122,8 @@ export interface DurableHost {
 	setVirtualModelRouter(router: DurableVirtualModelRouter | undefined, directRouter?: DurableVirtualModelRouter): void;
 	/** Install the standalone completion adapter used by coding-agent compaction. */
 	setCompactionCompletion(complete: Models["completeSimple"]): void;
+	/** Observe raw provider stream events for active generations so live deltas surface before durable's partial interval. */
+	setStreamEventObserver(observer: ((event: AssistantMessageEvent) => void) | undefined): void;
 	/** Resolve durable's ModelRef to the selected model object or the model catalog. */
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
@@ -198,6 +201,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 	let selectedModel: Model<Api> | undefined = options.model;
 	let virtualModelRouter: DurableVirtualModelRouter | undefined;
 	let directVirtualModelRouter: DurableVirtualModelRouter | undefined;
+	let streamEventObserver: ((event: AssistantMessageEvent) => void) | undefined;
 	let completeCompaction: Models["completeSimple"] = (model, context, streamOptions) =>
 		options.modelRuntime.completeSimple(model, context, streamOptions);
 	const resolveModel = (providerId: string, modelId: string): Model<Api> | undefined =>
@@ -240,6 +244,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		stream: (model, context, streamOptions) => options.modelRuntime.stream(model, context, streamOptions),
 		complete: (model, context, streamOptions) => options.modelRuntime.complete(model, context, streamOptions),
 		streamSimple: (model, context, streamOptions) => {
+			const observer = streamEventObserver ? { onEvent: streamEventObserver } : undefined;
 			if (isVirtualModel(model) && virtualModelRouter) {
 				const realVirtual = resolveModel(model.provider, model.id) ?? model;
 				const router = virtualModelRouter;
@@ -253,7 +258,15 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 						const auth = route.model.provider === realVirtual.provider ? { apiKey, headers, env } : {};
 						return options.modelRuntime.streamSimple(route.model, context, { ...rest, ...auth, reasoning });
 					},
-					undefined,
+					observer,
+					streamOptions?.signal,
+				);
+			}
+			if (observer) {
+				return lazyStream(
+					model,
+					async () => options.modelRuntime.streamSimple(model, context, streamOptions),
+					observer,
 					streamOptions?.signal,
 				);
 			}
@@ -339,6 +352,9 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		setCompactionCompletion(complete) {
 			completeCompaction = complete;
 		},
+		setStreamEventObserver(observer) {
+			streamEventObserver = observer;
+		},
 		resolveModel(ref) {
 			return resolveModel(ref.provider, ref.modelId);
 		},
@@ -375,6 +391,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			});
 		},
 		close(): Promise<void> {
+			streamEventObserver = undefined;
 			closing ??= (async () => {
 				await sandbox.close().catch(() => {});
 				await harness.close(BACKGROUND_CONTEXT);

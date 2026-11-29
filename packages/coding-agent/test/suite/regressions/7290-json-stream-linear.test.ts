@@ -18,6 +18,7 @@ describe("regression #7290: JSON event streams stay linear", () => {
 		harness.setResponses([fauxAssistantMessage(text)]);
 
 		await harness.session.prompt("respond");
+		await harness.session.waitForIdle();
 
 		const sessionUpdates = harness.eventsOfType("message_update");
 		for (const update of sessionUpdates) {

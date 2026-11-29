@@ -21,6 +21,7 @@ describe("regression #7925: tool-call metadata is available when streaming start
 		]);
 
 		await harness.session.prompt("write a file");
+		await harness.session.waitForIdle();
 
 		const update = harness
 			.eventsOfType("message_update")

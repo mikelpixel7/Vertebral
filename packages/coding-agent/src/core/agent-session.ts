@@ -35,6 +35,7 @@ import {
 	type ThinkingLevel,
 } from "@earendil-works/pi-agent-core";
 import {
+	type AssistantMessageEvent,
 	contentText,
 	getCurrentSystemMessage,
 	getCurrentTools,
@@ -609,6 +610,8 @@ export class AgentSession {
 	private _durableAssistantMessageEndHandled = 0;
 	/** Whether `afterResponse` already dispatched `turn_start`/`message_start` before a fast response committed. */
 	private _durablePreEmittedAssistantStart = false;
+	/** Whether live provider stream forwarding already emitted `turn_start`/`message_start` for the active generation. */
+	private _durableLiveAssistantActive = false;
 	/** Whether turn 0 `turn_start` extension handlers already ran before durable request preparation. */
 	private _durableTurnStartPreEmitted = false;
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
@@ -732,6 +735,7 @@ export class AgentSession {
 		host.setCompactionCompletion((model, context, options) =>
 			this._completeDurableCompaction(host, model, context, options),
 		);
+		host.setStreamEventObserver((event) => this._handleDurableStreamEvent(event));
 		const retryControl: DurableRetryControl = {
 			getRetryPolicy: () => this.settingsManager.getRetrySettings(),
 			get activeAttempt() {
@@ -765,6 +769,12 @@ export class AgentSession {
 			if (started) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
 			const previous = update.previous?.docs[LiveDoc.definition.kind] as LiveState | undefined;
 			this._publishManualCompactionRetries(previous?.compactions, host.mirror.live?.compactions);
+			const previousId = update.previous?.entries.at(-1)?.id ?? update.previous?.before ?? -1;
+			const committedAssistant = update.current.entries.some(
+				(entry) =>
+					entry.id > previousId && projectEntryMessages(entry).some((message) => message.role === "assistant"),
+			);
+			const liveAssistantStarted = this._durableLiveAssistantActive;
 			publishMirrorAdvance(
 				update,
 				(event) => {
@@ -784,7 +794,11 @@ export class AgentSession {
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 				retryControl,
+				liveAssistantStarted,
 			);
+			if (committedAssistant || ended || host.mirror.live?.generation?.deferred !== undefined) {
+				this._durableLiveAssistantActive = false;
+			}
 			if (ended) {
 				this._cancelledRetryTaskId = undefined;
 				this._durableRetryAttempt = 0;
@@ -795,6 +809,45 @@ export class AgentSession {
 			}
 		});
 		if (host.mirror.live?.run) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
+	}
+
+	/** Forward raw provider stream events for the active durable generation before durable's partial interval fires. */
+	private _handleDurableStreamEvent(event: AssistantMessageEvent): void {
+		if (!this._durable || this._durable.mirror.ended) return;
+		if (this._durableId !== undefined && this._durableId !== this.sessionManager.getSessionId()) return;
+		if (!this.isStreaming) return;
+		switch (event.type) {
+			case "start":
+				if (!this._durableLiveAssistantActive) {
+					this._durableLiveAssistantActive = true;
+					this._dispatchDurableEvent({ type: "turn_start" });
+					this._dispatchDurableEvent({ type: "message_start", message: { ...event.partial } });
+				}
+				return;
+			case "text_start":
+			case "text_delta":
+			case "text_end":
+			case "thinking_start":
+			case "thinking_delta":
+			case "thinking_end":
+			case "toolcall_start":
+			case "toolcall_delta":
+			case "toolcall_end":
+				if (!this._durableLiveAssistantActive) {
+					this._durableLiveAssistantActive = true;
+					this._dispatchDurableEvent({ type: "turn_start" });
+					this._dispatchDurableEvent({ type: "message_start", message: { ...event.partial } });
+				}
+				this._dispatchDurableEvent({
+					type: "message_update",
+					message: { ...event.partial },
+					assistantMessageEvent: event,
+				});
+				return;
+			case "done":
+			case "error":
+				return;
+		}
 	}
 
 	/** Install or update the durable bridge extension carrying hooks, prompt sections, and prepareLoadout wraps. */
@@ -866,7 +919,7 @@ export class AgentSession {
 			await this._durableEventQueue;
 			// Fast responses can finish before durable flushes a partial; emit turn_start/message_start first
 			// so extension handlers and public subscribers observe assistant start before assistant end.
-			if (this._durable?.mirror.live?.generation?.message === undefined) {
+			if (!this._durableLiveAssistantActive && this._durable?.mirror.live?.generation?.message === undefined) {
 				this._dispatchDurableEvent({ type: "turn_start" });
 				this._dispatchDurableEvent({ type: "message_start", message });
 				await this._durableEventQueue;
@@ -2451,6 +2504,7 @@ export class AgentSession {
 
 	/** Disconnect from agent events during disposal. */
 	private _disconnectFromAgent(): void {
+		this._durable?.setStreamEventObserver(undefined);
 		if (this._unsubscribeAgent) {
 			this._unsubscribeAgent();
 			this._unsubscribeAgent = undefined;
@@ -2458,6 +2512,7 @@ export class AgentSession {
 		this._toolCallGatePassed.clear();
 		this._durableAssistantMessageEndHandled = 0;
 		this._durablePreEmittedAssistantStart = false;
+		this._durableLiveAssistantActive = false;
 		this._durableTurnStartPreEmitted = false;
 		this._turnEndBoundaryActive = false;
 		this._isBeforeSettle = false;
@@ -3756,6 +3811,26 @@ export class AgentSession {
 				});
 			});
 			return;
+		}
+		if (this.isStreaming && (options?.deliverAs === "steer" || options?.deliverAs === "followUp")) {
+			const [llmMessage] = convertToLlm([appMessage]);
+			if (llmMessage?.role === "user") {
+				await this._withCurrentDurable(async ({ conversation }) => {
+					await conversation.submit(
+						{
+							type: "input",
+							content: llmMessage.content,
+							whenBusy: options.deliverAs === "steer" ? "steer" : "followUp",
+							entry: {
+								kind: CUSTOM_ENTRY_KIND,
+								data: copyJson(appMessage, { omitUndefinedProperties: true }),
+							},
+						},
+						BACKGROUND_CONTEXT,
+					);
+				});
+				return;
+			}
 		}
 		await this._withCurrentDurable(async ({ conversation }) => {
 			await conversation.submit(
