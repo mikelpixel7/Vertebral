@@ -6,8 +6,10 @@ import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } fro
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import { Agent } from "@earendil-works/pi-agent-core";
+import type { Message } from "@earendil-works/pi-ai";
 import type {
 	FauxModelDefinition,
 	FauxProviderRegistration,
@@ -159,6 +161,8 @@ export interface Harness {
 	setResponses: (responses: FauxResponseStep[]) => void;
 	appendResponses: (responses: FauxResponseStep[]) => void;
 	getPendingResponseCount: () => number;
+	/** Seed history with passive writes, without consuming provider responses or starting a run. */
+	seedMessages: (messages: readonly Message[]) => Promise<void>;
 	events: AgentSessionEvent[];
 	eventsOfType<T extends AgentSessionEvent["type"]>(type: T): Extract<AgentSessionEvent, { type: T }>[];
 	tempDir: string;
@@ -323,6 +327,16 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		setResponses: fauxProvider.setResponses,
 		appendResponses: fauxProvider.appendResponses,
 		getPendingResponseCount: fauxProvider.getPendingResponseCount,
+		async seedMessages(messages) {
+			for (const message of messages) {
+				const submission = await durable.conversation.submit(
+					{ type: "write", entry: { kind: "test.fixture-message", model: [message] } },
+					BACKGROUND_CONTEXT,
+				);
+				const receipt = await submission.wait(BACKGROUND_CONTEXT);
+				if (receipt.status !== "done") throw new Error(`Could not seed history: ${receipt.reason}`);
+			}
+		},
 		events,
 		eventsOfType<T extends AgentSessionEvent["type"]>(type: T) {
 			return events.filter((event): event is Extract<AgentSessionEvent, { type: T }> => event.type === type);

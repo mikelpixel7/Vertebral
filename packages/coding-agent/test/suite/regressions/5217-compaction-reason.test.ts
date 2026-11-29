@@ -1,11 +1,7 @@
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionFactory } from "../../../src/index.ts";
-import { createHarness, type Harness } from "../harness.ts";
-
-type SessionWithCompactionInternals = {
-	_runAutoCompaction: (reason: "overflow" | "threshold", willRetry: boolean) => Promise<boolean>;
-};
+import { createHarness, getMessageText, type Harness } from "../harness.ts";
 
 interface RecordedCompactionEvent {
 	type: "session_before_compact" | "session_compact";
@@ -34,7 +30,8 @@ function recordingExtension(recorded: RecordedCompactionEvent[]): ExtensionFacto
 
 async function createCompactionHarness(recorded: RecordedCompactionEvent[]): Promise<Harness> {
 	const harness = await createHarness({
-		settings: { compaction: { keepRecentTokens: 1 } },
+		models: [{ id: "faux-1", contextWindow: 100_000 }],
+		settings: { compaction: { keepRecentTokens: 1, reserveTokens: 1 } },
 		extensionFactories: [recordingExtension(recorded)],
 	});
 	harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
@@ -45,6 +42,7 @@ async function createCompactionHarness(recorded: RecordedCompactionEvent[]): Pro
 	return harness;
 }
 
+// Regression coverage for #5217.
 describe("issue #5217 compaction reason on extension events", () => {
 	const harnesses: Harness[] = [];
 
@@ -65,15 +63,31 @@ describe("issue #5217 compaction reason on extension events", () => {
 			{ type: "session_before_compact", reason: "manual", willRetry: false },
 			{ type: "session_compact", reason: "manual", willRetry: false },
 		]);
+		harness.setResponses([
+			(context) => {
+				expect(context.messages.map(getMessageText).join("\n")).toContain("summary from extension");
+				return fauxAssistantMessage("answered after manual compaction");
+			},
+		]);
+		await harness.session.prompt("third");
+		await harness.session.waitForIdle();
+		expect(await harness.session.getLastAssistantText()).toBe("answered after manual compaction");
 	});
 
 	it("reports threshold reason for auto-compaction", async () => {
 		const recorded: RecordedCompactionEvent[] = [];
 		const harness = await createCompactionHarness(recorded);
 		harnesses.push(harness);
-		const sessionInternals = harness.session as unknown as SessionWithCompactionInternals;
-
-		await sessionInternals._runAutoCompaction("threshold", false);
+		harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1, reserveTokens: 100_000 } });
+		harness.setResponses([
+			(context) => {
+				expect(context.messages.map(getMessageText).join("\n")).toContain("summary from extension");
+				return fauxAssistantMessage("answered after threshold compaction");
+			},
+		]);
+		await harness.session.prompt("third");
+		await harness.session.waitForIdle();
+		expect(await harness.session.getLastAssistantText()).toBe("answered after threshold compaction");
 
 		expect(recorded).toEqual([
 			{ type: "session_before_compact", reason: "threshold", willRetry: false },
@@ -85,9 +99,16 @@ describe("issue #5217 compaction reason on extension events", () => {
 		const recorded: RecordedCompactionEvent[] = [];
 		const harness = await createCompactionHarness(recorded);
 		harnesses.push(harness);
-		const sessionInternals = harness.session as unknown as SessionWithCompactionInternals;
-
-		await sessionInternals._runAutoCompaction("overflow", true);
+		harness.setResponses([
+			fauxAssistantMessage("", { stopReason: "error", errorMessage: "prompt is too long" }),
+			(context) => {
+				expect(context.messages.map(getMessageText).join("\n")).toContain("summary from extension");
+				return fauxAssistantMessage("answered after overflow");
+			},
+		]);
+		await harness.session.prompt("third");
+		await harness.session.waitForIdle();
+		expect(await harness.session.getLastAssistantText()).toBe("answered after overflow");
 
 		expect(recorded).toEqual([
 			{ type: "session_before_compact", reason: "overflow", willRetry: true },

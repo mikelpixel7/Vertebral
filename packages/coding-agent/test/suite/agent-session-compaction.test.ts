@@ -617,6 +617,7 @@ describe("AgentSession compaction characterization", () => {
 		await harness.session.steer("change direction");
 		releaseCompaction();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(resumedRequest).toContain("change direction");
 		expect(harness.faux.state.callCount).toBe(4);

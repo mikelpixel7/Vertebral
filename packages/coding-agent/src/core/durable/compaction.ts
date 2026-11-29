@@ -1,0 +1,71 @@
+// Adapt durable's chosen range and committed summary to coding-agent's compaction events.
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { contentText } from "@earendil-works/pi-ai";
+import {
+	CompactionEntry,
+	type CompactionHooks,
+	type CompactionResult,
+	type ContextView,
+	type EntryRecord,
+	type SettledTask,
+} from "@earendil-works/pi-durable";
+import { type CompactionPreparation, type CompactionSettings, estimateTokens } from "../compaction/index.ts";
+import { createFileOps, extractFileOpsFromMessage } from "../compaction/utils.ts";
+import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX } from "../messages.ts";
+import { type entryIds, exactEntry } from "./history.ts";
+import type { DurableHost } from "./host.ts";
+
+/** The native marker stores wrapped provider text, not coding-agent's result metadata. */
+export function readCompactionSummary(entry: EntryRecord) {
+	if (!CompactionEntry.is(entry) || entry.head === undefined) return undefined;
+	const message = entry.model?.[0];
+	if (message?.role !== "user") return undefined;
+	const text = contentText(message.content);
+	if (!text.startsWith(COMPACTION_SUMMARY_PREFIX) || !text.endsWith(COMPACTION_SUMMARY_SUFFIX)) return undefined;
+	return { summary: text.slice(COMPACTION_SUMMARY_PREFIX.length, -COMPACTION_SUMMARY_SUFFIX.length), message };
+}
+
+/** Describe the native cut without proposing a second cut on the legacy index. */
+export function durableCompactionPreparation(
+	cut: Parameters<CompactionHooks["beforeCompact"]>[0],
+	view: ContextView,
+	ids: ReturnType<typeof entryIds>,
+	settings: CompactionSettings,
+): CompactionPreparation {
+	const previous = view.head && readCompactionSummary(view.head);
+	const fileOps = createFileOps();
+	const messages = cut.messages.filter((message) => message.role !== "system" && message !== previous?.message);
+	for (const message of messages) extractFileOpsFromMessage(message, fileOps);
+	return {
+		firstKeptEntryId: ids.format(cut.firstKept),
+		messagesToSummarize: messages,
+		// Durable summarizes the whole selected prefix in one request, even when it ends inside a turn.
+		turnPrefixMessages: [],
+		isSplitTurn: view.contributions[cut.entries.length]?.[0]?.role === "assistant",
+		tokensBefore: view.messages.reduce((total, message) => total + estimateTokens(message), 0),
+		previousSummary: previous?.summary,
+		fileOps,
+		settings,
+	};
+}
+
+/** Resolve a terminal task to its marker, waiting for admission if it was conversation-owned. */
+export async function committedCompaction(host: DurableHost, receipt: SettledTask<CompactionResult>) {
+	const { outcome } = receipt.state;
+	if (outcome.status === "aborted") throw new Error("Compaction cancelled");
+	if (outcome.status !== "completed") throw new Error(outcome.error?.message ?? outcome.reason);
+	let id = outcome.result.entryId;
+	if (outcome.result.submissionId !== undefined) {
+		const submission = await host.harness.submission(outcome.result.submissionId, BACKGROUND_CONTEXT);
+		const record = await submission?.wait(BACKGROUND_CONTEXT);
+		if (record?.type !== "write" || record.status !== "done") {
+			throw new Error(`Could not place compaction summary: ${record?.reason ?? "missing write submission"}`);
+		}
+		id = record.entry;
+	}
+	if (id === undefined) return undefined;
+	const entry = await exactEntry(host.conversation, id);
+	const parsed = entry && readCompactionSummary(entry);
+	if (!entry || entry.head === undefined || !parsed) throw new Error(`Missing committed compaction ${id}`);
+	return { entry, firstKept: entry.head, ...parsed };
+}

@@ -2,6 +2,8 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import {
+	type CompactionHooks,
+	CompactionTask,
 	defineExtension,
 	type Extension,
 	GenerationTask,
@@ -30,6 +32,8 @@ export interface DurableHooksBridge {
 	beforeProviderRequest(payload: unknown): Promise<unknown>;
 	/** Observe a terminal provider message before durable commits or classifies it. */
 	afterResponse?(message: AssistantMessage, context: Context): Promise<void> | void;
+	/** Translate the native cut into the coding-agent extension event. */
+	beforeCompact?: CompactionHooks["beforeCompact"];
 	/** Run `tool_call` extension handlers before durable commits tool intent. */
 	beforeTool(call: ToolHookCall, context: Context): Promise<{ arguments?: JsonObject; block?: string } | undefined>;
 	/** Run `tool_result` extension handlers and image normalization before durable commits the result. */
@@ -80,6 +84,7 @@ export function createDurableHooksExtension(bridge: DurableHooksBridge): Extensi
 					await bridge.afterResponse?.(message, context);
 				},
 			}),
+			...(bridge.beforeCompact ? [hook(CompactionTask, { beforeCompact: bridge.beforeCompact })] : []),
 			hook(ToolTask, {
 				beforeTool: (call, _api, context) => bridge.beforeTool(call, context),
 				afterTool: (call, result, _api, context) => bridge.afterTool(call, result, context),

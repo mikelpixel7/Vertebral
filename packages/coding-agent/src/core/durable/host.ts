@@ -116,8 +116,8 @@ export interface DurableHost {
 	selectConversation(conversation: Conversation): Promise<void>;
 	/** Record the caller-supplied model object corresponding to durable's configured ModelRef. */
 	setSelectedModel(model: Model<Api> | undefined): void;
-	/** Install the session's virtual-model router for durable generation requests. */
-	setVirtualModelRouter(router: DurableVirtualModelRouter | undefined): void;
+	/** Install the session's virtual-model router for generation and standalone completions. */
+	setVirtualModelRouter(router: DurableVirtualModelRouter | undefined, directRouter?: DurableVirtualModelRouter): void;
 	/** Resolve durable's ModelRef to the selected model object or the model catalog. */
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
@@ -194,6 +194,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 
 	let selectedModel: Model<Api> | undefined = options.model;
 	let virtualModelRouter: DurableVirtualModelRouter | undefined;
+	let directVirtualModelRouter: DurableVirtualModelRouter | undefined;
 	const resolveModel = (providerId: string, modelId: string): Model<Api> | undefined =>
 		selectedModel && selectedModel.provider === providerId && selectedModel.id === modelId
 			? selectedModel
@@ -253,8 +254,24 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			}
 			return options.modelRuntime.streamSimple(model, context, streamOptions);
 		},
-		completeSimple: (model, context, streamOptions) =>
-			options.modelRuntime.completeSimple(model, context, streamOptions),
+		completeSimple: async (model, context, streamOptions) => {
+			if (!isVirtualModel(model) || !directVirtualModelRouter) {
+				return options.modelRuntime.completeSimple(model, context, streamOptions);
+			}
+			const realVirtual = resolveModel(model.provider, model.id) ?? model;
+			const route = await directVirtualModelRouter(realVirtual, context.messages, streamOptions);
+			const { apiKey, headers, env, ...rest } = streamOptions ?? {};
+			const auth = route.model.provider === realVirtual.provider ? { apiKey, headers, env } : {};
+			const maxTokens = rest.maxTokens;
+			return options.modelRuntime.completeSimple(route.model, context, {
+				...rest,
+				...auth,
+				...(maxTokens !== undefined && route.model.maxTokens > 0
+					? { maxTokens: Math.min(maxTokens, route.model.maxTokens) }
+					: {}),
+				reasoning: route.thinkingLevel === "off" ? undefined : route.thinkingLevel,
+			});
+		},
 		streamDeferred: (model, handle, deferredOptions) =>
 			options.modelRuntime.streamDeferred(model, handle, deferredOptions),
 		fetchDeferred: (model, handle, deferredOptions) =>
@@ -310,8 +327,9 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		setSelectedModel(model) {
 			selectedModel = model;
 		},
-		setVirtualModelRouter(router) {
+		setVirtualModelRouter(router, directRouter) {
 			virtualModelRouter = router;
+			directVirtualModelRouter = directRouter;
 		},
 		resolveModel(ref) {
 			return resolveModel(ref.provider, ref.modelId);

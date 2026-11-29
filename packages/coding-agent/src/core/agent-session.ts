@@ -69,13 +69,17 @@ import {
 import { estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
 import {
 	type AgentChange,
+	type CompactionHooks,
+	type CompactionReason,
 	type Conversation,
 	ConversationBusy,
 	type Cursor,
 	type EntryId,
 	type EntryRecord,
+	type HookApi,
 	type InputSubmissionDraft,
 	type JsonObject,
+	type CompactionResult as NativeCompactionResult,
 	type RunFailure,
 	type TaskId,
 	type ToolExecutionResult,
@@ -106,6 +110,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
+import { committedCompaction, durableCompactionPreparation } from "./durable/compaction.ts";
 import {
 	CUSTOM_ENTRY_KIND,
 	type DurableRetryControl,
@@ -462,6 +467,12 @@ function getNextCycleIndex(
 	return direction === "forward" ? (currentIndex + 1) % length : (currentIndex - 1 + length) % length;
 }
 
+interface DurableCompactionPlan {
+	tokensBefore: number;
+	provided?: CompactionResult;
+	declined?: Error;
+}
+
 export class AgentSession {
 	readonly agent: Agent;
 	readonly sessionManager: SessionManager;
@@ -480,6 +491,8 @@ export class AgentSession {
 	// Compaction state
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
+	private readonly _manualCompactionPlans = new Map<TaskId, DurableCompactionPlan>();
+	private readonly _durableCompactionEvents = new Set<Promise<void>>();
 	private _overflowRecoveryAttempted = false;
 
 	// Branch summarization state
@@ -650,8 +663,14 @@ export class AgentSession {
 	}
 
 	private _bindDurableMirror(host: DurableHost): void {
-		host.setVirtualModelRouter((model, messages, options) =>
-			this._routeDurableVirtualModel(model, messages, options),
+		host.setVirtualModelRouter(
+			(model, messages, options) => this._routeDurableVirtualModel(model, messages, options),
+			(model, messages, options) =>
+				this._modelRuntime.resolveModel(model, messages, {
+					reason: "direct",
+					thinkingLevel: options?.reasoning ?? "off",
+					signal: options?.signal,
+				}),
 		);
 		const retryControl: DurableRetryControl = {
 			getRetryPolicy: () => this.settingsManager.getRetrySettings(),
@@ -725,6 +744,7 @@ export class AgentSession {
 				beforeRequest: (messages, context) => this._durableBeforeRequest(messages, context),
 				beforeProviderRequest: (payload) => this._durableBeforeProviderRequest(payload),
 				afterResponse: (message) => this._durableAfterResponse(message),
+				beforeCompact: (cut, api, context) => this._durableBeforeCompact(host, cut, api, context),
 				beforeTool: (call, context) => this._durableBeforeTool(call, context),
 				afterTool: (call, result, context) => this._durableAfterTool(call, result, context),
 			}),
@@ -3349,6 +3369,7 @@ export class AgentSession {
 				await this._beforeAgentStartDone;
 			}
 			await this._durable?.conversation.waitForIdle(BACKGROUND_CONTEXT);
+			await Promise.all(this._durableCompactionEvents);
 			await this._durableEventQueue;
 			await this._durableBashFlush;
 			// The parked branch-summary and legacy manual compaction paths still own their controllers.
@@ -3645,6 +3666,189 @@ export class AgentSession {
 	// Compaction
 	// =========================================================================
 
+	private async _durableBeforeCompact(
+		host: DurableHost,
+		cut: Parameters<CompactionHooks["beforeCompact"]>[0],
+		api: HookApi,
+		context: Context,
+	): Promise<Awaited<ReturnType<CompactionHooks["beforeCompact"]>>> {
+		if (this._durable !== host || host.mirror.ended || host.conversation.id !== api.conversationId) return undefined;
+		const status = host.mirror.live?.compactions?.find(({ taskId }) => taskId === api.taskId);
+		if (!status) return undefined;
+		const willRetry = status.trigger === "overflow" && status.blocking;
+		const plan: DurableCompactionPlan = { tokensBefore: 0 };
+		if (cut.reason === "manual") {
+			if (!this._compactionAbortController) return undefined;
+			this._manualCompactionPlans.set(status.taskId, plan);
+		} else {
+			this._emit({ type: "compaction_start", reason: cut.reason });
+			const observed = this._observeDurableCompaction(host, status.taskId, cut.reason, willRetry, plan)
+				.catch((error: unknown) => console.error("Could not observe compaction", error))
+				.finally(() => this._durableCompactionEvents.delete(observed));
+			this._durableCompactionEvents.add(observed);
+		}
+		const view = await host.conversation.context(context);
+		const preparation = durableCompactionPreparation(
+			cut,
+			view,
+			this._historyIds(),
+			this.settingsManager.getCompactionSettings(this.model),
+		);
+		plan.tokensBefore = preparation.tokensBefore;
+		if (!this._extensionRunner.hasHandlers("session_before_compact")) return undefined;
+		const result = (await this._extensionRunner.emit({
+			type: "session_before_compact",
+			preparation,
+			branchEntries: historyEntries(this._historyIds(), await scanHistory(host.conversation)),
+			customInstructions: cut.instructions,
+			reason: cut.reason,
+			willRetry,
+			signal: context.abortSignal ?? new AbortController().signal,
+		})) as SessionBeforeCompactResult | undefined;
+		if (result?.cancel) {
+			plan.declined = new Error("Compaction cancelled");
+			return { kind: "decline" };
+		}
+		if (!result?.compaction) return undefined;
+		plan.provided = result.compaction;
+		if (result.compaction.firstKeptEntryId !== preparation.firstKeptEntryId) {
+			plan.declined = new Error("Durable compaction does not support changing the first kept entry");
+			return { kind: "decline" };
+		}
+		return { kind: "summary", summary: result.compaction.summary };
+	}
+
+	private async _finishDurableCompaction(
+		host: DurableHost,
+		marker: NonNullable<Awaited<ReturnType<typeof committedCompaction>>>,
+		plan: DurableCompactionPlan,
+		reason: CompactionReason,
+		willRetry: boolean,
+	): Promise<CompactionResult> {
+		const ids = this._historyIds();
+		const firstKeptEntryId = ids.format(marker.firstKept);
+		const result: CompactionResult = {
+			...plan.provided,
+			summary: marker.summary,
+			firstKeptEntryId,
+			tokensBefore: plan.provided?.tokensBefore ?? plan.tokensBefore,
+			estimatedTokensAfter: this.messages.reduce((sum, message) => sum + estimateTokens(message), 0),
+		};
+		const fromExtension = plan.provided !== undefined;
+		if (this._extensionRunner.hasHandlers("session_compact")) {
+			const previous = (
+				await host.conversation.entries(
+					{ maxEntryId: (marker.entry.id - 1) as EntryId },
+					1,
+					undefined,
+					BACKGROUND_CONTEXT,
+				)
+			).items[0];
+			await this._extensionRunner.emit({
+				type: "session_compact",
+				compactionEntry: {
+					...result,
+					type: "compaction",
+					id: ids.format(marker.entry.id),
+					parentId: previous ? ids.format(previous.id) : null,
+					timestamp: new Date(marker.message.timestamp).toISOString(),
+					fromHook: fromExtension,
+				},
+				fromExtension,
+				reason,
+				willRetry,
+			});
+		}
+		return result;
+	}
+
+	private async _observeDurableCompaction(
+		host: DurableHost,
+		id: TaskId<NativeCompactionResult>,
+		reason: CompactionReason,
+		willRetry: boolean,
+		plan: DurableCompactionPlan,
+	): Promise<void> {
+		try {
+			const receipt = await host.harness.waitForTask(id, BACKGROUND_CONTEXT);
+			if (plan.declined) throw plan.declined;
+			const marker = await committedCompaction(host, receipt);
+			const result = marker && (await this._finishDurableCompaction(host, marker, plan, reason, willRetry));
+			this._emit({
+				type: "compaction_end",
+				reason,
+				result,
+				aborted: false,
+				willRetry: result !== undefined && willRetry,
+			});
+		} catch (error) {
+			await this._failDurableCompaction(reason, willRetry, plan, error);
+		}
+	}
+
+	private async _failDurableCompaction(
+		reason: CompactionReason,
+		willRetry: boolean,
+		plan: DurableCompactionPlan | undefined,
+		error: unknown,
+	): Promise<void> {
+		const message = error instanceof Error ? error.message : String(error);
+		const aborted = message === "Compaction cancelled" || this._compactionAbortController?.signal.aborted === true;
+		const errorMessage = aborted ? undefined : `Compaction failed: ${message}`;
+		this._emit({ type: "compaction_end", reason, aborted, willRetry: false, result: undefined, errorMessage });
+		await this._emitSessionCompactFailed({
+			reason,
+			willRetry,
+			aborted,
+			errorMessage,
+			fromExtension: plan?.provided !== undefined,
+		});
+	}
+
+	private async _compactDurable(instructions?: string): Promise<CompactionResult> {
+		if (this._compactionAbortController) throw new Error("Compaction is already in progress");
+		await this.abort();
+		if (this._compactionAbortController) throw new Error("Compaction is already in progress");
+		const controller = new AbortController();
+		this._compactionAbortController = controller;
+		this._emit({ type: "compaction_start", reason: "manual" });
+		let taskId: TaskId<NativeCompactionResult> | undefined;
+		try {
+			const host = await this._withCurrentDurable(async (host) => host);
+			if (!this.model) throw new Error(formatNoModelSelectedMessage());
+			const id = await host.conversation.compact(instructions, BACKGROUND_CONTEXT);
+			taskId = id;
+			const cancel = () => {
+				void host.harness.abortTask(id, BACKGROUND_CONTEXT).catch((error: unknown) => {
+					console.error("Could not abort compaction", error);
+				});
+			};
+			controller.signal.addEventListener("abort", cancel, { once: true });
+			try {
+				if (controller.signal.aborted) cancel();
+				const receipt = await host.harness.waitForTask(id, BACKGROUND_CONTEXT);
+				const plan = this._manualCompactionPlans.get(id);
+				if (plan?.declined) throw plan.declined;
+				const marker = await committedCompaction(host, receipt);
+				if (!marker || !plan) throw new Error("Nothing to compact (session too small)");
+				const result = await this._finishDurableCompaction(host, marker, plan, "manual", false);
+				this._clearManualCompactionState();
+				this._emit({ type: "compaction_end", reason: "manual", result, aborted: false, willRetry: false });
+				return result;
+			} finally {
+				controller.signal.removeEventListener("abort", cancel);
+			}
+		} catch (error) {
+			const plan = taskId === undefined ? undefined : this._manualCompactionPlans.get(taskId);
+			this._clearManualCompactionState();
+			await this._failDurableCompaction("manual", false, plan, error);
+			throw error;
+		} finally {
+			if (taskId !== undefined) this._manualCompactionPlans.delete(taskId);
+			if (this._compactionAbortController === controller) this._clearManualCompactionState();
+		}
+	}
+
 	/** Generate Pi's built-in compaction summary for manual and automatic compaction. */
 	private async _runDefaultCompaction(
 		preparation: CompactionPreparation,
@@ -3679,12 +3883,9 @@ export class AgentSession {
 	/**
 	 * Manually compact the session context.
 	 *
-	 * This is the manual entry point used by `/compact`, RPC, and extensions. It is
-	 * separate from automatic threshold/overflow compaction, which enters through
-	 * `_checkCompaction()` and `_runAutoCompaction()`. After preparation and the
-	 * `session_before_compact` hook, both paths call the lower-level `compact()`
-	 * function imported from `./compaction/index.ts`, unless the hook cancels or
-	 * supplies a custom result.
+	 * This is the manual entry point used by `/compact`, RPC, and extensions.
+	 * Durable sessions admit a conversation-owned task; the generation owns its
+	 * automatic threshold and overflow decisions. Without a durable host, use the legacy path.
 	 *
 	 * Aborts the current agent operation first. Manual compaction never retries or
 	 * continues the interrupted agent turn.
@@ -3692,6 +3893,7 @@ export class AgentSession {
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
 	async compact(customInstructions?: string): Promise<CompactionResult> {
+		if (this._durable) return this._compactDurable(customInstructions);
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -3844,6 +4046,14 @@ export class AgentSession {
 	abortCompaction(): void {
 		this._compactionAbortController?.abort();
 		this._autoCompactionAbortController?.abort();
+		const host = this._durable;
+		if (!host || host.mirror.ended) return;
+		for (const compaction of host.mirror.live?.compactions ?? []) {
+			if (compaction.trigger === "manual") continue;
+			void host.harness.abortTask(compaction.taskId, BACKGROUND_CONTEXT).catch((error: unknown) => {
+				console.error("Could not abort compaction", error);
+			});
+		}
 	}
 
 	/**
