@@ -137,7 +137,12 @@ import {
 	TREE_LABEL_KIND,
 } from "./durable/history.ts";
 import { createDurableHooksExtension } from "./durable/hooks.ts";
-import { type DurableHost, readToolLoadout, syncDurableExtensionTools } from "./durable/host.ts";
+import {
+	type DurableHost,
+	type PendingToolLoadout,
+	readToolLoadout,
+	syncDurableExtensionTools,
+} from "./durable/host.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
@@ -572,9 +577,9 @@ export class AgentSession {
 	private _durableRekey?: Promise<void>;
 	private _durableClosing?: Promise<void>;
 	private _durableConfigQueue: Promise<void> = Promise.resolve();
-	private _durableConfigSeq = 0;
-	/** Writer-only batching of in-flight active tool names for synchronous registration loops; never read by getters. */
-	private _pendingDurableActiveToolNames?: string[];
+	/** Latest local intents, visible to synchronous readers until their queued writes settle. */
+	private _pendingDurableToolLoadout?: PendingToolLoadout;
+	private _pendingDurableThinking?: { level: ThinkingLevel };
 	private _suppressInitialDurableLoadout = false;
 	/** Tool description overrides produced by extension `prepareLoadout` hooks, bridged as durable tool wraps. */
 	private _preparedToolDescriptions: Map<string, string> = new Map();
@@ -2112,7 +2117,7 @@ export class AgentSession {
 			streamingMessage: live?.generation?.message,
 			pendingToolCalls: new Set(live?.tools?.filter(({ status }) => status !== "done").map(({ callId }) => callId)),
 			errorMessage: live?.runFailure?.detail,
-			tools: readToolLoadout(host.registry, host.mirror.agent).offered,
+			tools: this._readDurableToolLoadout(host).offered,
 		};
 	}
 
@@ -2137,7 +2142,9 @@ export class AgentSession {
 
 	/** Current thinking level */
 	get thinkingLevel(): ThinkingLevel {
-		return this._durable ? (this._durable.mirror.agent?.thinkingLevel ?? "off") : this._legacyState().thinkingLevel;
+		return this._durable
+			? (this._pendingDurableThinking?.level ?? this._durable.mirror.agent?.thinkingLevel ?? "off")
+			: this._legacyState().thinkingLevel;
 	}
 
 	/** Under a virtual selection, the physical model and thinking level of the latest successful response. */
@@ -2185,20 +2192,22 @@ export class AgentSession {
 	 */
 	getActiveToolNames(): string[] {
 		const host = this._durable;
-		return host
-			? readToolLoadout(host.registry, host.mirror.agent).offered.map(({ name }) => name)
-			: this._legacyActiveToolNames();
+		return host ? this._readDurableToolLoadout(host).offered.map(({ name }) => name) : this._legacyActiveToolNames();
+	}
+
+	private _readDurableToolLoadout(host: DurableHost) {
+		return readToolLoadout(host.registry, host.mirror.agent, this._pendingDurableToolLoadout);
 	}
 
 	private _legacyActiveToolNames(): string[] {
 		return this._legacyState().tools.map(({ name }) => name);
 	}
 
-	/** Active tool names for writer-side diffing and ordering (never used by public getters). */
+	/** Requested active names for writer-side diffing and ordering, before the registry projection. */
 	private _currentWriterActiveToolNames(): string[] {
 		const host = this._durable;
 		if (!host) return this._legacyActiveToolNames();
-		if (this._pendingDurableActiveToolNames !== undefined) return this._pendingDurableActiveToolNames;
+		if (this._pendingDurableToolLoadout) return this._pendingDurableToolLoadout.activeNames;
 		if (!Array.isArray(host.mirror.agent?.modelTools)) return [];
 		return this.getActiveToolNames();
 	}
@@ -2207,7 +2216,7 @@ export class AgentSession {
 	getCallableToolNames(): string[] {
 		const host = this._durable;
 		return host
-			? readToolLoadout(host.registry, host.mirror.agent).callable.map(({ name }) => name)
+			? this._readDurableToolLoadout(host).callable.map(({ name }) => name)
 			: this._getCallableTools().map((t) => t.name);
 	}
 
@@ -2367,25 +2376,25 @@ export class AgentSession {
 	}
 
 	private _configureDurableToolLoadout(activeNames: readonly string[], enabledNames: ReadonlySet<string>): void {
-		const seq = ++this._durableConfigSeq;
-		this._pendingDurableActiveToolNames = [...activeNames];
+		const pending = { activeNames: [...activeNames], enabledNames };
+		this._pendingDurableToolLoadout = pending;
+		const clearPending = () => {
+			// An older write can settle while a newer intent is still queued.
+			if (this._pendingDurableToolLoadout === pending) this._pendingDurableToolLoadout = undefined;
+		};
 		void this._enqueueDurableConfigure((host) => {
 			const byName = new Map<string, ToolRegistration>();
 			for (const { tool } of host.registry.snapshot().tools()) byName.set(tool.name, tool);
-			const modelTools = activeNames.flatMap((name) => {
+			const modelTools = pending.activeNames.flatMap((name) => {
 				const registration = byName.get(name);
 				return registration ? [registration] : [];
 			});
-			const removed = [...byName.values()].filter((registration) => !enabledNames.has(registration.name));
+			const removed = [...byName.values()].filter((registration) => !pending.enabledNames.has(registration.name));
 			return {
 				tools: removed.length > 0 ? { remove: removed } : null,
 				modelTools,
 			};
-		}).finally(() => {
-			if (this._durableConfigSeq === seq) {
-				this._pendingDurableActiveToolNames = undefined;
-			}
-		});
+		}).then(clearPending, clearPending);
 	}
 
 	/** Whether compaction or branch summarization is currently running */
@@ -3577,9 +3586,14 @@ export class AgentSession {
 		const isChanging = effectiveLevel !== previousLevel;
 
 		if (this._durable) {
+			const pending = { level: effectiveLevel };
+			this._pendingDurableThinking = pending;
+			const clearPending = () => {
+				if (this._pendingDurableThinking === pending) this._pendingDurableThinking = undefined;
+			};
 			void this._enqueueDurableConfigure(() => ({
 				thinkingLevel: effectiveLevel === "off" ? null : effectiveLevel,
-			}));
+			})).then(clearPending, clearPending);
 		} else {
 			this.agent.state.thinkingLevel = effectiveLevel;
 		}

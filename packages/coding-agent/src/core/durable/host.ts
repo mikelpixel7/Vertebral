@@ -488,8 +488,18 @@ export function toHarnessSettings(settings: Settings): HarnessSettings {
 	};
 }
 
+/** A local writer's uncommitted replacement for the enabled and model tool filters. */
+export interface PendingToolLoadout {
+	readonly activeNames: string[];
+	readonly enabledNames: ReadonlySet<string>;
+}
+
 /** Read the named tool selections against the registrations installed by this host. */
-export function readToolLoadout(registry: Registry, state: Readonly<AgentState> | undefined) {
+export function readToolLoadout(
+	registry: Registry,
+	state: Readonly<AgentState> | undefined,
+	pending?: PendingToolLoadout,
+) {
 	const snapshot = registry.snapshot();
 	const selection = state?.extensions;
 	const extensionNames = Array.isArray(selection)
@@ -517,11 +527,15 @@ export function readToolLoadout(registry: Registry, state: Readonly<AgentState> 
 	const select = (candidates: readonly ToolRegistration[], names: readonly string[]) =>
 		[...new Set(names)].flatMap((name) => candidates.find((tool) => tool.name === name) ?? []);
 	const enabled = state?.tools;
-	const candidates = Array.isArray(enabled)
-		? select([...tools.values()], enabled)
-		: [...tools.values()].filter((tool) => !enabled?.remove.includes(tool.name));
+	const registered = [...tools.values()];
+	const candidates = pending
+		? registered.filter((tool) => pending.enabledNames.has(tool.name))
+		: Array.isArray(enabled)
+			? select(registered, enabled)
+			: registered.filter((tool) => !enabled?.remove.includes(tool.name));
 	const callable = candidates.filter((tool) => tool.callers?.includes("tools") ?? true);
 	const model = candidates.filter((tool) => tool.callers?.includes("model") ?? true);
+	if (pending) return { offered: select(model, pending.activeNames), callable };
 	const filter = state?.modelTools;
 	if (Array.isArray(filter)) return { offered: select(model, filter), callable };
 	const available = model.filter((tool) => !filter?.remove?.includes(tool.name));
