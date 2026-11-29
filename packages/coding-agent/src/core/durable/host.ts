@@ -87,6 +87,8 @@ export interface DurableHostOptions {
 	readonly createToolContext?: () => ExtensionContext | undefined;
 	/** Called after an adapted tool's execute() resolves so pending session configuration commits before the next turn. */
 	readonly onAfterToolExecute?: () => Promise<void> | void;
+	/** Decorate provider streamSimple options (timeouts, headers, response/stream-event hooks). */
+	readonly prepareStreamOptions?: (options: ModelsSimpleStreamOptions | undefined) => ModelsSimpleStreamOptions;
 	/**
 	 * Install durable's codemode extension. Defaults to `true`, which is the product decision for this release:
 	 * codemode is a tool exposure plus a durable extension, not a run mode.
@@ -244,6 +246,8 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		stream: (model, context, streamOptions) => options.modelRuntime.stream(model, context, streamOptions),
 		complete: (model, context, streamOptions) => options.modelRuntime.complete(model, context, streamOptions),
 		streamSimple: (model, context, streamOptions) => {
+			const decorate = (requestOptions: ModelsSimpleStreamOptions | undefined) =>
+				options.prepareStreamOptions ? options.prepareStreamOptions(requestOptions) : requestOptions;
 			const observer = streamEventObserver ? { onEvent: streamEventObserver } : undefined;
 			if (isVirtualModel(model) && virtualModelRouter) {
 				const realVirtual = resolveModel(model.provider, model.id) ?? model;
@@ -256,21 +260,26 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 						// Caller credentials belong to the virtual model's provider; another provider resolves its own.
 						const { apiKey, headers, env, ...rest } = streamOptions ?? {};
 						const auth = route.model.provider === realVirtual.provider ? { apiKey, headers, env } : {};
-						return options.modelRuntime.streamSimple(route.model, context, { ...rest, ...auth, reasoning });
+						return options.modelRuntime.streamSimple(
+							route.model,
+							context,
+							decorate({ ...rest, ...auth, reasoning }),
+						);
 					},
 					observer,
 					streamOptions?.signal,
 				);
 			}
+			const preparedOptions = decorate(streamOptions);
 			if (observer) {
 				return lazyStream(
 					model,
-					async () => options.modelRuntime.streamSimple(model, context, streamOptions),
+					async () => options.modelRuntime.streamSimple(model, context, preparedOptions),
 					observer,
 					streamOptions?.signal,
 				);
 			}
-			return options.modelRuntime.streamSimple(model, context, streamOptions);
+			return options.modelRuntime.streamSimple(model, context, preparedOptions);
 		},
 		completeSimple: async (model, context, streamOptions) => {
 			if (!isVirtualModel(model) || !directVirtualModelRouter) {

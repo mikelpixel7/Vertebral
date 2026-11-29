@@ -512,6 +512,11 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			),
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
+			prepareStreamOptions: (streamOptions) => ({
+				onResponse: handleProviderResponse,
+				onProviderStreamEvent: handleProviderStreamEvent,
+				...buildRequestOptions(streamOptions),
+			}),
 			storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
 			storageDirectory: join(agentDir, "durable", storageId),
 			transcript: linked ? { kind: "linked", conversationId: location?.active } : { kind: "legacy", messages },

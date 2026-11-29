@@ -728,8 +728,8 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 	it("tells scripts what directly exposed MCP tools resolve to", async () => {
 		const { harness } = await setup("direct");
 		harness.session.setActiveToolsByName([...harness.session.getActiveToolNames(), "codemode"]);
-		const search = harness.session.agent.state.tools.find((tool) => tool.name === "mcp__docs__search");
-		const fail = harness.session.agent.state.tools.find((tool) => tool.name === "mcp__docs__fail");
+		const search = harness.session.state.tools.find((tool) => tool.name === "mcp__docs__search");
+		const fail = harness.session.state.tools.find((tool) => tool.name === "mcp__docs__fail");
 		expect(search?.description).toContain(
 			"Codemode: `tools.mcp__docs__search(args)` resolves to `{ content, structuredContent?: { hits }, isError? }`.",
 		);
@@ -1052,7 +1052,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 
 		expect(harness.session.getActiveToolNames()).toEqual(["tool_search", searchName]);
 		// The description does not depend on the connected servers.
-		const toolSearch = harness.session.agent.state.tools.find((tool) => tool.name === "tool_search");
+		const toolSearch = harness.session.state.tools.find((tool) => tool.name === "tool_search");
 		expect(toolSearch?.description).toBe(TOOL_SEARCH_DESCRIPTION);
 
 		const search = toolResult(harness, "tool_search");
@@ -1071,7 +1071,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 
 		// Loads are recorded in the transcript: navigating back before the load drops the tool,
 		// navigating to a later entry restores it.
-		const branch = harness.sessionManager.getBranch();
+		const { entries: branch } = await harness.session.getSessionEntries();
 		const firstUser = branch.find((entry) => entry.type === "message" && entry.message.role === "user");
 		const last = branch.at(-1);
 		if (!firstUser || !last) throw new Error("Missing entries");

@@ -15,6 +15,7 @@ import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
+import { createCodemodeExtension } from "../src/extensions/codemode/index.ts";
 import type { McpServerEntry } from "../src/extensions/mcp/config.ts";
 import { createMcpExtension } from "../src/extensions/mcp/index.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
@@ -276,6 +277,7 @@ describe("Durable registry dynamic tool registration and unregistration", () => 
 			source: "test",
 		};
 		const { session, host, faux } = await createSession([
+			createCodemodeExtension(),
 			createMcpExtension({
 				loadConfig: () => ({ servers: [entry], errors: [] }),
 				createTransport: () => {

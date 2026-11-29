@@ -222,7 +222,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 		harness.session.setActiveToolsByName(["process", "entries", "count", "codemode"]);
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		expect(description("process")).toBe(
 			'process tool\n\nCodemode: `tools.process(args)` resolves to `{ action: "start", process } | { action: "list", processes, truncated? }`.',
 		);
@@ -267,7 +267,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 		harness.session.setActiveToolsByName(["report", "result", "codemode"]);
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		expect(description("report")).toBe(
 			'report tool\n\nCodemode: `tools.report(args)` resolves to `{ kind: "ledger", summary: { total } }`.',
 		);
@@ -900,14 +900,14 @@ describe("codemode models", () => {
 
 	it("declares models only for the session's own codemode tool", async () => {
 		const { harness } = await setup();
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const codemode = harness.session.state.tools.find((tool) => tool.name === "codemode");
 		// The description names the models globals and points to the docs for the API.
 		expect(codemode?.description).toContain("`models`: classifiers and image generation");
 		expect(codemode?.description).toContain(CODEMODE_DOCS_PATH);
 
 		const overridden = await createHarness({ tools: [createCodemodeTool() as AgentTool] });
 		harnesses.push(overridden);
-		const plain = overridden.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const plain = overridden.session.state.tools.find((tool) => tool.name === "codemode");
 		expect(plain?.description).not.toContain("`models`");
 	});
 

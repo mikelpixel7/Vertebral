@@ -2585,7 +2585,7 @@ export class AgentSession {
 	get state(): Readonly<
 		Pick<AgentState, "isStreaming" | "streamingMessage" | "thinkingLevel" | "errorMessage"> & {
 			model: Model<Api> | undefined;
-			tools: readonly Pick<AgentTool, "name" | "description" | "parameters">[];
+			tools: readonly Pick<AgentTool, "name" | "description" | "parameters" | "constrainedSampling">[];
 			pendingToolCalls: ReadonlySet<string>;
 		}
 	> {
@@ -2856,6 +2856,13 @@ export class AgentSession {
 			if (bullets.length > 0) {
 				descriptions.set(name, `${tool.description.trim()}\n\n${bullets.join("\n")}`);
 			}
+		}
+		// If the session registered its own `codemode` tool without a `prepareLoadout` hook (e.g. a plain
+		// `createCodemodeTool()` override), preserve its description instead of leaking durable's default
+		// `models` declaration onto it.
+		const codemodeDefinition = this._toolDefinitions.get("codemode")?.definition;
+		if (codemodeDefinition && !descriptions.has("codemode")) {
+			descriptions.set("codemode", codemodeDefinition.description);
 		}
 		this._hiddenDeclarations = hidden;
 		this._preparedToolDescriptions = descriptions;

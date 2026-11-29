@@ -139,6 +139,7 @@ describe("createAgentSession stream options", () => {
 				await stream.result();
 			} else {
 				await session.prompt("test");
+				await session.waitForIdle();
 			}
 			return capturedOptions;
 		} finally {
