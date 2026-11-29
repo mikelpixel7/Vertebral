@@ -18,9 +18,9 @@ import type {
 	ToolResultMessage,
 } from "@earendil-works/pi-ai/compat";
 import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
+import { sessionMemoryStorage } from "../../src/core/durable/history.ts";
 import { openDurableHost } from "../../src/core/durable/host.ts";
 import { createDurableBuiltinTools } from "../../src/core/durable/tools.ts";
 import type { ExtensionRunner, ExtensionUIContext, ToolDefinition } from "../../src/core/extensions/index.ts";
@@ -286,7 +286,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			toolDefinitions,
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
-			storage: options.durableStorageDirectory ? undefined : new MemoryStorage(),
+			storage: options.durableStorageDirectory ? undefined : sessionMemoryStorage(sessionManager, sessionId),
 			storageDirectory: options.durableStorageDirectory && join(options.durableStorageDirectory, sessionId),
 			transcript:
 				options.durableStorageDirectory && sessionManager.hasDurableTranscript() ? { kind: "linked" } : undefined,

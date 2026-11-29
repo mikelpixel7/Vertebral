@@ -153,8 +153,7 @@ describe("AgentSessionRuntime characterization", () => {
 		}
 		expect(sessionAssistant.usage.cost.total).toBe(0.123);
 
-		const persistedAssistant = runtime.session.sessionManager
-			.getEntries()
+		const persistedAssistant = (await runtime.session.getSessionEntries()).entries
 			.filter((entry) => entry.type === "message")
 			.map((entry) => entry.message)
 			.find((message) => message.role === "assistant");

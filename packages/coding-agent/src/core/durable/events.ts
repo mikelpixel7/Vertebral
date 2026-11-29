@@ -293,7 +293,7 @@ export function publishMirrorAdvance(
 			toolName: slot.name,
 			...(slot.parentToolCallId ? { parentToolCallId: slot.parentToolCallId } : {}),
 		};
-		if (slot.status === "running" && (old === undefined || old.status === "pending")) {
+		if (slot.status === "running" && (old === undefined || old.status === "pending" || old.status === "sleeping")) {
 			emit({ type: "tool_execution_start", ...fields, args: slot.args ?? {} });
 		}
 		if (slot.status === "running" && (slot.output !== old?.output || slot.details !== old?.details)) {

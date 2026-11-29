@@ -139,6 +139,7 @@ import {
 } from "./durable/history.ts";
 import { createDurableHooksExtension } from "./durable/hooks.ts";
 import {
+	CODEMODE_INTERNAL_PREFIX,
 	type DurableHost,
 	type PendingToolLoadout,
 	readToolLoadout,
@@ -193,6 +194,7 @@ import {
 	type CompactionEntry,
 	type ContextEditEntry,
 	getLatestCompactionEntry,
+	type ReadonlySessionManager,
 	type SessionEntry,
 	SessionManager,
 	type SessionProjection,
@@ -588,6 +590,14 @@ export class AgentSession {
 	private readonly _blockedToolDecisions = new Map<string, { reason: string; terminate?: boolean }>();
 	/** Call IDs terminated by a blocking `tool_call` handler so `tool_execution_end` exposes `result.terminate = true`. */
 	private readonly _terminatedToolCallIds = new Set<string>();
+	/** Call IDs whose `tool_call` handlers already ran before parking at a gate to refresh durable's registry snapshot. */
+	private readonly _toolCallGatePassed = new Set<string>();
+	/** Assistant `message_end` extension dispatches already executed in `afterResponse` before commit. */
+	private _durableAssistantMessageEndHandled = 0;
+	/** Whether `afterResponse` already dispatched `turn_start`/`message_start` before a fast response committed. */
+	private _durablePreEmittedAssistantStart = false;
+	/** Whether turn 0 `turn_start` extension handlers already ran before durable request preparation. */
+	private _durableTurnStartPreEmitted = false;
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
@@ -747,6 +757,10 @@ export class AgentSession {
 			if (ended) {
 				this._cancelledRetryTaskId = undefined;
 				this._durableRetryAttempt = 0;
+				this._toolCallGatePassed.clear();
+				this._durableAssistantMessageEndHandled = 0;
+				this._durablePreEmittedAssistantStart = false;
+				this._durableTurnStartPreEmitted = false;
 			}
 		});
 		if (host.mirror.live?.run) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
@@ -809,13 +823,43 @@ export class AgentSession {
 		return route;
 	}
 
-	private _durableAfterResponse(message: AssistantMessage): void {
+	private async _durableAfterResponse(message: AssistantMessage): Promise<void> {
 		const routedThinking = this._pendingRoutedThinkingLevel;
 		this._pendingRoutedThinkingLevel = undefined;
 		// Durable stamps the conversation's selected thinkingLevel before `afterResponse`; restore the
 		// routed physical model's thinkingLevel before the AssistantEntry commits.
 		if (routedThinking !== undefined && !isVirtualModel(message)) {
 			message.thinkingLevel = routedThinking;
+		}
+		if (this._extensionRunner.hasHandlers("message_end")) {
+			await this._durableEventQueue;
+			// Fast responses can finish before durable flushes a partial; emit turn_start/message_start first
+			// so extension handlers and public subscribers observe assistant start before assistant end.
+			if (this._durable?.mirror.live?.generation?.message === undefined) {
+				this._dispatchDurableEvent({ type: "turn_start" });
+				this._dispatchDurableEvent({ type: "message_start", message });
+				await this._durableEventQueue;
+				this._durablePreEmittedAssistantStart = true;
+			}
+			const replacement = await this._extensionRunner.emitMessageEnd({ type: "message_end", message });
+			this._durableAssistantMessageEndHandled++;
+			if (replacement) {
+				const normalized =
+					(replacement.role === "user" ||
+						replacement.role === "assistant" ||
+						replacement.role === "toolResult" ||
+						replacement.role === "custom") &&
+					replacement.content == null
+						? ({ ...replacement, content: [] } as AgentMessage)
+						: replacement;
+				if (normalized.role === "assistant") {
+					const target = message as unknown as Record<string, unknown>;
+					for (const key of Object.keys(target)) {
+						if (!(key in normalized)) delete target[key];
+					}
+					Object.assign(target, normalized);
+				}
+			}
 		}
 		this._durableFailedResponse =
 			message.stopReason === "error" || message.stopReason === "length" ? message : undefined;
@@ -885,12 +929,14 @@ export class AgentSession {
 	private async _durableBeforeTool(
 		call: ToolHookCall,
 		_context: Context,
-	): Promise<{ arguments?: JsonObject; block?: string } | undefined> {
+	): Promise<{ arguments?: JsonObject; block?: string; sleep?: { readonly until?: number } } | undefined> {
 		// Wait for any in-flight lifecycle extension events (e.g., assistant message_end) before firing tool_call.
 		await this._durableEventQueue;
+		if (this._toolCallGatePassed.delete(call.id)) return undefined;
 		const runner = this._extensionRunner;
 		if (!runner.hasHandlers("tool_call")) return undefined;
 
+		const snapshotBefore = this._durable?.registry.snapshot();
 		let result: BeforeToolCallResult | undefined;
 		try {
 			result = await runner.emitToolCall({
@@ -913,6 +959,13 @@ export class AgentSession {
 
 		// Commit any loadout or server tool registrations triggered inside tool_call (e.g. MCP waitForServers).
 		await this.flushDurableConfig();
+		// Durable pins the registry snapshot and resolved agent per ToolTask phase. If tool_call installed new
+		// tools (for example a delayed MCP server connecting), park for an immediate wake so execute() resolves
+		// against the refreshed registry snapshot.
+		if (this._durable && snapshotBefore && this._durable.registry.snapshot() !== snapshotBefore) {
+			this._toolCallGatePassed.add(call.id);
+			return { sleep: { until: 0 } };
+		}
 		return undefined;
 	}
 
@@ -921,6 +974,7 @@ export class AgentSession {
 		result: ToolExecutionResult,
 		_context: Context,
 	): Promise<ToolExecutionResult | undefined> {
+		this._toolCallGatePassed.delete(call.id);
 		const diagnostics = result.diagnostics ?? [];
 		if (diagnostics.some((diagnostic) => diagnostic.code === "blocked")) {
 			const decision = this._blockedToolDecisions.get(call.id);
@@ -930,7 +984,12 @@ export class AgentSession {
 			return {
 				...result,
 				output: [{ type: "text", text: decision.reason }],
-				diagnostics: diagnostics.filter((diagnostic) => diagnostic.code !== "blocked"),
+				diagnostics: call.parent
+					? [
+							...diagnostics.filter((diagnostic) => diagnostic.code !== "blocked"),
+							{ severity: "error", code: "blocked", message: decision.reason },
+						]
+					: diagnostics.filter((diagnostic) => diagnostic.code !== "blocked"),
 				...(decision.terminate ? { control: { ...result.control, terminate: true } } : {}),
 			};
 		}
@@ -1031,6 +1090,25 @@ export class AgentSession {
 
 	/** Emit durable-sourced events to extensions before public subscribers, preserving strict order. */
 	private _dispatchDurableEvent(event: AgentSessionEvent): void {
+		if (this._durablePreEmittedAssistantStart) {
+			if (event.type === "turn_start") return;
+			if (event.type === "message_start" && event.message.role === "assistant") {
+				this._durablePreEmittedAssistantStart = false;
+				return;
+			}
+		}
+		let skipExtension = false;
+		if (event.type === "turn_start" && this._durableTurnStartPreEmitted) {
+			this._durableTurnStartPreEmitted = false;
+			skipExtension = true;
+		} else if (
+			event.type === "message_end" &&
+			event.message.role === "assistant" &&
+			this._durableAssistantMessageEndHandled > 0
+		) {
+			this._durableAssistantMessageEndHandled--;
+			skipExtension = true;
+		}
 		const enriched =
 			event.type === "tool_execution_end" && this._terminatedToolCallIds.delete(event.toolCallId)
 				? {
@@ -1042,7 +1120,7 @@ export class AgentSession {
 					}
 				: event;
 
-		if (this._durableEventPending === 0 && !this._hasDurableExtensionHandlers(enriched)) {
+		if (this._durableEventPending === 0 && (skipExtension || !this._hasDurableExtensionHandlers(enriched))) {
 			if (enriched.type === "agent_start") this._turnIndex = 0;
 			else if (enriched.type === "turn_end") this._turnIndex++;
 			this._emit(enriched);
@@ -1053,7 +1131,7 @@ export class AgentSession {
 		const task = this._durableEventQueue
 			.catch(() => {})
 			.then(async () => {
-				const forwarded = await this._emitDurableExtensionEvent(enriched);
+				const forwarded = skipExtension ? enriched : await this._emitDurableExtensionEvent(enriched);
 				this._emit(forwarded);
 				if (enriched.type === "agent_settled") {
 					await this._runDeferredSettledActions();
@@ -2041,6 +2119,10 @@ export class AgentSession {
 			this._unsubscribeAgent();
 			this._unsubscribeAgent = undefined;
 		}
+		this._toolCallGatePassed.clear();
+		this._durableAssistantMessageEndHandled = 0;
+		this._durablePreEmittedAssistantStart = false;
+		this._durableTurnStartPreEmitted = false;
 	}
 
 	/**
@@ -2357,6 +2439,19 @@ export class AgentSession {
 				return description === undefined ? tool : { ...tool, description };
 			});
 		}
+		// Tools hidden from direct model declarations (for example under codemode.mode="only") are not
+		// listed in the system prompt's guidelines, so carry their prompt guidelines into their durable
+		// registration description for codemode's `describeTool()` / `searchTools()`.
+		for (const name of hidden) {
+			if (descriptions.has(name)) continue;
+			const tool = this._toolRegistry.get(name);
+			const guidelines = this._toolPromptGuidelines.get(name);
+			if (!tool || !guidelines?.length) continue;
+			const bullets = guidelines.flatMap((guideline) => (guideline.trim() ? [`- ${guideline.trim()}`] : []));
+			if (bullets.length > 0) {
+				descriptions.set(name, `${tool.description.trim()}\n\n${bullets.join("\n")}`);
+			}
+		}
 		this._hiddenDeclarations = hidden;
 		this._preparedToolDescriptions = descriptions;
 		if (this._durable) {
@@ -2390,7 +2485,12 @@ export class AgentSession {
 				const registration = byName.get(name);
 				return registration ? [registration] : [];
 			});
-			const removed = [...byName.values()].filter((registration) => !pending.enabledNames.has(registration.name));
+			const codemodeEnabled = pending.enabledNames.has("codemode");
+			const removed = [...byName.values()].filter(
+				(registration) =>
+					!pending.enabledNames.has(registration.name) &&
+					!(codemodeEnabled && registration.name.startsWith(CODEMODE_INTERNAL_PREFIX)),
+			);
 			return {
 				tools: removed.length > 0 ? { remove: removed } : null,
 				modelTools,
@@ -2904,13 +3004,28 @@ export class AgentSession {
 		}
 	}
 
+	/** Run turn_start extension handlers before durable request preparation so reconnected tools are declared. */
+	private async _emitDurablePreTurnStart(): Promise<void> {
+		if (!this._durable || !this._extensionRunner.hasHandlers("turn_start")) return;
+		this._turnIndex = 0;
+		const extensionEvent: TurnStartEvent = {
+			type: "turn_start",
+			turnIndex: 0,
+			timestamp: Date.now(),
+		};
+		await this._extensionRunner.emit(extensionEvent);
+		this._durableTurnStartPreEmitted = true;
+	}
+
 	private async _runWithBeforeAgentStart(
 		trigger: Parameters<ExtensionRunner["emitBeforeAgentStart"]>[0],
 		submitAfterStart: (messages: NonNullable<BeforeAgentStartEventResult["message"]>[]) => Promise<void>,
 	): Promise<{ aborted: boolean }> {
 		if (!this._extensionRunner.hasHandlers("before_agent_start")) {
+			await this._emitDurablePreTurnStart();
 			this._runSystemPromptOptions = normalizeBuildSystemPromptOptions(this._baseSystemPromptOptions);
 			this._syncDurableBridge();
+			await this.flushDurableConfig();
 			this._pendingToolNames.clear();
 			await submitAfterStart([]);
 			return { aborted: false };
@@ -2929,6 +3044,7 @@ export class AgentSession {
 				for (const pending of this._pendingPreStartWrites.splice(0)) pending.done.resolve();
 				return { aborted: true };
 			}
+			await this._emitDurablePreTurnStart();
 			const handlerEditedTools =
 				result.systemPromptOptions.selectedTools.length !== selectedToolsBefore.length ||
 				result.systemPromptOptions.selectedTools.some((name, index) => name !== selectedToolsBefore[index]);
@@ -4865,6 +4981,28 @@ export class AgentSession {
 		return this._isDeclarable(name) && this._toolDefinitions.get(name)?.definition.defaultActive !== false;
 	}
 
+	/** Read-only session facade for extensions, returning the active durable leaf ID when durable owns history. */
+	private _extensionSessionManager(): ReadonlySessionManager {
+		const sessionManager = this.sessionManager;
+		return {
+			getCwd: () => sessionManager.getCwd(),
+			getSessionDir: () => sessionManager.getSessionDir(),
+			getSessionId: () => sessionManager.getSessionId(),
+			getSessionFile: () => sessionManager.getSessionFile(),
+			getLeafId: () => this.activeLeafId,
+			getLeafEntry: () => sessionManager.getLeafEntry(),
+			getEntry: (id) => sessionManager.getEntry(id),
+			getLabel: (id) => sessionManager.getLabel(id),
+			getBranch: (fromId) => sessionManager.getBranch(fromId),
+			buildContextEntries: () => sessionManager.buildContextEntries(),
+			buildSessionProjection: () => sessionManager.buildSessionProjection(),
+			getHeader: () => sessionManager.getHeader(),
+			getEntries: () => sessionManager.getEntries(),
+			getTree: () => sessionManager.getTree(),
+			getSessionName: () => sessionManager.getSessionName(),
+		};
+	}
+
 	private _buildRuntime(options: {
 		activeToolNames?: string[];
 		flagValues?: Map<string, boolean | string>;
@@ -4900,7 +5038,7 @@ export class AgentSession {
 			extensionsResult.extensions,
 			extensionsResult.runtime,
 			this._cwd,
-			this.sessionManager,
+			this._extensionSessionManager(),
 			new ModelRegistry(this._modelRuntime),
 		);
 		if (this._extensionRunnerRef) {

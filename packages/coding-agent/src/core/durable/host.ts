@@ -65,6 +65,7 @@ const DEFAULT_CODEMODE_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 const BASE_TOOLS_EXTENSION = "pi-coding-agent-tools";
 const EXTENSION_TOOLS_NAME = "pi-coding-agent-extension-tools";
 const NAMESPACED_TOOLS_PREFIX = "pi-coding-agent-tools:";
+export const CODEMODE_INTERNAL_PREFIX = "pi.codemode.";
 
 export interface DurableHostOptions {
 	/**
@@ -533,7 +534,9 @@ export function readToolLoadout(
 		: Array.isArray(enabled)
 			? select(registered, enabled)
 			: registered.filter((tool) => !enabled?.remove.includes(tool.name));
-	const callable = candidates.filter((tool) => tool.callers?.includes("tools") ?? true);
+	const callable = candidates.filter(
+		(tool) => !tool.name.startsWith(CODEMODE_INTERNAL_PREFIX) && (tool.callers?.includes("tools") ?? true),
+	);
 	const model = candidates.filter((tool) => tool.callers?.includes("model") ?? true);
 	if (pending) return { offered: select(model, pending.activeNames), callable };
 	const filter = state?.modelTools;

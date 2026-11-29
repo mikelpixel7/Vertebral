@@ -607,7 +607,7 @@ return { uris: listed.resources.map((r) => r.uri), text: read.contents[0].text }
 		// `search` is declared, `shot` is only callable from codemode, `fail` keeps the server's `hidden`.
 		expect(declaredToolNames(harness)).toEqual(["codemode", "mcp__docs__search"]);
 		expect(nestedToolNames(harness)).toEqual(["mcp__docs__search", "mcp__docs__shot"]);
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const codemode = harness.session.state.tools.find((tool) => tool.name === "codemode");
 		expect(codemode?.description).not.toContain("mcp__docs__shot");
 		expect(codemode?.description).not.toContain("mcp__docs__fail");
 	});

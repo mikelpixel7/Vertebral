@@ -35,7 +35,10 @@ export interface DurableHooksBridge {
 	/** Translate the native cut into the coding-agent extension event. */
 	beforeCompact?: CompactionHooks["beforeCompact"];
 	/** Run `tool_call` extension handlers before durable commits tool intent. */
-	beforeTool(call: ToolHookCall, context: Context): Promise<{ arguments?: JsonObject; block?: string } | undefined>;
+	beforeTool(
+		call: ToolHookCall,
+		context: Context,
+	): Promise<{ arguments?: JsonObject; block?: string; sleep?: { readonly until?: number } } | undefined>;
 	/** Run `tool_result` extension handlers and image normalization before durable commits the result. */
 	afterTool(
 		call: ToolHookCall,
