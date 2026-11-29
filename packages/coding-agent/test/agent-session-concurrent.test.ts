@@ -546,12 +546,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			emit: async () => {},
 			emitMessageEnd: async () => undefined,
 			emitToolCall: async () => {
-				snapshots.push(
-					sessionManager
-						.getEntries()
-						.filter((entry) => entry.type === "message")
-						.map((entry) => entry.message.role),
-				);
+				snapshots.push(session.messages.map((message) => message.role));
 				return undefined;
 			},
 			emitInput: async () => ({ action: "continue" }),

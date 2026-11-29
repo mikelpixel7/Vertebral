@@ -57,7 +57,8 @@ describe("AgentSession actionable boundaries", () => {
 		await harness.session.prompt("discarded prompt");
 		await harness.session.waitForIdle();
 
-		const compaction = harness.sessionManager.getEntries().find((entry) => entry.type === "compaction");
+		const { entries } = await harness.session.getSessionEntries();
+		const compaction = entries.find((entry) => entry.type === "compaction");
 		expect(compaction).toMatchObject({ type: "compaction", summary: "exact handoff" });
 		if (compaction?.type !== "compaction") throw new Error("expected compaction");
 		expect(compaction.firstKeptEntryId).toBe(compaction.id);
@@ -308,7 +309,7 @@ describe("AgentSession actionable boundaries", () => {
 		await harness.session.waitForIdle();
 
 		expect(requests[0]).toContain("continue now");
-		expect(harness.sessionManager.getEntries()).toContainEqual(
+		expect((await harness.session.getSessionEntries()).entries).toContainEqual(
 			expect.objectContaining({ type: "custom_message", customType: "test-continuation", display: false }),
 		);
 		expect(harness.eventsOfType("agent_start")).toHaveLength(2);
@@ -353,7 +354,7 @@ describe("AgentSession actionable boundaries", () => {
 		await harness.session.waitForIdle();
 
 		expect(requests[0]).toContain("queued after agent end");
-		expect(harness.sessionManager.getEntries()).toContainEqual(
+		expect((await harness.session.getSessionEntries()).entries).toContainEqual(
 			expect.objectContaining({ type: "custom_message", customType: "agent-end-context" }),
 		);
 	});
@@ -671,7 +672,7 @@ describe("AgentSession actionable boundaries", () => {
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(requests[0]).toContain("persist before continue");
-		expect(harness.sessionManager.getEntries()).toContainEqual(
+		expect((await harness.session.getSessionEntries()).entries).toContainEqual(
 			expect.objectContaining({ type: "custom_message", customType: "pending-boundary" }),
 		);
 	});
@@ -744,7 +745,7 @@ describe("AgentSession actionable boundaries", () => {
 		await Promise.all([prompt, abort]);
 
 		expect(harness.faux.state.callCount).toBe(1);
-		expect(harness.sessionManager.getEntries()).toContainEqual(
+		expect((await harness.session.getSessionEntries()).entries).toContainEqual(
 			expect.objectContaining({ type: "custom", customType: "committed-after-abort", data: true }),
 		);
 		// #10607: settlement reports the abort although the last response succeeded.

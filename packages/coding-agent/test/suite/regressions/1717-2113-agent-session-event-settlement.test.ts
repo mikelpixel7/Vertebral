@@ -74,12 +74,7 @@ describe("regressions #1717/#2113: agent session event settlement", () => {
 			extensionFactories: [
 				(pi) => {
 					pi.on("tool_call", () => {
-						branchRolesAtToolCall.push(
-							harness.sessionManager
-								.getBranch()
-								.filter((entry) => entry.type === "message")
-								.map((entry) => entry.message.role),
-						);
+						branchRolesAtToolCall.push(harness.session.messages.map((message) => message.role));
 					});
 				},
 			],

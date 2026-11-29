@@ -144,7 +144,7 @@ describe("AgentSession codemode tool", () => {
 	it("presents callable tools per codemode.mode", async () => {
 		const harness = await setup();
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		const requestTools: string[][] = [];
 		const requestPrompts: string[] = [];
 		const record = (context: TranscriptContext) => {

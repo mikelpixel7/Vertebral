@@ -1,7 +1,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, Cursor, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
-import type { SessionEntry, SessionManager, SessionTreeNode } from "../session-manager.ts";
+import type { ContextEditableContent, SessionEntry, SessionManager, SessionTreeNode } from "../session-manager.ts";
 import { type CompactionMetadata, readCompactionSummary } from "./compaction.ts";
 import { projectEntryMessages } from "./events.ts";
 
@@ -73,6 +73,24 @@ export function historyEntries(
 		if (entry.kind === TREE_LABEL_KIND) {
 			const data = entry.data as { targetId: string; label: string };
 			return { ...base, type: "label", ...data };
+		}
+		if (entry.kind === CONTEXT_EDIT_ENTRY_KIND && entry.edits?.length) {
+			const edit = entry.edits[0]!;
+			if (edit.action === "omit") {
+				return { ...base, type: "context_edit", targetId: ids.format(edit.target), replacement: null };
+			}
+			const replaced = edit.messages[0];
+			if (
+				replaced &&
+				(replaced.role === "user" || replaced.role === "assistant" || replaced.role === "toolResult")
+			) {
+				return {
+					...base,
+					type: "context_edit",
+					targetId: ids.format(edit.target),
+					replacement: { content: replaced.content as ContextEditableContent },
+				};
+			}
 		}
 		const compaction = readCompactionSummary(entry);
 		if (compaction && entry.head !== undefined) {

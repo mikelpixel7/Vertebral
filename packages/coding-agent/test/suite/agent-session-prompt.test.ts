@@ -662,6 +662,7 @@ describe("AgentSession prompt characterization", () => {
 			);
 			releaseHandler();
 			await Promise.all([first, second]);
+			await harness.session.waitForIdle();
 
 			expect(requests).toHaveLength(1);
 			const texts = requests[0].messages.flatMap((message) =>

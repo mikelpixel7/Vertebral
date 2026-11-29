@@ -49,6 +49,7 @@ describe("AgentSession tool result images", () => {
 		]);
 
 		await harness.session.prompt("take a screenshot");
+		await harness.session.waitForIdle();
 
 		expect(normalizeToolResultImages).toHaveBeenCalledWith(expect.any(Array), {
 			autoResizeImages: false,

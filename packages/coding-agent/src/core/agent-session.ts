@@ -77,6 +77,8 @@ import {
 	type Conversation,
 	ConversationBusy,
 	type Cursor,
+	CompactionEntry as DurableCompactionEntry,
+	type EntryDraft,
 	type EntryId,
 	type EntryRecord,
 	type HookApi,
@@ -186,7 +188,14 @@ import {
 } from "./extensions/index.ts";
 import { emitSessionShutdownEvent } from "./extensions/runner.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
-import { type BashExecutionMessage, type CustomMessage, convertToLlm, createBranchSummaryMessage } from "./messages.ts";
+import {
+	type BashExecutionMessage,
+	COMPACTION_SUMMARY_PREFIX,
+	COMPACTION_SUMMARY_SUFFIX,
+	type CustomMessage,
+	convertToLlm,
+	createBranchSummaryMessage,
+} from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
@@ -607,6 +616,24 @@ export class AgentSession {
 	private _durableEventPending = 0;
 	private _emittingAgentSettled = false;
 	private _deferredSettledActions: Array<() => Promise<void>> = [];
+	/** Transient callback-scoped state while durable `turn_end` or `agent_before_settle` boundary hooks execute. */
+	private _turnEndBoundaryActive = false;
+	private _isBeforeSettle = false;
+	private _abortDuringBeforeSettle = false;
+	private _holdingPreSettleCustomMessages = false;
+	private _suppressTurnEndRunEnd = 0;
+	private _suppressTurnEndAgentStart = 0;
+	private _pendingPreSettleWrites: Array<{ appMessage: CustomMessage<unknown>; done: PromiseWithResolvers<void> }> =
+		[];
+	private _pendingBoundaryInputs: Array<{
+		text: string;
+		images: ImageContent[] | undefined;
+		behavior: "steer" | "followUp";
+		expand: boolean;
+		source: InputSource;
+		preflightResult?: (disposition: PromptDisposition) => void;
+		done: PromiseWithResolvers<PromptDisposition>;
+	}> = [];
 	/** Guard state while `before_agent_start` runs before durable admission. */
 	private _beforeAgentStartActive = false;
 	private _beforeAgentStartAborted = false;
@@ -1076,8 +1103,6 @@ export class AgentSession {
 		const runner = this._extensionRunner;
 		switch (event.type) {
 			case "agent_start":
-			case "agent_end":
-			case "agent_settled":
 			case "turn_start":
 			case "turn_end":
 			case "message_start":
@@ -1087,6 +1112,10 @@ export class AgentSession {
 			case "tool_execution_update":
 			case "tool_execution_end":
 				return runner.hasHandlers(event.type);
+			case "agent_end":
+				return runner.hasHandlers("agent_end") || runner.hasHandlers("agent_before_settle");
+			case "agent_settled":
+				return runner.hasHandlers("agent_settled") || runner.hasHandlers("agent_before_settle");
 			default:
 				return false;
 		}
@@ -1124,7 +1153,12 @@ export class AgentSession {
 					}
 				: event;
 
-		if (this._durableEventPending === 0 && (skipExtension || !this._hasDurableExtensionHandlers(enriched))) {
+		if (
+			this._durableEventPending === 0 &&
+			this._suppressTurnEndRunEnd === 0 &&
+			this._suppressTurnEndAgentStart === 0 &&
+			(skipExtension || !this._hasDurableExtensionHandlers(enriched))
+		) {
 			if (enriched.type === "agent_start") this._turnIndex = 0;
 			else if (enriched.type === "turn_end") this._turnIndex++;
 			this._emit(enriched);
@@ -1135,9 +1169,19 @@ export class AgentSession {
 		const task = this._durableEventQueue
 			.catch(() => {})
 			.then(async () => {
+				if (enriched.type === "agent_end" && this._suppressTurnEndRunEnd > 0) return;
+				if (enriched.type === "agent_settled" && this._suppressTurnEndRunEnd > 0) {
+					this._suppressTurnEndRunEnd--;
+					return;
+				}
+				if (enriched.type === "agent_start" && this._suppressTurnEndAgentStart > 0) {
+					this._suppressTurnEndAgentStart--;
+					return;
+				}
 				const forwarded = skipExtension ? enriched : await this._emitDurableExtensionEvent(enriched);
+				if (!forwarded) return;
 				this._emit(forwarded);
-				if (enriched.type === "agent_settled") {
+				if (forwarded.type === "agent_settled") {
 					await this._runDeferredSettledActions();
 				}
 			})
@@ -1147,24 +1191,30 @@ export class AgentSession {
 		this._durableEventQueue = task.catch(() => {});
 	}
 
-	private async _emitDurableExtensionEvent(event: AgentSessionEvent): Promise<AgentSessionEvent> {
+	private async _emitDurableExtensionEvent(event: AgentSessionEvent): Promise<AgentSessionEvent | undefined> {
 		if (event.type === "agent_start") {
 			this._turnIndex = 0;
 			await this._extensionRunner.emit({ type: "agent_start" });
 			return event;
 		}
 		if (event.type === "agent_end") {
+			if (!event.willRetry && this._extensionRunner.hasHandlers("agent_before_settle")) {
+				this._holdingPreSettleCustomMessages = true;
+			}
 			await this._extensionRunner.emit({ type: "agent_end", messages: event.messages });
 			return event;
 		}
 		if (event.type === "agent_settled") {
+			const preSettle = await this._runDurableBeforeSettle(event.aborted);
+			if (preSettle.continued) return undefined;
+			const settledEvent = preSettle.aborted === event.aborted ? event : { ...event, aborted: preSettle.aborted };
 			this._emittingAgentSettled = true;
 			try {
-				await this._extensionRunner.emit({ type: "agent_settled", aborted: event.aborted });
+				await this._extensionRunner.emit({ type: "agent_settled", aborted: settledEvent.aborted });
 			} finally {
 				this._emittingAgentSettled = false;
 			}
-			return event;
+			return settledEvent;
 		}
 		if (event.type === "turn_start") {
 			const extensionEvent: TurnStartEvent = {
@@ -1177,33 +1227,7 @@ export class AgentSession {
 		}
 		if (event.type === "turn_end") {
 			if (event.message.role === "assistant" && this._extensionRunner.hasHandlers("turn_end")) {
-				const outcome: AgentActivityOutcome =
-					event.message.stopReason === "aborted"
-						? "aborted"
-						: event.message.stopReason === "error"
-							? "error"
-							: "completed";
-				this._lastActivityOutcome = outcome;
-				const messageEntryId = this._findPersistedMessageEntryId(event.message) ?? "";
-				const toolResultEntryIds = event.toolResults.flatMap((result) => {
-					const entryId = this._findPersistedMessageEntryId(result);
-					return entryId ? [entryId] : [];
-				});
-				const boundary = await this._extensionRunner.emitBoundary(
-					{
-						type: "turn_end",
-						turnIndex: this._turnIndex,
-						message: event.message,
-						toolResults: event.toolResults,
-						messageEntryId,
-						toolResultEntryIds,
-						outcome,
-					},
-					(entries) => this._buildBoundaryContext(entries, "turn_end"),
-				);
-				if (boundary.valid && boundary.entries.length > 0) {
-					await this._commitDurableContextEdits(boundary.entries);
-				}
+				await this._runDurableTurnEndBoundary(event.message, event.toolResults);
 			}
 			this._turnIndex++;
 			return event;
@@ -1775,49 +1799,281 @@ export class AgentSession {
 		return this.sessionManager.getBranch();
 	}
 
-	/** Commit boundary context_edit drafts into durable so omitted/edited entries update model context and usage. */
-	private async _commitDurableContextEdits(drafts: SessionBoundaryDraft[]): Promise<void> {
+	/** Commit durable boundary drafts (custom, custom_message, context_edit, compaction) and notify listeners after canonical context updates. */
+	private async _commitDurableBoundaryDrafts(drafts: SessionBoundaryDraft[]): Promise<void> {
 		const host = this._durable;
-		if (!host || host.mirror.ended) return;
+		if (!host || host.mirror.ended || drafts.length === 0) return;
 		const ids = this._historyIds();
-		const edits: ContextEdit[] = [];
+		const prepared: EntryDraft[] = [];
 		for (const draft of drafts) {
-			if (draft.type !== "context_edit") continue;
-			const target = ids.parse(draft.targetId);
-			if (target === undefined) continue;
-			if (draft.replacement === null) {
-				edits.push({ target, action: "omit" });
-				continue;
-			}
-			const entry =
-				host.mirror.entries.find((candidate) => candidate.id === target) ??
-				(await exactEntry(host.conversation, target));
-			const original = entry?.model?.[0];
-			if (!original) continue;
-			if (original.role === "user" || original.role === "assistant" || original.role === "toolResult") {
-				const content =
-					(original.role === "assistant" || original.role === "toolResult") &&
-					typeof draft.replacement.content === "string"
-						? [{ type: "text" as const, text: draft.replacement.content }]
-						: draft.replacement.content;
-				edits.push({
-					target,
-					action: "replace",
-					messages: [{ ...original, content } as Message],
-				});
+			switch (draft.type) {
+				case "custom":
+					prepared.push({
+						kind: draft.customType,
+						...(draft.data === undefined
+							? {}
+							: { data: copyJson(draft.data, { omitUndefinedProperties: true }) }),
+					});
+					break;
+				case "custom_message": {
+					const appMessage: CustomMessage<unknown> = {
+						role: "custom",
+						customType: draft.customType,
+						content: draft.content ?? [],
+						display: draft.display,
+						details: draft.details,
+						timestamp: Date.now(),
+					};
+					prepared.push({
+						kind: CUSTOM_ENTRY_KIND,
+						data: copyJson(appMessage, { omitUndefinedProperties: true }),
+						model: convertToLlm([appMessage]),
+					});
+					break;
+				}
+				case "context_edit": {
+					const target = ids.parse(draft.targetId);
+					if (target === undefined) break;
+					let edit: ContextEdit | undefined;
+					if (draft.replacement === null) {
+						edit = { target, action: "omit" };
+					} else {
+						const entry =
+							host.mirror.entries.find((candidate) => candidate.id === target) ??
+							(await exactEntry(host.conversation, target));
+						const original = entry?.model?.[0];
+						if (
+							original &&
+							(original.role === "user" || original.role === "assistant" || original.role === "toolResult")
+						) {
+							const content =
+								(original.role === "assistant" || original.role === "toolResult") &&
+								typeof draft.replacement.content === "string"
+									? [{ type: "text" as const, text: draft.replacement.content }]
+									: draft.replacement.content;
+							edit = {
+								target,
+								action: "replace",
+								messages: [{ ...original, content } as Message],
+							};
+						}
+					}
+					if (edit) {
+						prepared.push({ kind: CONTEXT_EDIT_ENTRY_KIND, edits: [edit] });
+					}
+					break;
+				}
+				case "compaction": {
+					const head = draft.firstKeptEntryId === null ? ("self" as const) : ids.parse(draft.firstKeptEntryId);
+					if (head === undefined) break;
+					const summaryText = `${COMPACTION_SUMMARY_PREFIX}${draft.summary}${COMPACTION_SUMMARY_SUFFIX}`;
+					prepared.push({
+						kind: DurableCompactionEntry.kind,
+						head,
+						data: { reason: "manual" },
+						model: [{ role: "user", content: summaryText, timestamp: Date.now() }],
+					});
+					break;
+				}
 			}
 		}
-		if (edits.length === 0) return;
-		await host.conversation.submit(
-			{
-				type: "write",
-				entry: {
-					kind: CONTEXT_EDIT_ENTRY_KIND,
-					edits,
+		if (prepared.length === 0) return;
+
+		const committedIds: string[] = [];
+		for (const entry of prepared) {
+			const submission = await host.conversation.submit({ type: "write", entry }, BACKGROUND_CONTEXT);
+			if (!this.isStreaming) {
+				const record = await submission.status(BACKGROUND_CONTEXT);
+				if (record.type === "write" && record.status === "done") {
+					committedIds.push(ids.format(record.entry));
+				}
+			}
+		}
+		if (committedIds.length === 0) return;
+		const byId = new Map(this._durableBranchEntries().map((entry) => [entry.id, entry] as const));
+		for (const id of committedIds) {
+			const entry = byId.get(id);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+	}
+
+	private async _flushPendingPreSettleWrites(): Promise<void> {
+		const pending = this._pendingPreSettleWrites.splice(0);
+		if (pending.length === 0) return;
+		try {
+			await this._withCurrentDurable(async ({ conversation }) => {
+				for (const item of pending) {
+					await conversation.submit(
+						{
+							type: "write",
+							entry: {
+								kind: CUSTOM_ENTRY_KIND,
+								data: copyJson(item.appMessage, { omitUndefinedProperties: true }),
+								model: convertToLlm([item.appMessage]),
+							},
+						},
+						BACKGROUND_CONTEXT,
+					);
+				}
+			});
+			for (const item of pending) item.done.resolve();
+		} catch (error) {
+			for (const item of pending) item.done.reject(error);
+			throw error;
+		}
+	}
+
+	private async _submitBoundaryInput(item: (typeof this._pendingBoundaryInputs)[number]): Promise<void> {
+		try {
+			const input = await this._runInputHandlers(item.text, item.images, item.source, item.behavior);
+			if (!input) {
+				item.preflightResult?.("handled");
+				item.done.resolve("handled");
+				return;
+			}
+			const promptText = item.expand
+				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
+				: input.text;
+			const queued = await this._submitInput(promptText, input.images, item.behavior);
+			const disposition: PromptDisposition = queued ? "queued" : "started";
+			item.preflightResult?.(disposition);
+			item.done.resolve(disposition);
+		} catch (error) {
+			item.done.reject(error);
+		}
+	}
+
+	private async _runDurableTurnEndBoundary(
+		message: AssistantMessage,
+		toolResults: ToolResultMessage[],
+	): Promise<void> {
+		const outcome: AgentActivityOutcome =
+			message.stopReason === "aborted" ? "aborted" : message.stopReason === "error" ? "error" : "completed";
+		this._lastActivityOutcome = outcome;
+		const messageEntryId = this._findPersistedMessageEntryId(message) ?? "";
+		const toolResultEntryIds = toolResults.flatMap((result) => {
+			const entryId = this._findPersistedMessageEntryId(result);
+			return entryId ? [entryId] : [];
+		});
+		this._turnEndBoundaryActive = true;
+		let boundary: Awaited<ReturnType<ExtensionRunner["emitBoundary"]>>;
+		try {
+			boundary = await this._extensionRunner.emitBoundary(
+				{
+					type: "turn_end",
+					turnIndex: this._turnIndex,
+					message,
+					toolResults,
+					messageEntryId,
+					toolResultEntryIds,
+					outcome,
 				},
-			},
-			BACKGROUND_CONTEXT,
-		);
+				(entries) => this._buildBoundaryContext(entries, "turn_end"),
+			);
+		} finally {
+			this._turnEndBoundaryActive = false;
+		}
+		if (boundary.valid && boundary.entries.length > 0) {
+			await this._commitDurableBoundaryDrafts(boundary.entries);
+		}
+		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
+		if (this.isStreaming) {
+			for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+			return;
+		}
+		const steers = boundaryInputs.filter((item) => item.behavior === "steer");
+		const followUps = boundaryInputs.filter((item) => item.behavior === "followUp");
+		if (boundary.valid && boundary.continue) {
+			const finalPreview = this._buildBoundaryContext([], "turn_end");
+			if (!finalPreview.canContinue && boundaryInputs.length === 0) {
+				this._reportInvalidBoundaryContinuation("turn_end");
+				return;
+			}
+			this._suppressTurnEndRunEnd++;
+			this._suppressTurnEndAgentStart++;
+			if (steers.length > 0) {
+				await this._submitBoundaryInput(steers[0]!);
+				for (const item of steers.slice(1)) await this._submitBoundaryInput(item);
+				for (const item of followUps) await this._submitBoundaryInput(item);
+			} else if (followUps.length > 0) {
+				await this._submitBoundaryInput(followUps[0]!);
+				for (const item of followUps.slice(1)) await this._submitBoundaryInput(item);
+			} else if (this._durable) {
+				await this._durable.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+			}
+			return;
+		}
+		if (boundaryInputs.length > 0) {
+			this._suppressTurnEndRunEnd++;
+			this._suppressTurnEndAgentStart++;
+			for (const item of steers) await this._submitBoundaryInput(item);
+			for (const item of followUps) await this._submitBoundaryInput(item);
+		}
+	}
+
+	private async _runDurableBeforeSettle(runAborted: boolean): Promise<{ continued: boolean; aborted: boolean }> {
+		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
+			this._holdingPreSettleCustomMessages = false;
+			await this._flushPendingPreSettleWrites();
+			return { continued: false, aborted: runAborted };
+		}
+		this._isBeforeSettle = true;
+		this._abortDuringBeforeSettle = false;
+		this._holdingPreSettleCustomMessages = true;
+		let boundary: Awaited<ReturnType<ExtensionRunner["emitBoundary"]>>;
+		try {
+			boundary = await this._extensionRunner.emitBoundary(
+				{
+					type: "agent_before_settle",
+					outcome: runAborted ? "aborted" : this._lastActivityOutcome,
+				},
+				(entries) => this._buildBoundaryContext(entries, "agent_before_settle"),
+			);
+		} finally {
+			this._isBeforeSettle = false;
+			this._holdingPreSettleCustomMessages = false;
+		}
+		if (boundary.valid && boundary.entries.length > 0) {
+			await this._commitDurableBoundaryDrafts(boundary.entries);
+		}
+		await this._flushPendingPreSettleWrites();
+		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
+		if (this._abortDuringBeforeSettle) {
+			for (const item of boundaryInputs) item.done.resolve("handled");
+			return { continued: false, aborted: true };
+		}
+		if (this.isStreaming) {
+			for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+			return { continued: false, aborted: runAborted };
+		}
+		const finalPreview = this._buildBoundaryContext([], "agent_before_settle");
+		const llmMessages = finalPreview.llmMessages;
+		const finalRole = llmMessages[llmMessages.length - 1]?.role;
+		const hasNonSystemContext = llmMessages.some((message) => message.role !== "system");
+		const contextCanContinue = hasNonSystemContext && finalRole !== "assistant";
+		const host = this._durable;
+		if (boundary.valid && boundary.continue) {
+			if (contextCanContinue && host) {
+				await host.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+				return { continued: true, aborted: false };
+			}
+			if (finalRole === "assistant" && boundaryInputs.length > 0) {
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+				return { continued: true, aborted: false };
+			}
+			this._reportInvalidBoundaryContinuation("agent_before_settle");
+			for (const item of boundaryInputs) item.done.resolve("handled");
+			return { continued: false, aborted: runAborted };
+		}
+		if (boundaryInputs.length > 0) {
+			if (contextCanContinue || finalRole === "assistant") {
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+				return { continued: true, aborted: false };
+			}
+			for (const item of boundaryInputs) item.done.resolve("handled");
+		}
+		return { continued: false, aborted: runAborted };
 	}
 
 	private _createBoundaryPreviewManager(drafts: SessionBoundaryDraft[]): SessionManager {
@@ -1833,14 +2089,25 @@ export class AgentSession {
 		boundary: "turn_end" | "agent_before_settle",
 	): BoundaryContextPreview {
 		const projection = this._createBoundaryPreviewManager(drafts).buildSessionProjection();
-		const pendingMessages: AgentMessage[] = (this._durable?.mirror.inbox?.items ?? []).flatMap((item) =>
-			item.mode === "write" ? [] : [{ role: "user", content: item.content, timestamp: Date.now() }],
-		);
+		const pendingMessages: AgentMessage[] = [
+			...(this._durable?.mirror.inbox?.items ?? []).flatMap((item) =>
+				item.mode === "write" ? [] : [{ role: "user" as const, content: item.content, timestamp: Date.now() }],
+			),
+			...this._pendingBoundaryInputs.map((item) => ({
+				role: "user" as const,
+				content: item.text,
+				timestamp: Date.now(),
+			})),
+			...this._pendingPreSettleWrites.map((item) => item.appMessage),
+		];
 		const llmMessages = convertToLlm(projection.messages);
 		const finalRole = llmMessages[llmMessages.length - 1]?.role;
 		const hasNonSystemContext = llmMessages.some((message) => message.role !== "system");
 		const contextCanContinue = hasNonSystemContext && finalRole !== "assistant";
-		const pendingCustomContext = this._durable?.mirror.inbox?.items.some((item) => item.mode === "write") ?? false;
+		const pendingCustomContext =
+			(this._durable?.mirror.inbox?.items.some((item) => item.mode === "write") ?? false) ||
+			this._pendingPreSettleWrites.length > 0;
+		const pendingCount = this.pendingMessageCount + this._pendingBoundaryInputs.length;
 		return {
 			contextEntries: projection.entries,
 			contextMessages: projection.messages,
@@ -1849,9 +2116,7 @@ export class AgentSession {
 			canContinue:
 				contextCanContinue ||
 				pendingCustomContext ||
-				(boundary === "turn_end"
-					? this.pendingMessageCount > 0
-					: finalRole === "assistant" && this.pendingMessageCount > 0),
+				(boundary === "turn_end" ? pendingCount > 0 : finalRole === "assistant" && pendingCount > 0),
 		};
 	}
 
@@ -2194,6 +2459,14 @@ export class AgentSession {
 		this._durableAssistantMessageEndHandled = 0;
 		this._durablePreEmittedAssistantStart = false;
 		this._durableTurnStartPreEmitted = false;
+		this._turnEndBoundaryActive = false;
+		this._isBeforeSettle = false;
+		this._abortDuringBeforeSettle = false;
+		this._holdingPreSettleCustomMessages = false;
+		this._suppressTurnEndRunEnd = 0;
+		this._suppressTurnEndAgentStart = 0;
+		for (const item of this._pendingPreSettleWrites.splice(0)) item.done.resolve();
+		for (const item of this._pendingBoundaryInputs.splice(0)) item.done.resolve("handled");
 	}
 
 	/**
@@ -2327,7 +2600,13 @@ export class AgentSession {
 
 	/** Whether the session has no active agent run, compaction, branch summary, retry, or queued continuation. */
 	get isIdle(): boolean {
-		return !this.isStreaming && !this._beforeAgentStartActive && !this.isCompacting;
+		return (
+			!this.isStreaming &&
+			!this._beforeAgentStartActive &&
+			!this._isBeforeSettle &&
+			!this._turnEndBoundaryActive &&
+			!this.isCompacting
+		);
 	}
 
 	/** Current effective system prompt, including changes not yet sent to the model. */
@@ -3015,6 +3294,19 @@ export class AgentSession {
 			});
 			return deferred.promise;
 		}
+		if ((this._turnEndBoundaryActive || this._isBeforeSettle) && !this.isStreaming && options?.streamingBehavior) {
+			const done = Promise.withResolvers<PromptDisposition>();
+			this._pendingBoundaryInputs.push({
+				text,
+				images: options.images,
+				behavior: options.streamingBehavior,
+				expand,
+				source: options.source ?? "interactive",
+				preflightResult: options.preflightResult,
+				done,
+			});
+			return done.promise;
+		}
 		this._promptPreflightCount++;
 		try {
 			const input = await this._runInputHandlers(
@@ -3420,6 +3712,11 @@ export class AgentSession {
 			this._pendingPreStartWrites.push({ appMessage, done });
 			return done.promise;
 		}
+		if (this._holdingPreSettleCustomMessages && options?.triggerTurn !== true) {
+			const done = Promise.withResolvers<void>();
+			this._pendingPreSettleWrites.push({ appMessage, done });
+			return done.promise;
+		}
 		const triggerWhenIdle = options?.triggerTurn === true && options.deliverAs !== "nextTurn" && !this.isStreaming;
 		if (this._emittingAgentSettled && triggerWhenIdle) {
 			const deferred = Promise.withResolvers<void>();
@@ -3563,6 +3860,9 @@ export class AgentSession {
 		if (this._beforeAgentStartActive) {
 			this._beforeAgentStartAborted = true;
 		}
+		if (this._isBeforeSettle) {
+			this._abortDuringBeforeSettle = true;
+		}
 		this._runCancellation?.cancel();
 		this.abortRetry();
 		this.abortCompaction();
@@ -3593,6 +3893,8 @@ export class AgentSession {
 			}
 			if (
 				!this._beforeAgentStartActive &&
+				!this._isBeforeSettle &&
+				!this._turnEndBoundaryActive &&
 				!this.isStreaming &&
 				this._durableEventPending === 0 &&
 				!this._compactionAbortController &&
