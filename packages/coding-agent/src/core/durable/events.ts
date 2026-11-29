@@ -51,8 +51,8 @@ export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[
  * Project committed durable entries synchronously into pi's transcript order.
  *
  * Matches durable's context derivation (head-marker slicing, omit/replace edits, tool-result placement
- * directly after the calling assistant turn, and leading system baseline) while keeping custom messages
- * and terminal error/aborted assistant entries visible without synthesizing missing tool results.
+ * directly after the calling assistant turn, and a baseline before the first prompt) while preserving
+ * passive custom messages written before the prompt and keeping terminal error/aborted assistants visible.
  */
 export function projectEntriesToMessages(entries: readonly EntryRecord[]): AgentMessage[] {
 	if (entries.length === 0) return [];
@@ -78,7 +78,7 @@ export function projectEntriesToMessages(entries: readonly EntryRecord[]): Agent
 		for (const message of contributed) messages.push(message);
 	}
 	const baseline = findBaselineSystemMessage(head, active);
-	return leadWithSystem(omitSupersededErrorAssistants(orderCommittedToolResults(messages)), baseline);
+	return positionSystemBaseline(omitSupersededErrorAssistants(orderCommittedToolResults(messages)), baseline);
 }
 
 /** Hide failed retry attempts superseded by a later assistant response in the same turn, keeping terminal errors. */
@@ -123,14 +123,19 @@ function findBaselineSystemMessage(
 	return undefined;
 }
 
-function leadWithSystem(messages: AgentMessage[], baseline: Message | null | undefined): AgentMessage[] {
+function positionSystemBaseline(messages: AgentMessage[], baseline: Message | null | undefined): AgentMessage[] {
 	const index = messages.findIndex((message) => message.role === "system");
 	if (index <= 0) return messages;
 	const system = messages[index]!;
 	if (system !== baseline && messages.slice(0, index).some((message) => message.role !== "user")) {
 		return messages;
 	}
-	return [system, ...messages.slice(0, index), ...messages.slice(index + 1)];
+	// The native baseline may commit after the first user input. Move it before that input,
+	// not across passive custom messages already recorded when the operator sent the prompt.
+	let start = 0;
+	while (start < index && messages[start]!.role === "custom") start++;
+	if (start === index) return messages;
+	return [...messages.slice(0, start), system, ...messages.slice(start, index), ...messages.slice(index + 1)];
 }
 
 function orderCommittedToolResults(messages: readonly AgentMessage[]): AgentMessage[] {

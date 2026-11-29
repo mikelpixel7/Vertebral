@@ -733,12 +733,13 @@ describe("codemode options and store", () => {
 	it("loads the values written on the current branch", async () => {
 		const harness = await setup();
 		await run(harness, increment);
-		const firstPrompt = harness.sessionManager.getBranch().find((entry) => entry.type === "message");
-		if (!firstPrompt) throw new Error("No first prompt entry");
+		const { entries } = await harness.session.getSessionEntries();
+		const firstPrompt = entries.find((entry) => entry.type === "message" && entry.message.role === "system");
+		if (!firstPrompt) throw new Error("No first system prompt entry");
 		expect(resultText(await run(harness, increment))).toBe("2");
 
-		// Branch from the first prompt: the store entries written after it are on another path.
-		harness.sessionManager.branch(firstPrompt.id);
+		// Fork the actual conversation from before the first script's writes.
+		expect(await harness.session.navigateTree(firstPrompt.id)).toMatchObject({ cancelled: false });
 		expect(resultText(await run(harness, increment))).toBe("1");
 	});
 

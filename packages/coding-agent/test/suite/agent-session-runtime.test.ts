@@ -439,7 +439,7 @@ describe("AgentSessionRuntime characterization", () => {
 					: undefined,
 		}));
 		const previousSessionFile = runtime.session.sessionFile;
-		const leafId = runtime.session.sessionManager.getLeafId();
+		const leafId = await runtime.session.getSessionLeafId();
 		expect(leafId).toBeTruthy();
 
 		const result = await runtime.fork(leafId!, { position: "at" });
@@ -552,7 +552,7 @@ describe("AgentSessionRuntime characterization", () => {
 								.join("")
 					: undefined,
 		}));
-		const leafId = runtime.session.sessionManager.getLeafId();
+		const leafId = await runtime.session.getSessionLeafId();
 		expect(leafId).toBeTruthy();
 		expect(runtime.session.sessionFile).toBeUndefined();
 

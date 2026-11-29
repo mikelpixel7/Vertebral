@@ -246,7 +246,7 @@ describe("AgentSession bash and persistence characterization", () => {
 		await harness.session.prompt("start");
 		await harness.session.waitForIdle();
 
-		const entries = harness.sessionManager.getEntries();
+		const { entries } = await harness.session.getSessionEntries();
 		// The prompt is declared by the first request, after the queued custom message.
 		expect(entries.map((entry) => entry.type)).toEqual([
 			"custom_message",
