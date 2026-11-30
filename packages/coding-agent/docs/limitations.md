@@ -17,12 +17,18 @@ This is the single list. If another document disagrees with this page, this page
    builds of identical source can differ in embedded model data — prices in particular. Functionally
    the same code, not bit-identical output.
 5. **It does not import sessions from the upstream Pi agent.** See [sessions.md](sessions.md).
+6. **Some inherited files still name upstream's `~/.pi` directory — do not follow it.** The `examples`
+   folder and `CHANGELOG.md` ship as upstream left them: they mention the old configuration directory
+   and, in historical entries, the old package name. They are inherited history, nothing on the
+   first-run path reads them, and the real locations are in [sessions.md](sessions.md). Removing them
+   is tracked as packet `P-HELP-IDENTITY`.
 
 ## Verification status
 
 - Exercised on Windows: install into a separate prefix, `--version`, a real prompt with a tool call,
   a transcript on disk, resume by path after moving the configuration root, and removal by deleting
-  the prefix.- The global npm prefix was measured before, during and after an install-and-remove cycle over the
+  the prefix.
+- The global npm prefix was measured before, during and after an install-and-remove cycle over the
   whole package tree, and was unchanged.
 - The test suite of this build has known failures inherited from the in-progress migration work. They
   are tracked, and none of them is newly introduced by this candidate.
