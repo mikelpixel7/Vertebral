@@ -9,7 +9,7 @@ credentials or history.
 
 ## Read this before you install
 
-> **This package shares its npm package name with the upstream harness it descends from, `@earendil-works/pi-coding-agent`. If a global npm install of that name already exists on the machine — some machines run other agents from it — a global install here replaces it and renames its binaries, and `npm uninstall -g` then removes it entirely. Install into a prefix, as below.**
+> **This package shares its npm package name with the upstream harness it descends from, `@earendil-works/pi-coding-agent`. If a global npm install of that name already exists on the machine — some machines run other agents from it — a global install here replaces it and renames its binaries, and the global uninstall command then removes it entirely. Never install it into the global prefix; install into a prefix, as below.**
 
 ### Install into a prefix
 
