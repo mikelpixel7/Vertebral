@@ -9,7 +9,8 @@ process that started it.
 %USERPROFILE%\.vertebral-cli\agent\sessions\--<mangled-cwd>--\<timestamp>_<uuid>.jsonl
 ```
 
-The configuration root is `.vertebral-cli`. Inside it, `agent\` holds `settings.json`, `auth.json`,
+The configuration root is `.vertebral-cli`. Inside it, `agent\` holds `auth.json`, the model store
+(`models-store.json`), the `sessions\` folder and the `durable\` folder.
 the model store and the `sessions\` folder. One session is one `.jsonl` transcript, appended per turn.
 
 Beside `sessions\` there is a `durable\` folder written by the session store: session structure,
@@ -18,7 +19,7 @@ not the message log. If you are looking for what was said, read the `.jsonl` und
 ## Resuming
 
 ```powershell
-& C:\vertebral\vertebral.cmd --session C:\Users\<you>\.vertebral-cli\agent\sessions\--C--work--\2026-11-29T14-01-49-733Z_<id>.jsonl
+& C:\vertebral-test\vertebral.cmd --session C:\Users\<you>\.vertebral-cli\agent\sessions\--C--work--\<timestamp>_<id>.jsonl
 ```
 
 The transcript carries the provider and model it used, so resuming does not ask you to choose them

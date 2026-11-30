@@ -5,6 +5,7 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
+import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@earendil-works/pi-ai";
 import { setCapabilityOverrides, takeProgramResumeToken } from "@earendil-works/pi-tui";
@@ -1098,8 +1099,10 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		});
 		// Print mode has no TUI, so nothing else tells the user where the transcript went.
 		// Report it on stderr to keep stdout parseable: one transcript, one path.
+		// Only when it exists: a run that ends before the first turn (no models, no credentials) never
+		// writes the file, and printing its path anyway sends the user to a file that is not there.
 		const printedSessionFile = runtime.session.sessionFile;
-		if (printedSessionFile) console.error(`Session: ${printedSessionFile}`);
+		if (printedSessionFile && existsSync(printedSessionFile)) console.error(`Session: ${printedSessionFile}`);
 		stopThemeWatcher();
 		restoreStdout();
 		if (exitCode !== 0) {

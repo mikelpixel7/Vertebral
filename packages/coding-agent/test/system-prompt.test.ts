@@ -48,9 +48,9 @@ describe("buildSystemPrompt", () => {
 				skills: [],
 			});
 
-			expect(defaultPrompt.startsWith("You are a coding assistant running inside pi, a coding agent harness.")).toBe(
-				true,
-			);
+			expect(
+				defaultPrompt.startsWith("You are a coding assistant running inside Vertebral, a coding agent harness."),
+			).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
 
@@ -130,6 +130,8 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).not.toContain("docs/extensions.md");
 			expect(prompt).not.toContain("pi docs");
 			expect(prompt).not.toContain("Pi documentation");
+			expect(prompt).not.toContain("running inside pi");
+			expect(prompt).toContain("running inside Vertebral");
 			expect(prompt).toContain(
 				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
 			);

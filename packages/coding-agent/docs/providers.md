@@ -1,7 +1,22 @@
 # Providers
 
-A provider is the account this build talks to. You log in once; the credential is stored under
-`.vertebral-cli\agent\`.
+A provider is the account this build talks to. Log in once; the credential is stored under
+`%USERPROFILE%\.vertebral-cli\agent\`.
+
+## A fresh install has no models, and that is expected
+
+Before you log in, there is nothing to run and nothing to list. Any model command in that state —
+including `--list-models` — reports only this:
+
+```
+Warning: No models available. Use /login to log into a provider via OAuth or API key. See:
+  <install>\docs\providers.md
+  <install>\docs\models.md
+No models available. ...
+```
+
+That is not a broken install. **`/login` is the way forward**; the two paths in the message lead back
+here and to [models.md](models.md), and neither will give you a provider id before you have logged in.
 
 ## Log in
 
@@ -9,30 +24,35 @@ A provider is the account this build talks to. You log in once; the credential i
 /login
 ```
 
-`/login <provider>` signs in with an account flow when the provider supports one, and otherwise asks
-for an API key. Non-interactive runs read the key from the provider's environment variable, so a script
-never needs a browser session.
+The picker lists every provider this build knows, with the account flows each supports. Choosing one
+either starts an OAuth flow (the browser opens, or the URL is printed for you to open) or asks for an
+API key. The result is written to `agent\auth.json`.
 
-## Which provider ids exist here
+For unattended runs there are two supported routes: set the provider's API key in the environment
+variable that provider documents, or pass `--api-key` for a single run. Neither writes into
+`auth.json`.
 
-Run this and read the first column — it is the exact id:
+## After you are logged in
 
 ```powershell
-& C:\vertebral\vertebral.cmd --list-models
+& C:\vertebral-test\vertebral.cmd --list-models
 ```
 
-Ids are not guesses and not aliases. A name that is not printed there is not registered, and starting
-a session with it fails with `Unknown provider "<name>"`.
+The first column is the **provider id** and the second is the **model id** — the exact strings
+`--provider` and `--model` expect. See [models.md](models.md) for the other columns.
 
-## When login seems to work but nothing runs
+## When it fails anyway
 
-- **`Unknown provider`** — the id you passed is not in this build's catalogue. Re-read the first column
-  of `--list-models`.
-- **A 402 or "insufficient balance" from the provider** — the request authenticated and the provider
-  refused it for billing. That is an account state, not an install defect; top up or switch accounts.
-  The transcript for that attempt still exists, so you can read exactly what was sent and returned.
-- **No models offered** — the account is not entitled to any model in the embedded catalogue. The
-  catalogue is fetched when the package is built, so it reflects the provider's state at that time.
+- **`Unknown provider "<name>"`** — the id is not one this build registers. With no models loaded,
+  `--list-models` cannot show you the list, so use `/login` to see the providers that exist; after
+  logging in, `--list-models` prints the ids verbatim.
+- **`Error: Model "<name>" not found`** — same rule, for the model half of the pair.
+- **A 401 from the provider** — the request reached the provider and the credential was rejected. The
+  transcript is written for this case, so you can read exactly what was sent and returned.
+- **A 402 or "insufficient balance"** — the request authenticated and the provider refused it on
+  billing. That is an account state, not an install defect.
+- **A run that ends before the first turn** (no models, no credential) writes **no transcript**, so no
+  `Session:` line is printed. Nothing is broken; there was nothing to record.
 
 Provider terms, quotas and spending limits belong to the provider. This page documents only what the
 binary does.
