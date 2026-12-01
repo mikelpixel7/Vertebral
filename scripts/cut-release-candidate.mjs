@@ -84,6 +84,31 @@ const log = (s) => console.log(s);
 const stage = (n, s) => log(`\n=== [${n}] ${s}`);
 
 /** Run a command, echo it, return {code,out,err}. `env` replaces the environment when given. */
+/**
+ * Git never goes through a shell.
+ *
+ * run() below passes argv through cmd.exe on Windows, and a double-quoted argument containing a
+ * newline is terminated at the first newline. That is how lite-rc8 was cut: the tag message became
+ * `git tag -a lite-rc8 -m "Vertebral lite lite-rc8"` with no commit argument, git tagged HEAD, the
+ * remaining lines ran as separate commands nobody checked, and the cut still exited 0. An argument
+ * must never be able to become two commands.
+ */
+function runGit(cmdArgs, opts = {}) {
+	if (!opts.quiet) log(`  $ git ${cmdArgs.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(" ")}`);
+	const r = spawnSync("git", cmdArgs, {
+		shell: false,
+		cwd: opts.cwd,
+		env: opts.env || process.env,
+		encoding: "utf8",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	const out = (r.stdout || "").trim();
+	const err = (r.stderr || "").trim();
+	if (!opts.quiet && out) log(out.split("\n").slice(-12).map((l) => `    ${l}`).join("\n"));
+	if (!opts.quiet && err) log(err.split("\n").slice(-12).map((l) => `    ! ${l}`).join("\n"));
+	return { code: r.status === null ? 1 : r.status, out, err };
+}
+
 function run(cmd, cmdArgs, opts = {}) {
 	const q = (s) => (/[\s"']/.test(s) ? `"${String(s).replace(/"/g, '\\"')}"` : String(s));
 	const line = [cmd, ...cmdArgs].map(q).join(" ");
@@ -115,7 +140,7 @@ const sha256 = (file) => createHash("sha256").update(fs.readFileSync(file)).dige
 
 // ---------------------------------------------------------------- 0 preflight
 stage(0, "preflight");
-const top = run("git", ["rev-parse", "--show-toplevel"], { quiet: true });
+const top = runGit(["rev-parse", "--show-toplevel"], { quiet: true });
 if (top.code !== 0) die(EXIT.USAGE, "not inside a git worktree");
 const REPO = top.out;
 const OUT = path.resolve(args.out || path.join(REPO, "09_output", TAG));
@@ -136,7 +161,7 @@ log(`  facts       scripts/shipped-facts.json from ${FROM}: artifact ${"(read at
 
 // ---------------------------------------------------------------- 1 REFUSAL: dirty
 stage(1, "refusal — worktree must be clean");
-const status = run("git", ["status", "--porcelain"], { cwd: REPO, quiet: true });
+const status = runGit(["status", "--porcelain"], { cwd: REPO, quiet: true });
 if (status.out.length > 0) {
 	log(status.out.split("\n").slice(0, 20).map((l) => `    ${l}`).join("\n"));
 	die(EXIT.DIRTY, `worktree is dirty (${status.out.split("\n").length} path(s)); refusing to cut ${TAG}`);
@@ -145,9 +170,9 @@ log("  clean");
 
 // ---------------------------------------------------------------- 2 REFUSAL: tag exists
 stage(2, "refusal — tag name must be free, locally and on the remote");
-const localTag = run("git", ["rev-parse", "-q", "--verify", `refs/tags/${TAG}`], { cwd: REPO, quiet: true });
+const localTag = runGit(["rev-parse", "-q", "--verify", `refs/tags/${TAG}`], { cwd: REPO, quiet: true });
 if (localTag.code === 0) die(EXIT.TAG, `tag ${TAG} already exists locally at ${localTag.out}`);
-const remoteTag = run("git", ["ls-remote", "--tags", "origin", `refs/tags/${TAG}`], { cwd: REPO, quiet: true });
+const remoteTag = runGit(["ls-remote", "--tags", "origin", `refs/tags/${TAG}`], { cwd: REPO, quiet: true });
 if (remoteTag.out.length > 0) die(EXIT.TAG, `tag ${TAG} already exists on origin: ${remoteTag.out}`);
 log("  free");
 
@@ -155,11 +180,11 @@ log("  free");
 stage(3, "build in a pristine worktree");
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(WORK, { recursive: true });
-let r = run("git", ["worktree", "prune"], { cwd: REPO, quiet: true });
+let r = runGit(["worktree", "prune"], { cwd: REPO, quiet: true });
 if (r.code !== 0) log(`  ! worktree prune returned ${r.code} (continuing)`);
-r = run("git", ["worktree", "add", "-f", "--detach", SRC, FROM], { cwd: REPO });
+r = runGit(["worktree", "add", "-f", "--detach", SRC, FROM], { cwd: REPO });
 if (r.code !== 0) die(EXIT.BUILD, `could not create pristine worktree at ${FROM}`);
-const builtSha = run("git", ["rev-parse", "HEAD"], { cwd: SRC, quiet: true }).out;
+const builtSha = runGit(["rev-parse", "HEAD"], { cwd: SRC, quiet: true }).out;
 // The artifact basename and the documented install prefix are NOT typed here. They live in
 // scripts/shipped-facts.json, which the shipped docs also read, and the copy that matters is the one
 // inside the commit being cut — not whatever happens to be in the working tree.
@@ -286,9 +311,24 @@ if (repro.code !== 0) die(EXIT.GATE, `reproducibility gate failed on ${path.base
 // ---------------------------------------------------------------- 6 tag (first repo mutation)
 stage(6, "tag");
 const tagMsg = `Vertebral lite ${TAG}\n\nartifact ${path.basename(ARTIFACT)} ${BYTES} bytes sha256 ${SHA}\ncommit ${builtSha}\ncut by scripts/cut-release-candidate.mjs`;
-r = run("git", ["tag", "-a", TAG, "-m", tagMsg, builtSha], { cwd: REPO });
+// The message goes through a file, not an argument. A newline in argv is what voided lite-rc8.
+const msgDir = fs.mkdtempSync(path.join(os.tmpdir(), "vertebral-tagmsg-"));
+const msgFile = path.join(msgDir, "message.txt");
+fs.writeFileSync(msgFile, `${tagMsg}\n`);
+r = runGit(["tag", "-a", TAG, "-F", msgFile, builtSha], { cwd: REPO });
+fs.rmSync(msgDir, { recursive: true, force: true });
 if (r.code !== 0) die(EXIT.TAG, `could not create tag ${TAG}`);
-log(`  created ${TAG} -> ${builtSha}`);
+
+// Read back what was made, not what was asked for. lite-rc8 exited 0 with eight green conditions and
+// a tag naming the tool branch: the tool logged its intention and never looked at the result. The rule
+// lives in one place — tag-names-commit.mjs — which the cut calls and which can be run on its own
+// against a tag that is already published.
+const tagGate = run("node", [path.join(REPO, "scripts/tag-names-commit.mjs"), "--repo", REPO, "--tag", TAG, "--commit", builtSha, "--where", "local"], { quiet: true });
+log(`  ${tagGate.out.split("\n")[0]}`);
+if (tagGate.code !== 0) {
+	die(EXIT.TAG, `tag ${TAG} does not name the built commit ${builtSha} — not pushing.\n  ${tagGate.out.replace(/\n/g, "\n  ")}`);
+}
+log(`  created ${TAG} -> ${builtSha} (read back from the tag object, not assumed)`);
 
 // ---------------------------------------------------------------- 7 push (deferred to 11.5)
 // The tag is the only irreversible act in the run, so it is pushed LAST, after every condition has
@@ -299,6 +339,7 @@ if (!args.push) log("  NOT PUSHED (no --push)");
 
 // ---------------------------------------------------------------- 8 remote round trip
 let remoteOk = "SKIPPED", remoteVersion = "-", remoteRefUsed = null;
+let tagOnRemote = "SKIPPED (no --push)";
 if (!args["skip-remote"]) {
 	stage(8, "clone from GitHub, ci, build");
 	// A rehearsal tag must never be pushed, so the remote round trip verifies the COMMIT instead of the tag.
@@ -317,12 +358,12 @@ const remoteRef = args["remote-ref"] && args["remote-ref"] !== true ? String(arg
 	fs.rmSync(CLONE, { recursive: true, force: true });
 	// --remote-url exists so the clone step can be rehearsed without pushing anything. It substitutes the
 	// transport, not the condition: the same clone, the same check-before-build, the same commit assertion.
-	const remoteUrl = args["remote-url"] ? String(args["remote-url"]) : run("git", ["remote", "get-url", "origin"], { cwd: REPO, quiet: true }).out;
+	const remoteUrl = args["remote-url"] ? String(args["remote-url"]) : runGit(["remote", "get-url", "origin"], { cwd: REPO, quiet: true }).out;
 	if (args["remote-url"]) log(`  ! rehearsal transport: cloning from ${remoteUrl} instead of origin`);
 	log(`  remote ref  ${remoteRef}${pushed ? " (the tag)" : " (commit verification, tag not pushed)"}`);
-	r = run("git", ["clone", "--branch", remoteRef, "--quiet", remoteUrl, CLONE], { env: cleanEnv });
+	r = runGit(["clone", "--branch", remoteRef, "--quiet", remoteUrl, CLONE], { env: cleanEnv });
 	if (r.code !== 0) die(EXIT.REMOTE, `clone of ${remoteRef} from ${remoteUrl} failed`);
-	const cloneHead = run("git", ["rev-parse", "HEAD"], { cwd: CLONE, quiet: true }).out;
+	const cloneHead = runGit(["rev-parse", "HEAD"], { cwd: CLONE, quiet: true }).out;
 	log(`  clone HEAD ${cloneHead}`);
 	if (cloneHead !== builtSha) die(EXIT.REMOTE, `clone HEAD ${cloneHead} != built commit ${builtSha}`);
 	r = run("npm", ["ci", "--silent"], { cwd: CLONE, env: cleanEnv });
@@ -404,20 +445,36 @@ if (!args["skip-prompt"]) {
 }
 
 // ---------------------------------------------------------------- 11.5 push (irreversible)
+let pushedTagLines = "";
 if (args.push) {
 	stage(11.5, "push — every condition has passed");
 	const refs = [`refs/tags/${TAG}`];
 	if (args["push-branch"] && args["push-branch"] !== true) refs.push(`refs/heads/${args["push-branch"]}`);
-	r = run("git", ["push", "origin", ...refs], { cwd: REPO });
+	r = runGit(["push", "origin", ...refs], { cwd: REPO });
 	if (r.code !== 0) die(EXIT.REMOTE, `push failed: ${r.err.split("\n").pop()}`);
 	pushed = true;
 	log("  pushed");
+
+	// Condition 9, checked where a user gets it: the remote. The local repo is what we meant; origin is
+	// what exists. lite-rc8 was green on every local reading and wrong on the only one that matters.
+	const remoteTag = run("node", [path.join(REPO, "scripts/tag-names-commit.mjs"), "--repo", REPO, "--tag", TAG, "--commit", builtSha, "--where", "remote"], { quiet: true });
+	const lsr = runGit(["ls-remote", "origin", `refs/tags/${TAG}`, `refs/tags/${TAG}^{}`], { cwd: REPO, quiet: true });
+	pushedTagLines = lsr.out;
+	log(`  ${remoteTag.out.split("\n")[0]}`);
+	if (remoteTag.code !== 0) {
+		die(
+			EXIT.REMOTE,
+			`origin's ${TAG} does not name the built commit ${builtSha}. The tag is published and names the wrong ` +
+				`commit. Do not retag; record it and stop.\n  ${remoteTag.out.replace(/\n/g, "\n  ")}`,
+		);
+	}
+	tagOnRemote = `PASS — origin ${TAG}^{} = ${builtSha} = built commit`;
+	log(`  origin ${TAG}^{} = ${builtSha} (verified against the built commit)`);
 }
 
 // ---------------------------------------------------------------- 12 receipt
 stage(12, "receipt");
-const lsRemote = run("git", ["ls-remote", "origin", `refs/tags/${TAG}`, `refs/tags/${TAG}^{}`], { cwd: REPO, quiet: true });
-const conditions = [
+const lsRemote = runGit(["ls-remote", "origin", `refs/tags/${TAG}`, `refs/tags/${TAG}^{}`], { cwd: REPO, quiet: true });const conditions = [
 	["1", "clean clone from GitHub, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion} (via ${remoteRefUsed})`],
 	["2", "worktree clean before cutting", "PASS — refusal 1 armed, tree was clean"],
 	["3", "tag name free before cutting", "PASS — refusal 2 armed"],
@@ -425,6 +482,11 @@ const conditions = [
 	["6", "version consistency", `PASS — package.json ${VERSION}, binary ${bundleVersion.out.split("\n").pop()}, clone ${remoteVersion}, installed ${installedVersion}`],
 	["7", "one declared-credential prompt, real tool output", promptResult === "PASS" ? `PASS — ${toolOutput} hit(s) of ${TOOL_ECHO}` : promptResult],
 	["8", "transcript substance", promptResult === "PASS" ? `PASS — tool result, non-empty assistant, non-zero usage` : promptResult],
+	[
+		"9",
+		"TAG_NAMES_COMMIT — the tag on origin peels to the commit that was built and gated",
+		tagOnRemote,
+	],
 ];
 const receipt = [
 	args.rehearsal ? `# REHEARSAL — ${TAG} (NOT A RELEASE)` : `# RELEASE CANDIDATE — ${TAG}`,
@@ -469,7 +531,7 @@ const receipt = [
 	"## ls-remote, verbatim",
 	"",
 	"```",
-	lsRemote.out || "(tag not on origin — not pushed)",
+	(pushed ? pushedTagLines : lsRemote.out) || "(tag not on origin — not pushed)",
 	"```",
 	"",
 	"## Artifact",
