@@ -129,6 +129,7 @@ log(`  out         ${OUT}`);
 log(`  workdir     ${WORK}`);
 log(`  gate docs   ${GATE_DOCS}`);
 log(`  gate folder ${GATE_FOLDER}`);
+log(`  facts       scripts/shipped-facts.json from ${FROM}: artifact ${"(read at the built commit)"}`);
 
 // ---------------------------------------------------------------- 1 REFUSAL: dirty
 stage(1, "refusal — worktree must be clean");
@@ -156,6 +157,31 @@ if (r.code !== 0) log(`  ! worktree prune returned ${r.code} (continuing)`);
 r = run("git", ["worktree", "add", "-f", "--detach", SRC, FROM], { cwd: REPO });
 if (r.code !== 0) die(EXIT.BUILD, `could not create pristine worktree at ${FROM}`);
 const builtSha = run("git", ["rev-parse", "HEAD"], { cwd: SRC, quiet: true }).out;
+// The artifact basename and the documented install prefix are NOT typed here. They live in
+// scripts/shipped-facts.json, which the shipped docs also read, and the copy that matters is the one
+// inside the commit being cut — not whatever happens to be in the working tree.
+function readFacts(ref, root) {
+	const file = path.join(root, "scripts/shipped-facts.json");
+	let raw;
+	try {
+		raw = fs.readFileSync(file, "utf8");
+	} catch {
+		die(EXIT.USAGE, `missing facts file: ${ref} has no scripts/shipped-facts.json, which owns the artifact basename and the install prefix. Cut from a commit that carries it.`);
+	}
+	let parsed;
+	try {
+		parsed = JSON.parse(raw);
+	} catch (e) {
+		die(EXIT.USAGE, `malformed facts file: ${file} in ${ref} is not valid JSON (${e.message})`);
+	}
+	for (const key of ["artifactBasename", "installPrefix"]) {
+		if (typeof parsed[key] !== "string" || !parsed[key]) {
+			die(EXIT.USAGE, `malformed facts file: ${file} in ${ref} has no usable "${key}"`);
+		}
+	}
+	return parsed;
+}
+const FACTS = readFacts(builtSha, SRC);
 log(`  built commit ${builtSha}`);
 if (args["expect-sha"] && builtSha !== String(args["expect-sha"])) {
 	die(EXIT.BUILD, `built commit ${builtSha} != --expect-sha ${args["expect-sha"]}`);
@@ -167,6 +193,8 @@ r = run("npm", ["run", "build"], { cwd: SRC, env: cleanEnv });
 if (r.code !== 0) die(EXIT.BUILD, "npm run build failed");
 const pkgJson = JSON.parse(fs.readFileSync(path.join(SRC, PKG, "package.json"), "utf8"));
 const VERSION = pkgJson.version;
+const BIN = Object.keys(pkgJson.bin || {})[0];
+if (!BIN) die(EXIT.BUILD, `${PKG}/package.json declares no bin — the install command would have to be typed`);
 const bundleVersion = run("node", ["packages/coding-agent/dist/bundle/cli.js", "--version"], { cwd: SRC, env: cleanEnv, quiet: true });
 log(`  version ${VERSION} (binary says ${bundleVersion.out.split("\n").pop()})`);
 if (bundleVersion.code !== 0 || !bundleVersion.out.includes(VERSION)) {
@@ -181,7 +209,7 @@ let packInfo;
 try { packInfo = JSON.parse(packed.out)[0]; } catch { die(EXIT.BUILD, `npm pack produced unparsable output: ${packed.out.slice(0, 300)}`); }
 const packedPath = path.join(SRC, PKG, packInfo.filename);
 fs.mkdirSync(OUT, { recursive: true });
-const ARTIFACT = path.join(OUT, "vertebral-lite.tgz");
+const ARTIFACT = path.join(OUT, FACTS.artifactBasename);
 fs.copyFileSync(packedPath, ARTIFACT);
 const SHA = sha256(ARTIFACT);
 const BYTES = fs.statSync(ARTIFACT).size;
@@ -213,7 +241,7 @@ fs.writeFileSync(
 		"",
 		"```",
 		`npm install -g ${path.basename(ARTIFACT)} --prefix <disposable-prefix>`,
-		"<disposable-prefix>/vertebral --version",
+		`<disposable-prefix>/${BIN} --version`,
 		"```",
 		"",
 		`The hash above is the only home for it on this surface; \`SHA256.txt\` beside the artifact carries the same value.`,
@@ -295,9 +323,12 @@ if (!args["skip-remote"]) {
 // ---------------------------------------------------------------- 9 install
 stage(9, "install into a disposable prefix");
 const PREFIX = path.join(WORK, "prefix");
+if (path.resolve(PREFIX) === path.resolve(FACTS.installPrefix)) {
+	die(EXIT.USAGE, `the scratch prefix and the documented install prefix are the same path (${PREFIX}); the verification install would land in the documented location`);
+}
 r = run("npm", ["install", "-g", ARTIFACT, "--prefix", PREFIX], { env: cleanEnv });
 if (r.code !== 0) die(EXIT.RUNTIME, "install into the disposable prefix failed");
-const binPath = path.join(PREFIX, process.platform === "win32" ? "vertebral.cmd" : "bin/vertebral");
+const binPath = path.join(PREFIX, process.platform === "win32" ? `${BIN}.cmd` : `bin/${BIN}`);
 const installedVersion = run(binPath, ["--version"], { env: cleanEnv, quiet: true }).out.split("\n").pop();
 log(`  installed version ${installedVersion}`);
 if (installedVersion !== VERSION) die(EXIT.RUNTIME, `installed binary reports ${installedVersion}, expected ${VERSION}`);
