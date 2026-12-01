@@ -47,9 +47,33 @@ function readConstants(pkgJson) {
 	return { appName: c.name, configDir: c.configDir };
 }
 
+function readFactsFile() {
+	const path = join(ROOT, "scripts/shipped-facts.json");
+	let raw;
+	try {
+		raw = readFileSync(path, "utf8");
+	} catch {
+		throw new Error(
+			`missing facts file: ${path} owns the artifact basename and install prefix. Restore it, or the shipped docs have no home to read.`,
+		);
+	}
+	let parsed;
+	try {
+		parsed = JSON.parse(raw);
+	} catch (e) {
+		throw new Error(`malformed facts file: ${path} is not valid JSON (${e.message})`);
+	}
+	for (const key of ["artifactBasename", "installPrefix"]) {
+		if (typeof parsed[key] !== "string" || !parsed[key]) {
+			throw new Error(`malformed facts file: ${path} has no usable "${key}"`);
+		}
+	}
+	return parsed;
+}
+
 function facts(pkgJson) {
 	const c = readConstants(pkgJson);
-	const f = JSON.parse(readFileSync(join(ROOT, "scripts/shipped-facts.json"), "utf8"));
+	const f = readFactsFile();
 	const binName = Object.keys(pkgJson.bin || {})[0];
 	if (!binName) throw new Error("package.json declares no bin — cannot derive the command name");
 	return {
@@ -217,10 +241,28 @@ function check(target) {
 }
 
 // ------------------------------------------------------------------ main
+// A missing or malformed input is a refusal with a name, not a stack trace: this gate is run by
+// someone trying to decide whether an artifact may ship, and a crash tells them nothing.
+function refuse(e) {
+	console.error(`
+RESULT: FAIL — ${e instanceof Error ? e.message : String(e)}`);
+	process.exit(1);
+}
+
 const argv = process.argv.slice(2);
-if (argv[0] === "--write") writeBlocks();
-else if (argv[0] === "--check" && argv[1]) check(argv[1]);
-else {
-	console.error("usage: node scripts/shipped-facts.mjs --write | --check <tarball.tgz>");
+if (argv[0] === "--write") {
+	try {
+		writeBlocks();
+	} catch (e) {
+		refuse(e);
+	}
+} else if (argv[0] === "--check" && argv[1]) {
+	try {
+		check(argv[1]);
+	} catch (e) {
+		refuse(e);
+	}
+} else {
+	console.error("usage: node scripts/shipped-facts.mjs --write | --check <tarball.tgz|dir>");
 	process.exit(2);
 }
