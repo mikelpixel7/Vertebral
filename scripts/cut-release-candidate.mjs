@@ -290,19 +290,12 @@ r = run("git", ["tag", "-a", TAG, "-m", tagMsg, builtSha], { cwd: REPO });
 if (r.code !== 0) die(EXIT.TAG, `could not create tag ${TAG}`);
 log(`  created ${TAG} -> ${builtSha}`);
 
-// ---------------------------------------------------------------- 7 push
-stage(7, "push");
+// ---------------------------------------------------------------- 7 push (deferred to 11.5)
+// The tag is the only irreversible act in the run, so it is pushed LAST, after every condition has
+// passed. Pushing here would leave a tag on origin for a release that then failed a gate.
+stage(7, "push — deferred until every condition has passed");
 let pushed = false;
-if (args.push) {
-	const refs = [`refs/tags/${TAG}`];
-	if (args["push-branch"] && args["push-branch"] !== true) refs.push(`refs/heads/${args["push-branch"]}`);
-	r = run("git", ["push", "origin", ...refs], { cwd: REPO });
-	if (r.code !== 0) die(EXIT.REMOTE, `push failed: ${r.err.split("\n").pop()}`);
-	pushed = true;
-	log("  pushed");
-} else {
-	log("  NOT PUSHED (no --push)");
-}
+if (!args.push) log("  NOT PUSHED (no --push)");
 
 // ---------------------------------------------------------------- 8 remote round trip
 let remoteOk = "SKIPPED", remoteVersion = "-", remoteRefUsed = null;
@@ -406,6 +399,17 @@ if (!args["skip-prompt"]) {
 		die(EXIT.RUNTIME, `transcript has no conversation (tool-results ${toolResults}, non-empty assistant ${assistantNonEmpty}, non-zero usage ${usageNonZero})`);
 	}
 	promptResult = "PASS";
+}
+
+// ---------------------------------------------------------------- 11.5 push (irreversible)
+if (args.push) {
+	stage(11.5, "push — every condition has passed");
+	const refs = [`refs/tags/${TAG}`];
+	if (args["push-branch"] && args["push-branch"] !== true) refs.push(`refs/heads/${args["push-branch"]}`);
+	r = run("git", ["push", "origin", ...refs], { cwd: REPO });
+	if (r.code !== 0) die(EXIT.REMOTE, `push failed: ${r.err.split("\n").pop()}`);
+	pushed = true;
+	log("  pushed");
 }
 
 // ---------------------------------------------------------------- 12 receipt
