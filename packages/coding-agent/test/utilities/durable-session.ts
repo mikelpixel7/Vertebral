@@ -1,13 +1,12 @@
-import { Agent } from "@earendil-works/pi-agent-core";
 import { fauxProvider, type RegisterFauxProviderOptions } from "@earendil-works/pi-ai";
 import { MemoryStorage } from "@earendil-works/pi-durable";
-import { AgentSession } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
 import { type DurableHostOptions, openDurableHost } from "../../src/core/durable/host.ts";
 import { ModelRuntime } from "../../src/core/model-runtime.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "../utilities.ts";
+import { createDurableAgentSession } from "./durable-agent-session.ts";
 import { attachConversationCommitCounter } from "./mirror-probe.ts";
 
 export async function createDurableSession(options?: {
@@ -36,8 +35,7 @@ export async function createDurableSession(options?: {
 		codemode: options?.codemode,
 	});
 	if (!host) throw Error("expected durable host");
-	const session = new AgentSession({
-		agent: new Agent({ streamFn: modelRuntime.streamSimple.bind(modelRuntime), initialState: { model } }),
+	const session = createDurableAgentSession({
 		sessionManager: SessionManager.inMemory(cwd),
 		settingsManager,
 		resourceLoader: createTestResourceLoader({

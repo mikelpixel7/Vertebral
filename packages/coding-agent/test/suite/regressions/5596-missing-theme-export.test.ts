@@ -1,26 +1,24 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent } from "@earendil-works/pi-agent-core";
-import { fauxAssistantMessage, registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
+import { fauxAssistantMessage, registerFauxProvider } from "@earendil-works/pi-ai/compat";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { afterEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../../../src/core/agent-session.ts";
 import { AuthStorage } from "../../../src/core/auth-storage.ts";
 import { openDurableHost } from "../../../src/core/durable/host.ts";
-import { convertToLlm } from "../../../src/core/messages.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
 import { SettingsManager } from "../../../src/core/settings-manager.ts";
 import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "../../model-runtime-test-utils.ts";
+import { createDurableAgentSession } from "../../utilities/durable-agent-session.ts";
 import { createTestResourceLoader } from "../../utilities.ts";
 
 describe("regression #5596: missing configured theme export", () => {
-	const cleanups: Array<() => void> = [];
+	const cleanups: Array<() => Promise<void>> = [];
 
-	afterEach(() => {
+	afterEach(async () => {
 		while (cleanups.length > 0) {
-			cleanups.pop()?.();
+			await cleanups.pop()?.();
 		}
 		initTheme("dark");
 	});
@@ -55,16 +53,6 @@ describe("regression #5596: missing configured theme export", () => {
 
 		const settingsManager = SettingsManager.inMemory({ theme: "missing-theme" });
 		const sessionManager = SessionManager.create(tempDir, join(tempDir, "sessions"));
-		const agent = new Agent({
-			getApiKey: () => "faux-key",
-			initialState: {
-				model,
-				systemPrompt: "You are a test assistant.",
-				tools: [],
-			},
-			convertToLlm,
-			streamFn: streamSimple,
-		});
 		const modelRuntime = getModelRuntime(modelRegistry);
 		const durable = await openDurableHost({
 			modelRuntime,
@@ -75,8 +63,8 @@ describe("regression #5596: missing configured theme export", () => {
 			codemode: false,
 			storage: new MemoryStorage(),
 		});
-		const session = new AgentSession({
-			agent,
+		if (!durable) throw new Error("expected durable export host");
+		const session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
@@ -84,15 +72,17 @@ describe("regression #5596: missing configured theme export", () => {
 			resourceLoader: createTestResourceLoader(),
 			durable,
 		});
-		cleanups.push(() => {
+		cleanups.push(async () => {
 			session.dispose();
+			await session.waitForDisposed();
 			faux.unregister();
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true, force: true });
 			}
 		});
 
-		await session.prompt("hi");
+		expect(await session.prompt("hi")).toBe("started");
+		await session.waitForIdle();
 		initTheme(settingsManager.getTheme());
 
 		const outputPath = join(tempDir, "export.html");

@@ -1,9 +1,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { Agent } from "@earendil-works/pi-agent-core";
-import { getModel, streamSimple } from "@earendil-works/pi-ai/compat";
+import { getModel } from "@earendil-works/pi-ai/compat";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { describe, expect, it, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import {
 	type DurableHost,
@@ -14,9 +12,10 @@ import {
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
-const model = getModel("anthropic", "claude-sonnet-4-5")!;
+const model = getModel("anthropic", "claude-sonnet-4-6")!;
 
 async function createModelRuntime() {
 	const authStorage = AuthStorage.inMemory();
@@ -102,17 +101,7 @@ describe("durable host (P1)", () => {
 
 	it("closes the harness when the session is disposed", async () => {
 		const host = await openHost();
-		const session = new AgentSession({
-			agent: new Agent({
-				getApiKey: () => "test-key",
-				streamFn: streamSimple,
-				initialState: {
-					model,
-					systemPrompt: "You are a helpful assistant.",
-					tools: [],
-					thinkingLevel: "high",
-				},
-			}),
+		const session = createDurableAgentSession({
 			sessionManager: SessionManager.inMemory(),
 			settingsManager: SettingsManager.inMemory(),
 			cwd: process.cwd(),

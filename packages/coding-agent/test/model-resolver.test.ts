@@ -1,13 +1,14 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent } from "@earendil-works/pi-agent-core";
 import type { Api, Model } from "@earendil-works/pi-ai";
-import { getModel, streamSimple } from "@earendil-works/pi-ai/compat";
+import { getModel } from "@earendil-works/pi-ai/compat";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
+import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
 import {
 	defaultModelPerProvider,
 	findInitialModel,
@@ -19,6 +20,7 @@ import {
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
 // Mock models for testing
@@ -793,12 +795,14 @@ describe("default model selection", () => {
 	});
 
 	describe("persisted default model scoping", () => {
-		const tempDirs: string[] = [];
-		const sonnet = getModel("anthropic", "claude-sonnet-4-5")!;
+		const fixtures: { session: AgentSession; dir: string }[] = [];
+		const sonnet = getModel("anthropic", "claude-sonnet-4-6")!;
 		const opus = getModel("anthropic", "claude-opus-4-8")!;
 
-		afterEach(() => {
-			for (const dir of tempDirs.splice(0)) {
+		afterEach(async () => {
+			for (const { session, dir } of fixtures.splice(0)) {
+				session.dispose();
+				await session.waitForDisposed();
 				rmSync(dir, { recursive: true, force: true });
 			}
 		});
@@ -806,7 +810,6 @@ describe("default model selection", () => {
 		async function createSession(options: { scoped: boolean; persistedScope?: string[] }) {
 			const tempDir = join(tmpdir(), `pi-default-scope-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 			mkdirSync(tempDir, { recursive: true });
-			tempDirs.push(tempDir);
 
 			const settingsManager = SettingsManager.create(tempDir, tempDir);
 			if (options.persistedScope) {
@@ -815,16 +818,17 @@ describe("default model selection", () => {
 
 			const authStorage = AuthStorage.inMemory({ anthropic: { type: "api_key", key: "test-key" } });
 			const modelRuntime = getModelRuntime(await createModelRegistry(authStorage, join(tempDir, "models.json")));
-			const agent = new Agent({
-				initialState: {
-					model: sonnet,
-					systemPrompt: "test",
-					tools: [],
-				},
-				streamFn: streamSimple,
+			const durable = await openDurableHost({
+				cwd: tempDir,
+				settingsManager,
+				model: sonnet,
+				modelRuntime,
+				storage: new MemoryStorage(),
+				codemode: false,
 			});
-			const session = new AgentSession({
-				agent,
+			if (!durable) throw new Error("expected durable model selection host");
+			const session = createDurableAgentSession({
+				durable,
 				sessionManager: SessionManager.inMemory(tempDir),
 				settingsManager,
 				cwd: tempDir,
@@ -833,6 +837,7 @@ describe("default model selection", () => {
 				scopedModels: options.scoped ? [{ model: sonnet }] : [],
 			});
 
+			fixtures.push({ session, dir: tempDir });
 			return { session, settingsManager };
 		}
 
