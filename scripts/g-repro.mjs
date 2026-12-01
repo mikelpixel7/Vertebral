@@ -14,7 +14,8 @@
  * Usage:
  *   node scripts/g-repro.mjs --ref <commit> [--runs 2] [--shipped <path-to.tgz>]
  *
- * Exit: 0 = reproducible and shipped bytes match; 1 = not reproducible (or shipped mismatch);
+ * Exit: 0 = every claim that was checked passed (claim 1 always, claim 2 only with --shipped);
+ *       1 = not reproducible (or shipped mismatch);
  *       2 = usage/setup error.
  *
  * WHY IT EXISTS: three builds of f81269f60 produced 5,672,633 / 5,671,862 / 5,671,660 bytes with
@@ -127,9 +128,10 @@ if (SHIPPED) {
 }
 
 const failed = !reproOk || shippedOk === "FAIL";
-console.log(
-	failed
-		? "\nRESULT: FAIL — the artifact is a function of the tree, not of the commit. A tag cannot assert these bytes."
-		: "\nRESULT: PASS — the same commit produced the same bytes, and they are the shipped bytes.",
-);
+const summary = failed
+	? "\nRESULT: FAIL — the artifact is a function of the tree, not of the commit. A tag cannot assert these bytes."
+	: SHIPPED
+		? "\nRESULT: PASS — claim 1 and claim 2: the same commit produced the same bytes, and they are the shipped bytes."
+		: "\nRESULT: PASS — claim 1 only: the same commit produced the same bytes. Claim 2 (the shipped artifact equals a fresh build) NOT CHECKED — no --shipped was supplied.";
+console.log(summary);
 process.exit(failed ? 1 : 0);
