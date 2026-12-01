@@ -461,6 +461,17 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			checkpoint.phase === "tools"
 				? await readCalls(runtime, checkpoint.assistant, checkpoint.pending, context)
 				: [];
+		let fallback: AssistantMessage | undefined;
+		if (
+			checkpoint.phase === "prepare" ||
+			checkpoint.phase === "request" ||
+			checkpoint.phase === "tools" ||
+			checkpoint.phase === "afterTools"
+		) {
+			await runtime.hooks.each("abortResponse", async (hook) => {
+				fallback ??= await hook(runtime, context);
+			});
+		}
 		await runtime.commit(async (tx) => {
 			const live = await tx.doc(LiveDoc, conversationId);
 			await convertPartial(tx, live, conversationId);
@@ -471,6 +482,10 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 					? harnessError("tool_unavailable", `Tool ${call.name} is not available`)
 					: harnessError("aborted", `Tool ${call.name} was aborted`);
 				await appendToolResult(tx, conversationId, call, result, { timestamp: runtime.now() });
+			}
+			// A committed checkpoint wins; otherwise settle the fallback in the same commit as the abort.
+			if (live.generation?.message === undefined && live.run?.taskId === runtime.taskId && fallback !== undefined) {
+				await appendAssistant(tx, conversationId, { ...fallback, stopReason: "aborted" });
 			}
 			// In `finish` and `drain` the run answered already: it ends without a failure, its inputs stay `done`. In
 			// `yield` it answered too, and its inputs settle `done` with that answer.

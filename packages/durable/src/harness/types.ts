@@ -1123,6 +1123,8 @@ export interface GenerationHooks {
 		readonly errorMessage?: string;
 		// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing
 	} | void>;
+	/** Fallback assistant response for an aborted, unanswered turn that has no committed partial. The first result wins. */
+	abortResponse?(api: HookApi, context: Context): HookResult<AssistantMessage>;
 	/**
 	 * A final answer; the first result wins. Kind `continue` appends a user message and continues the run. `tasks` decide
 	 * whether the answer stands (spec suspendable §6): the answer is appended, the run's inputs stay open

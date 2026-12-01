@@ -72,6 +72,7 @@ import {
 import { estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
 import {
 	type AgentChange,
+	AssistantEntry,
 	type CompactionHooks,
 	type CompactionReason,
 	type ContextEdit,
@@ -612,11 +613,15 @@ export class AgentSession {
 	private _durablePreEmittedAssistantStart = false;
 	/** Whether live provider stream forwarding already emitted `turn_start`/`message_start` for the active generation. */
 	private _durableLiveAssistantActive = false;
+	/** Provider-side partial, available before durable's throttled progress commit. */
+	private _durableLiveAssistantPartial?: AssistantMessage;
 	/** Whether turn 0 `turn_start` extension handlers already ran before durable request preparation. */
 	private _durableTurnStartPreEmitted = false;
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
+	/** Starting input events wait for any system entries committed by request preparation. */
+	private _durableStartingMessages?: AgentSessionEvent[];
 	private _emittingAgentSettled = false;
 	private _deferredSettledActions: Array<() => Promise<void>> = [];
 	/** Transient callback-scoped state while durable `turn_end` or `agent_before_settle` boundary hooks execute. */
@@ -642,6 +647,7 @@ export class AgentSession {
 	private _beforeAgentStartAborted = false;
 	private _beforeAgentStartDone?: Promise<void>;
 	private _pendingPreStartWrites: Array<{ appMessage: CustomMessage<unknown>; done: PromiseWithResolvers<void> }> = [];
+	private readonly _pendingNextTurnMessages: CustomMessage<unknown>[] = [];
 	/** Durable retry tracking: attempt count of the active retry cycle and any cancelled retry task. */
 	private _durableRetryAttempt = 0;
 	private _cancelledRetryTaskId: TaskId | undefined;
@@ -792,6 +798,16 @@ export class AgentSession {
 							console.error("Could not link the durable transcript from the session index", error);
 						}
 					}
+					if (event.type === "agent_start") this._durableStartingMessages ??= [];
+					if (
+						this._durableStartingMessages &&
+						(event.type === "message_start" || event.type === "message_end") &&
+						(event.message.role === "user" || event.message.role === "custom")
+					) {
+						this._durableStartingMessages.push(event);
+						return;
+					}
+					if (event.type === "turn_start" || event.type === "agent_end") this._flushDurableStartingMessages();
 					this._dispatchDurableEvent(event);
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
@@ -800,6 +816,7 @@ export class AgentSession {
 			);
 			if (committedAssistant || ended || host.mirror.live?.generation?.deferred !== undefined) {
 				this._durableLiveAssistantActive = false;
+				this._durableLiveAssistantPartial = undefined;
 			}
 			if (ended) {
 				this._cancelledRetryTaskId = undefined;
@@ -819,8 +836,10 @@ export class AgentSession {
 		if (!this._durable || this._durable.mirror.ended) return;
 		if (this._durableId !== undefined && this._durableId !== this.sessionManager.getSessionId()) return;
 		if (!this.isStreaming) return;
+		this._flushDurableStartingMessages();
 		switch (event.type) {
 			case "start":
+				this._durableLiveAssistantPartial = event.partial;
 				if (!this._durableLiveAssistantActive) {
 					this._durableLiveAssistantActive = true;
 					this._dispatchDurableEvent({ type: "turn_start" });
@@ -836,6 +855,7 @@ export class AgentSession {
 			case "toolcall_start":
 			case "toolcall_delta":
 			case "toolcall_end":
+				this._durableLiveAssistantPartial = event.partial;
 				if (!this._durableLiveAssistantActive) {
 					this._durableLiveAssistantActive = true;
 					this._dispatchDurableEvent({ type: "turn_start" });
@@ -866,6 +886,16 @@ export class AgentSession {
 				beforeRequest: (messages, context) => this._durableBeforeRequest(messages, context),
 				beforeProviderRequest: (payload) => this._durableBeforeProviderRequest(payload),
 				afterResponse: (message) => this._durableAfterResponse(message),
+				abortResponse: (api) => {
+					if (
+						host !== this._durable ||
+						api.conversationId !== host.conversation.id ||
+						host.mirror.ended ||
+						host.mirror.live?.run?.taskId !== api.taskId
+					)
+						return undefined;
+					return this._durableLiveAssistantPartial ?? this._emptyAbortedAssistant();
+				},
 				beforeCompact: (cut, api, context) => this._durableBeforeCompact(host, cut, api, context),
 				beforeTool: (call, context) => this._durableBeforeTool(call, context),
 				afterTool: (call, result, context) => this._durableAfterTool(call, result, context),
@@ -995,6 +1025,7 @@ export class AgentSession {
 	}
 
 	private async _durableBeforeRequest(messages: readonly Message[], _context: Context): Promise<readonly Message[]> {
+		this._flushDurableStartingMessages();
 		let current: AgentMessage[] = [...messages];
 		const runner = this._extensionRunner;
 		if (runner.hasHandlers("context") || runner.hasHandlers("context_with_system")) {
@@ -1217,6 +1248,12 @@ export class AgentSession {
 			default:
 				return false;
 		}
+	}
+
+	private _flushDurableStartingMessages(): void {
+		const pending = this._durableStartingMessages;
+		this._durableStartingMessages = undefined;
+		for (const event of pending ?? []) this._dispatchDurableEvent(event);
 	}
 
 	/** Emit durable-sourced events to extensions before public subscribers, preserving strict order. */
@@ -2558,7 +2595,9 @@ export class AgentSession {
 		this._durableAssistantMessageEndHandled = 0;
 		this._durablePreEmittedAssistantStart = false;
 		this._durableLiveAssistantActive = false;
+		this._durableLiveAssistantPartial = undefined;
 		this._durableTurnStartPreEmitted = false;
+		this._durableStartingMessages = undefined;
 		this._turnEndBoundaryActive = false;
 		this._isBeforeSettle = false;
 		this._abortDuringBeforeSettle = false;
@@ -3448,7 +3487,11 @@ export class AgentSession {
 					async (beforeMessages) => {
 						this._recordSelection();
 						this._durableFailedResponse = undefined;
-						if (beforeMessages.length > 0 || this._pendingPreStartWrites.length > 0) {
+						if (
+							beforeMessages.length > 0 ||
+							this._pendingPreStartWrites.length > 0 ||
+							this._pendingNextTurnMessages.length > 0
+						) {
 							await this._writeUserInputAndStartRun(prompt, input.images, beforeMessages);
 							queued = false;
 						} else {
@@ -3512,6 +3555,16 @@ export class AgentSession {
 				this._runSystemPromptOptions = undefined;
 				this._syncDurableBridge();
 				for (const pending of this._pendingPreStartWrites.splice(0)) pending.done.resolve();
+				const message = this._emptyAbortedAssistant();
+				if (message) {
+					// No generation owns this run yet. Record the outcome as an ordinary durable entry.
+					await this._withCurrentDurable(async ({ conversation }) => {
+						await conversation.submit(
+							{ type: "write", entry: { kind: AssistantEntry.kind, model: [message] } },
+							BACKGROUND_CONTEXT,
+						);
+					});
+				}
 				return { aborted: true };
 			}
 			await this._emitDurablePreTurnStart();
@@ -3612,27 +3665,30 @@ export class AgentSession {
 			{ type: "text", text: normalized.hints.length ? `${text}\n\n${normalized.hints.join("\n")}` : text },
 			...normalized.images,
 		];
-		await this._withCurrentDurable(async ({ conversation }) => {
-			await conversation.submit(
-				{
-					type: "write",
-					entry: {
-						kind: UserEntry.kind,
-						model: [{ role: "user", content, timestamp: Date.now() }],
-					},
-				},
-				BACKGROUND_CONTEXT,
-			);
-		});
-		await this._writeCustomMessagesToDurable(beforeMessages);
-		await this._flushPendingPreStartWrites();
-		await this._withCurrentDurable(async ({ conversation }) => {
-			try {
+		await this._startDurableWithWrites(
+			{ kind: UserEntry.kind, model: [{ role: "user", content, timestamp: Date.now() }] },
+			beforeMessages,
+		);
+	}
+
+	private async _startDurableWithWrites(
+		entry: EntryDraft,
+		beforeMessages: readonly NonNullable<BeforeAgentStartEventResult["message"]>[],
+	): Promise<void> {
+		try {
+			await this._withCurrentDurable(async ({ conversation }) => {
+				this._durableStartingMessages ??= [];
+				await conversation.submit({ type: "write", entry }, BACKGROUND_CONTEXT);
+			});
+			await this._writeCustomMessagesToDurable([...this._pendingNextTurnMessages.splice(0), ...beforeMessages]);
+			await this._flushPendingPreStartWrites();
+			await this._withCurrentDurable(async ({ conversation }) => {
 				await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
-			} catch (error) {
-				if (!(error instanceof ConversationBusy)) throw error;
-			}
-		});
+			});
+		} catch (error) {
+			this._flushDurableStartingMessages();
+			if (!(error instanceof ConversationBusy)) throw error;
+		}
 	}
 
 	private async _submitInput(
@@ -3814,6 +3870,10 @@ export class AgentSession {
 			details: message.details,
 			timestamp: Date.now(),
 		} satisfies CustomMessage<T>;
+		if (options?.deliverAs === "nextTurn") {
+			this._pendingNextTurnMessages.push(appMessage);
+			return;
+		}
 		if (this._beforeAgentStartActive) {
 			const done = Promise.withResolvers<void>();
 			this._pendingPreStartWrites.push({ appMessage, done });
@@ -3824,7 +3884,7 @@ export class AgentSession {
 			this._pendingPreSettleWrites.push({ appMessage, done });
 			return done.promise;
 		}
-		const triggerWhenIdle = options?.triggerTurn === true && options.deliverAs !== "nextTurn" && !this.isStreaming;
+		const triggerWhenIdle = options?.triggerTurn === true && !this.isStreaming;
 		if (this._emittingAgentSettled && triggerWhenIdle) {
 			const deferred = Promise.withResolvers<void>();
 			this._deferredSettledActions.push(async () => {
@@ -3839,28 +3899,14 @@ export class AgentSession {
 		}
 		if (triggerWhenIdle) {
 			await this._runWithBeforeAgentStart({ messageType: "custom", message: appMessage }, async (beforeMessages) => {
-				await this._withCurrentDurable(async ({ conversation }) => {
-					await conversation.submit(
-						{
-							type: "write",
-							entry: {
-								kind: CUSTOM_ENTRY_KIND,
-								data: copyJson(appMessage, { omitUndefinedProperties: true }),
-								model: convertToLlm([appMessage]),
-							},
-						},
-						BACKGROUND_CONTEXT,
-					);
-				});
-				await this._writeCustomMessagesToDurable(beforeMessages);
-				await this._flushPendingPreStartWrites();
-				await this._withCurrentDurable(async ({ conversation }) => {
-					try {
-						await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
-					} catch (error) {
-						if (!(error instanceof ConversationBusy)) throw error;
-					}
-				});
+				await this._startDurableWithWrites(
+					{
+						kind: CUSTOM_ENTRY_KIND,
+						data: copyJson(appMessage, { omitUndefinedProperties: true }),
+						model: convertToLlm([appMessage]),
+					},
+					beforeMessages,
+				);
 			});
 			return;
 		}
@@ -3978,6 +4024,29 @@ export class AgentSession {
 
 	get resourceLoader(): ResourceLoader {
 		return this._resourceLoader;
+	}
+
+	private _emptyAbortedAssistant(): AssistantMessage | undefined {
+		const model = this.model;
+		if (!model) return undefined;
+		return {
+			role: "assistant",
+			content: [],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: {
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 0,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: "aborted",
+			errorMessage: "Operation aborted",
+			timestamp: Date.now(),
+		};
 	}
 
 	/**

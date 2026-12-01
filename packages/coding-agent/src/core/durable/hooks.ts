@@ -6,6 +6,7 @@ import {
 	CompactionTask,
 	defineExtension,
 	type Extension,
+	type GenerationHooks,
 	GenerationTask,
 	hook,
 	type JsonObject,
@@ -37,6 +38,8 @@ export interface DurableHooksBridge {
 	beforeProviderRequest(payload: unknown): Promise<unknown>;
 	/** Observe a terminal provider message before durable commits or classifies it. */
 	afterResponse?(message: AssistantMessage, context: Context): Promise<AfterResponseResult> | AfterResponseResult;
+	/** Preserve an aborted assistant entry even if the progress throttle never committed a partial. */
+	abortResponse: NonNullable<GenerationHooks["abortResponse"]>;
 	/** Translate the native cut into the coding-agent extension event. */
 	beforeCompact?: CompactionHooks["beforeCompact"];
 	/** Run `tool_call` extension handlers before durable commits tool intent. */
@@ -89,6 +92,7 @@ export function createDurableHooksExtension(bridge: DurableHooksBridge): Extensi
 					payload: await bridge.beforeProviderRequest(payload),
 				}),
 				afterResponse: async (message, _api, context) => bridge.afterResponse?.(message, context),
+				abortResponse: bridge.abortResponse,
 			}),
 			...(bridge.beforeCompact ? [hook(CompactionTask, { beforeCompact: bridge.beforeCompact })] : []),
 			hook(ToolTask, {
