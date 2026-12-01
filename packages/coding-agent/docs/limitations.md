@@ -13,9 +13,11 @@ This is the single list. If another document disagrees with this page, this page
 3. **It does not ship the upstream Pi agent's documentation.** Those pages describe a product with a
    different name, a different configuration directory and a global install command. They remain in
    the source repository as inherited history and are not distributed here.
-4. **Its build is not reproducible.** The build embeds a model catalogue fetched at build time, so two
-   builds of identical source can differ in embedded model data — prices in particular. Functionally
-   the same code, not bit-identical output.
+4. **Its build is reproducible, and you can check that yourself.** The model catalogue is 44 files
+   tracked in the commit — 43 provider files and a manifest — and the build reads only those: it fetches
+   nothing from the network and reads no clock. The same commit therefore produces the same bytes every
+   time, which makes this artifact's provenance checkable rather than asked for: build the commit twice
+   and compare, or compare against the hash in `SHA256.txt` beside the artifact.
 5. **It does not import sessions from the upstream Pi agent.** See [sessions.md](sessions.md).
 6. **Some inherited files still name upstream's `~/.pi` directory — do not follow it.** The `examples`
    folder and `CHANGELOG.md` ship as upstream left them: they mention the old configuration directory

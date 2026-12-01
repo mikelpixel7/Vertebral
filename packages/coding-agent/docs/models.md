@@ -52,6 +52,8 @@ Provider and model are recorded in the transcript, so resuming that session does
 
 ## Where the catalogue comes from
 
-The list is embedded in the binary at build time. Models released after the build appear only in a
-newer build, and any prices in the metadata reflect the day it was built. Treat the catalogue as a
-snapshot and the provider's own console as the authority on cost.
+The list is embedded in the binary at build time from catalogue files tracked in the commit. A given
+commit therefore carries the same metadata every time it is built, prices included — the catalogue dates
+from that commit, not from the day the binary was built. Models released after that commit appear only
+in a newer build. Treat the catalogue as a snapshot of the commit and the provider's own console as the
+authority on cost.
