@@ -35,6 +35,10 @@ This is the single list. If another document disagrees with this page, this page
 
 ## Not claimed
 
+A model id present in a build is a claim about the catalogue that build was made from, not a promise
+about a provider. Ids come and go with the catalogue; if one you rely on is missing, it is added in
+source, visibly, not restored by hand in a shipped artifact.
+
 Nothing here is a support contract, a compatibility promise across upstream releases, or a statement
 that every provider and every model in the embedded catalogue works with every account. Provider
 availability and account balance are yours to verify.
