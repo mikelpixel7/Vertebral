@@ -1020,6 +1020,8 @@ export class SessionManager {
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	/** Notified after every appended usage entry, so a durable host can record the same spend in its ledger. */
+	private usageSink?: (entry: UsageEntry) => void;
 
 	private constructor(
 		cwd: string,
@@ -1317,6 +1319,11 @@ export class SessionManager {
 		return entry.id;
 	}
 
+	/** Install the observer that mirrors appended usage entries into the durable ledger. */
+	setUsageSink(sink: ((entry: UsageEntry) => void) | undefined): void {
+		this.usageSink = sink;
+	}
+
 	/** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
 	appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry {
 		const entry: UsageEntry = {
@@ -1331,6 +1338,7 @@ export class SessionManager {
 			...(note ? { note } : {}),
 		};
 		this._appendEntry(entry);
+		this.usageSink?.(entry);
 		return entry;
 	}
 

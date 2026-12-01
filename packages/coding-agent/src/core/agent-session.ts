@@ -216,6 +216,7 @@ import {
 	type SessionEntry,
 	SessionManager,
 	type SessionProjection,
+	type UsageEntry,
 } from "./session-manager.ts";
 import {
 	applyToolModifiers,
@@ -622,6 +623,10 @@ export class AgentSession {
 	private _durableLiveAssistantPartial?: AssistantMessage;
 	/** Whether turn 0 `turn_start` extension handlers already ran before durable request preparation. */
 	private _durableTurnStartPreEmitted = false;
+	/** Entry window the compatibility transcript (`agent.state.messages`) was last projected from. */
+	private _legacyTranscriptKey = "";
+	/** Usage commits this session started and the stats reader must join before it reports totals. */
+	private readonly _durableUsageWrites = new Set<Promise<void>>();
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
@@ -735,7 +740,35 @@ export class AgentSession {
 		}
 	}
 
+	/**
+	 * Record a usage entry the session index received in the durable ledger, in the same unattributed bucket
+	 * that already carries compaction and branch-summary spend. The cache warmer is the only such writer.
+	 */
+	private _recordDurableUsage(host: DurableHost, entry: UsageEntry): void {
+		if (host !== this._durable) return;
+		const conversationId = host.conversation.id;
+		const recorded = copyJson(entry.usage, { omitUndefinedProperties: true }) as JsonRepresentation<Usage>;
+		const write = host.conversation
+			.commit(async (tx) => {
+				const { tools } = await tx.doc(UsageDoc, conversationId);
+				const key = `coding-agent.${entry.kind}`;
+				const previous = tools[key];
+				tools[key] = previous ? combineUsage(previous, entry.usage) : recorded;
+			}, BACKGROUND_CONTEXT)
+			.catch((error: unknown) => {
+				console.error("Could not record session usage in the durable ledger", error);
+			});
+		this._durableUsageWrites.add(write);
+		void write.finally(() => this._durableUsageWrites.delete(write));
+	}
+
+	/** Wait for usage commits this session queued, so a stats read includes spend it just published. */
+	private async _flushDurableUsageWrites(): Promise<void> {
+		while (this._durableUsageWrites.size > 0) await Promise.all([...this._durableUsageWrites]);
+	}
+
 	private _bindDurableMirror(host: DurableHost): void {
+		this.sessionManager.setUsageSink((entry) => this._recordDurableUsage(host, entry));
 		host.setVirtualModelRouter(
 			async (model, messages, options) => {
 				const route = await this._routeDurableVirtualModel(model, messages, options);
@@ -792,6 +825,7 @@ export class AgentSession {
 					entry.id > previousId && projectEntryMessages(entry).some((message) => message.role === "assistant"),
 			);
 			const liveAssistantStarted = this._durableLiveAssistantActive;
+			if (!ended) this._syncLegacyTranscript(host);
 			publishMirrorAdvance(
 				update,
 				(event) => {
@@ -1954,6 +1988,15 @@ export class AgentSession {
 	// =========================================================================
 	// Event Subscription
 	// =========================================================================
+
+	/** Keep the compatibility transcript on the durable projection; the legacy index is not written for durable traffic. */
+	private _syncLegacyTranscript(host: DurableHost): void {
+		const entries = host.mirror.entries;
+		const key = `${entries.length}:${entries.at(-1)?.id ?? ""}`;
+		if (key === this._legacyTranscriptKey) return;
+		this._legacyTranscriptKey = key;
+		this.agent.state.messages = projectEntriesToMessages(entries);
+	}
 
 	private _refreshFinalizedContext(): void {
 		const projection = this.sessionManager.buildSessionProjection();
@@ -6619,6 +6662,7 @@ export class AgentSession {
 				}
 			cursor = page.next;
 		} while (cursor !== undefined);
+		await this._flushDurableUsageWrites();
 		const usage = await host.harness.usage(BACKGROUND_CONTEXT);
 		const totals = createUsageTotals();
 		for (const bucket of [usage.models, usage.tools]) {

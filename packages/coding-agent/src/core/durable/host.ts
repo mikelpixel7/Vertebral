@@ -13,6 +13,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	type Api,
 	type AssistantMessageEvent,
+	type Context,
 	getCurrentSystemMessage,
 	getSystemMessageText,
 	lazyStream,
@@ -89,6 +90,16 @@ export interface DurableHostOptions {
 	readonly onAfterToolExecute?: () => Promise<void> | void;
 	/** Decorate provider streamSimple options (timeouts, headers, response/stream-event hooks). */
 	readonly prepareStreamOptions?: (options: ModelsSimpleStreamOptions | undefined) => ModelsSimpleStreamOptions;
+	/**
+	 * Called with every session generation request (durable's `streamSimple`), before it is dispatched.
+	 * Durable's only `completeSimple` caller is compaction, so this is the same boundary the legacy
+	 * `Agent` stream function used to observe session requests.
+	 */
+	readonly onSessionRequest?: (
+		model: Model<Api>,
+		context: Context,
+		options: ModelsSimpleStreamOptions | undefined,
+	) => void;
 	/**
 	 * Install durable's codemode extension. Defaults to `true`, which is the product decision for this release:
 	 * codemode is a tool exposure plus a durable extension, not a run mode.
@@ -246,6 +257,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 		stream: (model, context, streamOptions) => options.modelRuntime.stream(model, context, streamOptions),
 		complete: (model, context, streamOptions) => options.modelRuntime.complete(model, context, streamOptions),
 		streamSimple: (model, context, streamOptions) => {
+			options.onSessionRequest?.(model, context, streamOptions);
 			const decorate = (requestOptions: ModelsSimpleStreamOptions | undefined) =>
 				options.prepareStreamOptions ? options.prepareStreamOptions(requestOptions) : requestOptions;
 			const observer = streamEventObserver ? { onEvent: streamEventObserver } : undefined;

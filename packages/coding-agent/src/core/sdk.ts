@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
+import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
@@ -154,6 +155,17 @@ export {
 
 function getDefaultAgentDir(): string {
 	return getAgentDir();
+}
+
+/** Prompt size of the latest committed assistant response, for cache-warming economics. */
+function lastRequestPromptTokens(messages: readonly AgentMessage[]): number {
+	for (let index = messages.length - 1; index >= 0; index--) {
+		const message = messages[index]!;
+		if (message.role !== "assistant") continue;
+		const usage = message.usage;
+		return usage.input + usage.cacheRead + usage.cacheWrite;
+	}
+	return 0;
 }
 
 function legacyTranscriptMessages(sessionManager: SessionManager): AgentMessage[] {
@@ -354,11 +366,14 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	};
 
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
+	const sessionRef: { current?: AgentSession } = {};
 	const cacheWarmer = new CacheWarmer(
 		modelRuntime,
 		sessionManager,
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
+		// The session index carries no durable traffic, so read the committed transcript the request was built from.
+		() => lastRequestPromptTokens(sessionRef.current?.messages ?? []),
 	);
 	const buildRequestOptions = (options: ModelsSimpleStreamOptions = {}): ModelsSimpleStreamOptions => {
 		const providerRetrySettings = settingsManager.getProviderRetrySettings();
@@ -491,7 +506,6 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const keepUnmatchedMcp = allowedToolNames?.length && !allowedToolNames.some((name) => name.startsWith("mcp__"));
 
 	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
-	const sessionRef: { current?: AgentSession } = {};
 	const openDurable = async (sessionId: string) => {
 		const location = sessionManager.getDurableLocation();
 		const storageId = location?.storageId ?? sessionId;
@@ -517,6 +531,13 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 				onProviderStreamEvent: handleProviderStreamEvent,
 				...buildRequestOptions(streamOptions),
 			}),
+			onSessionRequest: (requestModel, requestContext, requestOptions) => {
+				cacheWarmer.start(
+					{ model: requestModel, context: requestContext, options: buildRequestOptions(requestOptions) },
+					cacheContextIsCurrent(requestModel),
+					estimateContextTokens(requestContext.messages).tokens,
+				);
+			},
 			storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
 			storageDirectory: join(agentDir, "durable", storageId),
 			transcript: linked ? { kind: "linked", conversationId: location?.active } : { kind: "legacy", messages },
