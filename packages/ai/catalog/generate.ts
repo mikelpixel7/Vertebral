@@ -10,6 +10,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -147,7 +148,9 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 		// Stage and validate all provider values before replacing the current generated data.
 		const providersDir = join(packageRoot, "src/providers");
 		const dataDir = join(providersDir, "data");
-		const stagingRoot = mkdtempSync(join(providersDir, ".model-generation-"));
+		// Stage outside the source tree. Staging inside src/providers let a build read its own
+		// working directory, and left debris in a tracked directory if a run was interrupted.
+		const stagingRoot = mkdtempSync(join(tmpdir(), "pi-model-generation-"));
 		const stagedDataDir = join(stagingRoot, "data");
 		const previousDataDir = join(stagingRoot, "previous-data");
 		let restoreGeneratedCatalog: (() => void) | undefined;
