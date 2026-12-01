@@ -217,6 +217,7 @@ fs.writeFileSync(path.join(OUT, "SHA256.txt"), `${SHA}\n`);
 log(`  ${ARTIFACT}`);
 log(`  ${BYTES} bytes  sha256 ${SHA}`);
 
+
 // The acceptance doc is GENERATED from the artifact, never hand-typed: a hash written by hand is a fact
 // with two homes, and that is what cost five tags. It is written before the folder gate because the gate
 // requires it to exist.
@@ -266,6 +267,19 @@ if (g1.code !== 0 || g2.code !== 0) {
 	die(EXIT.GATE, `doc gates failed on ${ARTIFACT} — no tag created. ${g1Line} | ${g2Line}`);
 }
 
+
+// Claim 2 is exercised here, by the tool that cuts the release, against the bytes it just produced.
+// Without --shipped the gate can only assert claim 1, and a cut that never checks claim 2 is the same
+// class of defect as a summary line that says it did.
+stage(5.5, "reproducibility — the artifact must be a function of the commit");
+const GATE_REPRO = args["gate-repro"] || process.env.RC_GATE_REPRO || path.join(SRC, "scripts/g-repro.mjs");
+if (!fs.existsSync(GATE_REPRO)) {
+	die(EXIT.GATE, `reproducibility gate missing: ${GATE_REPRO}. Pass --gate-repro/RC_GATE_REPRO, or cut from a commit that carries scripts/g-repro.mjs`);
+}
+const repro = run("node", [GATE_REPRO, "--ref", builtSha, "--runs", "2", "--shipped", ARTIFACT], { cwd: SRC, env: cleanEnv });
+const reproLine = (repro.out + "\n" + repro.err).split("\n").find((l) => /^RESULT/.test(l)) || "(no RESULT line)";
+log(`  g-repro exit ${repro.code}  ${reproLine}`);
+if (repro.code !== 0) die(EXIT.GATE, `reproducibility gate failed on ${path.basename(ARTIFACT)} — no tag created. ${reproLine}`);
 // ---------------------------------------------------------------- 6 tag (first repo mutation)
 stage(6, "tag");
 const tagMsg = `Vertebral lite ${TAG}\n\nartifact ${path.basename(ARTIFACT)} ${BYTES} bytes sha256 ${SHA}\ncommit ${builtSha}\ncut by scripts/cut-release-candidate.mjs`;
@@ -312,6 +326,14 @@ if (!args["skip-remote"]) {
 	if (cloneHead !== builtSha) die(EXIT.REMOTE, `clone HEAD ${cloneHead} != built commit ${builtSha}`);
 	r = run("npm", ["ci", "--silent"], { cwd: CLONE, env: cleanEnv });
 	if (r.code !== 0) die(EXIT.REMOTE, "npm ci failed in the clone");
+	// ORDER IS THE ASSERTION: check runs on a clone that has never been built. Run it after the build
+	// and it passes for the wrong reason, because the build populates the ignored type inputs.
+	r = run("npm", ["run", "check"], { cwd: CLONE, env: cleanEnv });
+	if (r.code !== 0) die(EXIT.REMOTE, "npm run check failed in the clone BEFORE any build — the tree is not type-clean at this commit");
+	log("  check       PASS (never-built clone, before any build)");
+	if (fs.existsSync(path.join(CLONE, "packages/coding-agent/dist"))) {
+		die(EXIT.REMOTE, "a dist/ directory exists in the clone before the build — the check was not a never-built check");
+	}
 	r = run("npm", ["run", "build"], { cwd: CLONE, env: cleanEnv });
 	if (r.code !== 0) die(EXIT.REMOTE, "npm run build failed in the clone");
 	remoteVersion = run("node", ["packages/coding-agent/dist/bundle/cli.js", "--version"], { cwd: CLONE, env: cleanEnv, quiet: true }).out.split("\n").pop();
