@@ -321,6 +321,31 @@ function isManagedByGlobalPackageManager(method: InstallMethod, packageName: str
 	});
 }
 
+/**
+ * Why this installation must not update itself from the package feed, when its identity is not the
+ * package it would install.
+ *
+ * The build ships under `PACKAGE_NAME` but presents itself as `APP_NAME`. When those differ, the feed
+ * resolves to a package that is not this product, and the install replaces the directory this build
+ * runs from. The uninstall step is skipped precisely because the names match, so the overwrite is
+ * silent and reports success — an update that quietly installs something else under our name.
+ *
+ * Returns the refusal text (which names both identities) or undefined when the names agree.
+ */
+export function getSelfUpdateIdentityRefusal(
+	updatePackageTarget: SelfUpdatePackageTarget = PACKAGE_NAME,
+): string | undefined {
+	const packageName = typeof updatePackageTarget === "string" ? updatePackageTarget : updatePackageTarget.packageName;
+	if (packageName === APP_NAME) {
+		return undefined;
+	}
+	return (
+		`this build is "${APP_NAME}", but the package it would update from is "${packageName}", which is not this product. ` +
+		`Updating from the registry would replace this installation with that package. ` +
+		`Reinstall from the tarball you were given instead.`
+	);
+}
+
 export function getSelfUpdateCommand(
 	packageName: string,
 	npmCommand?: string[],
@@ -329,6 +354,9 @@ export function getSelfUpdateCommand(
 	const method = detectInstallMethod();
 	const command = getSelfUpdateCommandForMethod(method, packageName, updatePackageTarget, npmCommand);
 	if (!command || !isManagedByGlobalPackageManager(method, packageName, npmCommand) || !isSelfUpdatePathWritable()) {
+		return undefined;
+	}
+	if (getSelfUpdateIdentityRefusal(updatePackageTarget)) {
 		return undefined;
 	}
 	return command;
