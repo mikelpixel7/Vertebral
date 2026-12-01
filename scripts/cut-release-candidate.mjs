@@ -262,13 +262,22 @@ if (args.push) {
 // ---------------------------------------------------------------- 8 remote round trip
 let remoteOk = "SKIPPED", remoteVersion = "-";
 if (!args["skip-remote"]) {
-	stage(8, "clone from GitHub at the tag, ci, build");
-	if (!pushed) die(EXIT.REMOTE, "the remote round trip needs the tag on origin — rerun with --push or --skip-remote");
+	stage(8, "clone from GitHub, ci, build");
+	// A rehearsal tag must never be pushed, so the remote round trip verifies the COMMIT instead of the tag.
+	// Either way the clone must land on the exact commit we built, or this stage fails.
+	const remoteRef = pushed ? TAG : args["remote-ref"] && args["remote-ref"] !== true ? String(args["remote-ref"]) : null;
+	if (!remoteRef) {
+		die(
+			EXIT.REMOTE,
+			"the remote round trip needs the tag on origin (--push), or --remote-ref <ref> to verify the same commit from GitHub without pushing a tag",
+		);
+	}
 	const CLONE = path.join(WORK, "remote");
 	fs.rmSync(CLONE, { recursive: true, force: true });
 	const remoteUrl = run("git", ["remote", "get-url", "origin"], { cwd: REPO, quiet: true }).out;
-	r = run("git", ["clone", "--branch", TAG, "--quiet", remoteUrl, CLONE], { env: cleanEnv });
-	if (r.code !== 0) die(EXIT.REMOTE, `clone of ${TAG} from ${remoteUrl} failed`);
+	log(`  remote ref  ${remoteRef}${pushed ? " (the tag)" : " (commit verification, tag not pushed)"}`);
+	r = run("git", ["clone", "--branch", remoteRef, "--quiet", remoteUrl, CLONE], { env: cleanEnv });
+	if (r.code !== 0) die(EXIT.REMOTE, `clone of ${remoteRef} from ${remoteUrl} failed`);
 	const cloneHead = run("git", ["rev-parse", "HEAD"], { cwd: CLONE, quiet: true }).out;
 	log(`  clone HEAD ${cloneHead}`);
 	if (cloneHead !== builtSha) die(EXIT.REMOTE, `clone HEAD ${cloneHead} != built commit ${builtSha}`);
@@ -343,7 +352,7 @@ if (!args["skip-prompt"]) {
 stage(12, "receipt");
 const lsRemote = run("git", ["ls-remote", "origin", `refs/tags/${TAG}`, `refs/tags/${TAG}^{}`], { cwd: REPO, quiet: true });
 const conditions = [
-	["1", "clean clone of the tag, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion}`],
+	["1", "clean clone from GitHub, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion} (via ${remoteRef})`],
 	["2", "worktree clean before cutting", "PASS — refusal 1 armed, tree was clean"],
 	["3", "tag name free before cutting", "PASS — refusal 2 armed"],
 	["4", "both doc gates on the shipped bytes", `PASS — ${g1Line} | ${g2Line}`],	["5", "install into a disposable prefix", `PASS — ${installedVersion}`],
@@ -352,8 +361,16 @@ const conditions = [
 	["8", "transcript substance", promptResult === "PASS" ? `PASS — tool result, non-empty assistant, non-zero usage` : promptResult],
 ];
 const receipt = [
-	`# RELEASE CANDIDATE — ${TAG}`,
+	args.rehearsal ? `# REHEARSAL — ${TAG} (NOT A RELEASE)` : `# RELEASE CANDIDATE — ${TAG}`,
 	"",
+	...(args.rehearsal
+		? [
+			`**This is a rehearsal, not a release.** Tag \`${TAG}\` was cut locally for the duration of one run,`,
+			"was never pushed, and was deleted afterwards. Its name carries the word `rehearsal` so no future reader",
+			"can mistake it for a release tag. The bytes under test are the released bytes, rebuilt from the same commit.",
+			"",
+		]
+		: []),
 	`Cut by \`scripts/cut-release-candidate.mjs\` at ${new Date().toISOString()}.`,
 	"",
 	"| fact | value |",
