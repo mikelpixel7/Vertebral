@@ -260,12 +260,13 @@ if (args.push) {
 }
 
 // ---------------------------------------------------------------- 8 remote round trip
-let remoteOk = "SKIPPED", remoteVersion = "-";
+let remoteOk = "SKIPPED", remoteVersion = "-", remoteRefUsed = null;
 if (!args["skip-remote"]) {
 	stage(8, "clone from GitHub, ci, build");
 	// A rehearsal tag must never be pushed, so the remote round trip verifies the COMMIT instead of the tag.
 	// Either way the clone must land on the exact commit we built, or this stage fails.
 	const remoteRef = pushed ? TAG : args["remote-ref"] && args["remote-ref"] !== true ? String(args["remote-ref"]) : null;
+	remoteRefUsed = remoteRef;
 	if (!remoteRef) {
 		die(
 			EXIT.REMOTE,
@@ -352,7 +353,7 @@ if (!args["skip-prompt"]) {
 stage(12, "receipt");
 const lsRemote = run("git", ["ls-remote", "origin", `refs/tags/${TAG}`, `refs/tags/${TAG}^{}`], { cwd: REPO, quiet: true });
 const conditions = [
-	["1", "clean clone from GitHub, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion} (via ${remoteRef})`],
+	["1", "clean clone from GitHub, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion} (via ${remoteRefUsed})`],
 	["2", "worktree clean before cutting", "PASS — refusal 1 armed, tree was clean"],
 	["3", "tag name free before cutting", "PASS — refusal 2 armed"],
 	["4", "both doc gates on the shipped bytes", `PASS — ${g1Line} | ${g2Line}`],	["5", "install into a disposable prefix", `PASS — ${installedVersion}`],
