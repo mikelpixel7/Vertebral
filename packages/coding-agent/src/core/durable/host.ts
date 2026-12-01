@@ -500,18 +500,14 @@ export function toHarnessSettings(settings: Settings): HarnessSettings {
 						...(retry.maxAgentDelayMs === undefined ? {} : { maxAgentDelayMs: retry.maxAgentDelayMs }),
 					},
 				}),
-		...(compaction === undefined
-			? {}
-			: {
-					compaction: {
-						...(compaction.enabled === undefined ? {} : { enabled: compaction.enabled }),
-						...(compaction.reserveTokens === undefined ? {} : { reserveTokens: compaction.reserveTokens }),
-						...(compaction.keepRecentTokens === undefined
-							? {}
-							: { keepRecentTokens: compaction.keepRecentTokens }),
-						...(compaction.modelOverrides === undefined ? {} : { modelOverrides: compaction.modelOverrides }),
-					},
-				}),
+		compaction: {
+			// Pi checks the blocking threshold; durable's earlier speculative compaction was never part of Pi's policy.
+			backgroundTokens: 0,
+			...(compaction?.enabled === undefined ? {} : { enabled: compaction.enabled }),
+			...(compaction?.reserveTokens === undefined ? {} : { reserveTokens: compaction.reserveTokens }),
+			...(compaction?.keepRecentTokens === undefined ? {} : { keepRecentTokens: compaction.keepRecentTokens }),
+			...(compaction?.modelOverrides === undefined ? {} : { modelOverrides: compaction.modelOverrides }),
+		},
 	};
 }
 

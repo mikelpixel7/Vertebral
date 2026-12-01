@@ -53,6 +53,7 @@ import type {
 	AfterFailedRun,
 	AfterToolsDecision,
 	CompactionPolicy,
+	CompactionReason,
 	CompactionResult,
 	ContextView,
 	ConversationStreamOptions,
@@ -79,6 +80,8 @@ export type GenerationCheckpoint =
 			overflow?: string;
 			/** Set when the blocking threshold started `compacted`; its outcome is checked once when `prepare` resumes. */
 			threshold?: true;
+			/** Keep a routed selection through its blocking threshold compaction. */
+			route?: RoutedRequest;
 	  }
 	| {
 			phase: "request";
@@ -161,6 +164,8 @@ export type GenerationResult = { entryId: EntryId };
 
 type Runtime = TaskRuntime<GenerationInput, GenerationCheckpoint, GenerationResult, GenerationHooks>;
 type Next = NextTaskState<GenerationCheckpoint, GenerationResult>;
+type RequestResolution = NonNullable<Awaited<ReturnType<NonNullable<GenerationHooks["resolveRequestModel"]>>>>;
+type RoutedRequest = Extract<RequestResolution, { kind: "route" }>;
 
 /** What classification needs from the request that produced a message. */
 type Request = {
@@ -205,8 +210,8 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const agent = await runtime.agent(context);
 			const settings = runtime.settings;
 			const { model, thinkingLevel } = agent;
-			const resolved = model === undefined ? undefined : runtime.models.getModel(model.provider, model.modelId);
-			if (model === undefined || resolved === undefined) return failNoModel(runtime, model, context);
+			const selected = model === undefined ? undefined : runtime.models.getModel(model.provider, model.modelId);
+			if (model === undefined || selected === undefined) return failNoModel(runtime, model, context);
 			const { attempt, compacted, overflow, threshold: blocked } = task.state.checkpoint;
 			if (compacted !== undefined && overflow !== undefined) {
 				const [outcome] = await runtime.outcomes([compacted], context);
@@ -249,6 +254,27 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				context,
 			);
 			const entries = planSystemEntries(view, desired, agent.tools, runtime.now());
+			const resolution: { value?: RequestResolution } = { value: task.state.checkpoint.route };
+			await runtime.hooks.each("resolveRequestModel", async (hook) => {
+				if (resolution.value !== undefined) return;
+				const patches = entries.flatMap((entry) => entry.model ?? []);
+				const messages = view.messages.some((message) => message.role === "system")
+					? [...view.messages, ...patches]
+					: [...patches, ...view.messages];
+				resolution.value = await hook({ model: selected, messages, thinkingLevel, attempt }, runtime, context);
+			});
+			const routed = resolution.value;
+			if (routed?.kind === "error") {
+				const cutoff = view.entries.reduce(
+					(latest, entry) => (entry.id > latest ? entry.id : latest),
+					view.entries[0]!.id,
+				);
+				return classify(runtime, { attempt, model, compacted, cutoff, thinkingLevel }, routed.message, context);
+			}
+			const route = routed?.kind === "route" ? routed : undefined;
+			const target = route?.model ?? model;
+			const resolved = route ? runtime.models.getModel(target.provider, target.modelId) : selected;
+			if (resolved === undefined) return failNoModel(runtime, target, context);
 			const threshold =
 				compacted === undefined
 					? thresholdCompaction(
@@ -262,7 +288,13 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				// Compact first and prepare again; the transcript is unchanged until the compaction appends.
 				await runtime.commit(async (tx): Promise<Next> => {
 					const child = await createCompaction(tx, conversationId, { reason: "threshold" }, runtime.taskId);
-					const checkpoint = { phase: "prepare", attempt, compacted: child, threshold: true } as const;
+					const checkpoint = {
+						phase: "prepare",
+						attempt,
+						compacted: child,
+						threshold: true,
+						...(route ? { route } : {}),
+					} as const;
 					return { status: "waiting", checkpoint, on: [child], policy: "allSettled" };
 				}, context);
 				return;
@@ -278,8 +310,8 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				const request = {
 					attempt,
 					...(compacted === undefined ? {} : { compacted }),
-					model,
-					thinkingLevel,
+					model: target,
+					thinkingLevel: route?.thinkingLevel ?? thinkingLevel,
 					streamOptions: settings.stream,
 					cutoff,
 				};
@@ -310,7 +342,7 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const view = await runtime.context(conversationId, context, { at: cutoff });
 			let messages = view.messages;
 			await runtime.hooks.each("beforeRequest", async (hook) => {
-				const replaced = await hook({ messages }, runtime, context);
+				const replaced = await hook({ messages, head: view.head, compacted }, runtime, context);
 				if (replaced !== undefined) messages = replaced.messages;
 			});
 			const options: SimpleStreamOptions = {
@@ -391,13 +423,20 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const { run } = task.state.checkpoint;
 			if (cutOffTooOften(task, runtime)) return endAnsweredCutOff(runtime, task, run.answer, context);
 			const prepared: PreparedTask[] = [];
+			let compaction: Exclude<CompactionReason, "manual"> | undefined;
 			await runtime.hooks.each("afterRun", async (hook) => {
 				const asked = await hook(run, runtime, context);
-				if (asked !== undefined) prepareHookTasks(runtime, asked.tasks, prepared);
+				if (asked === undefined) return;
+				compaction ??= asked.compaction;
+				prepareHookTasks(runtime, asked.tasks, prepared);
 			});
-			if (prepared.length === 0) return endAnsweredRun(runtime, run.answer, context);
+			const reason = compaction;
+			if (prepared.length === 0 && reason === undefined) return endAnsweredRun(runtime, run.answer, context);
 			await runtime.commit(async (tx): Promise<Next> => {
 				const tasks = await createHookTasks(tx, runtime, prepared);
+				if (reason !== undefined) {
+					tasks.push(await createCompaction(tx, runtime.conversationId, { reason }, runtime.taskId));
+				}
 				const live = await tx.doc(LiveDoc, runtime.conversationId);
 				if (live.run?.taskId === runtime.taskId && live.run.afterRun !== undefined) live.run.afterRun.tasks = tasks;
 				const checkpoint = { phase: "drain", answer: run.answer, tasks } as const;

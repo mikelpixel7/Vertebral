@@ -1,11 +1,18 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Draft } from "@earendil-works/chord/delta";
-import type { AssistantMessage, Message, ModelThinkingLevel, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type {
+	AssistantMessage,
+	Message,
+	ModelThinkingLevel,
+	SimpleStreamOptions,
+	SystemMessage,
+} from "@earendil-works/pi-ai";
 import { calculateContextTokens, estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { isRetryableAssistantError, retryDelayMs } from "@earendil-works/pi-ai/utils/retry";
 import { CompactionEntry } from "../entries.ts";
 import { defineTask } from "../tasks.ts";
 import type {
+	ContextEdit,
 	ConversationId,
 	EntryDraft,
 	EntryId,
@@ -146,10 +153,7 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 				firstKept,
 				...(instructions === undefined ? {} : { instructions }),
 			};
-			let decision:
-				| { readonly kind: "decline" }
-				| { readonly kind: "summary"; readonly summary: string; readonly firstKept?: EntryId }
-				| undefined;
+			let decision: Awaited<ReturnType<CompactionHooks["beforeCompact"]>>;
 			await runtime.hooks.each("beforeCompact", async (hook) => {
 				if (decision === undefined) decision = await hook(compaction, runtime, context);
 			});
@@ -158,7 +162,7 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 				const requested = decision.firstKept;
 				const kept =
 					requested !== undefined && view.entries.some((entry) => entry.id === requested) ? requested : firstKept;
-				return place(runtime, kept, decision.summary, context);
+				return place(runtime, kept, decision, await systemCheckpoint(runtime, view, kept, context), context);
 			}
 			const request: SummaryRequest = {
 				attempt: 1,
@@ -213,6 +217,7 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 				policy.enabled &&
 				attempt <= policy.maxRetries;
 			const until = retry ? runtime.now() + retryDelayMs(policy, attempt) : 0;
+			const baseline = summary === undefined ? undefined : await systemCheckpoint(runtime, view, firstKept, context);
 			await runtime.commit(async (tx, current): Promise<Next> => {
 				await recordUsage(
 					tx,
@@ -222,7 +227,7 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 					message.usage,
 				);
 				const live = await tx.doc(LiveDoc, runtime.conversationId);
-				if (summary !== undefined) return placeSummary(tx, runtime, current, live, firstKept, summary);
+				if (summary !== undefined) return placeSummary(tx, runtime, current, live, firstKept, summary, baseline);
 				if (retry) {
 					const status = compactionStatus(live, runtime.taskId);
 					if (status !== undefined) status.retry = { at: until, error: message.errorMessage ?? "" };
@@ -494,13 +499,58 @@ function truncate(text: string, maxChars: number): string {
 	return `${text.slice(0, maxChars)}\n\n[... ${text.length - maxChars} more characters truncated]`;
 }
 
+type SystemCheckpoint = { message: SystemMessage; edits: ContextEdit[] };
+
+/** Fold the selected view's system patches into the head without changing the retained non-system messages. */
+async function systemCheckpoint(
+	runtime: Runtime,
+	view: ContextView,
+	firstKept: EntryId,
+	context: Context,
+): Promise<SystemCheckpoint | undefined> {
+	let message: SystemMessage | undefined;
+	await runtime.hooks.each("checkpointSystem", async (hook) => {
+		if (message === undefined) message = await hook(view, runtime, context);
+	});
+	if (message === undefined) return undefined;
+	const edits: ContextEdit[] = [];
+	for (const [index, entry] of view.entries.entries()) {
+		if (entry === view.head || entry.id < firstKept) continue;
+		const messages = view.contributions[index]!;
+		const rest = messages.filter((item) => item.role !== "system");
+		if (rest.length === messages.length) continue;
+		edits.push(
+			rest.length === 0
+				? { target: entry.id, action: "omit" }
+				: { target: entry.id, action: "replace", messages: rest },
+		);
+	}
+	return { message, edits };
+}
+
 /** Place a summary supplied by a hook in its own commit. */
-async function place(runtime: Runtime, firstKept: EntryId, summary: string, context: Context): Promise<void> {
-	await runtime.commit(
-		async (tx, current) =>
-			placeSummary(tx, runtime, current, await tx.doc(LiveDoc, runtime.conversationId), firstKept, summary),
-		context,
-	);
+async function place(
+	runtime: Runtime,
+	firstKept: EntryId,
+	decision: Extract<Awaited<ReturnType<CompactionHooks["beforeCompact"]>>, { kind: "summary" }>,
+	baseline: SystemCheckpoint | undefined,
+	context: Context,
+): Promise<void> {
+	await runtime.commit(async (tx, current) => {
+		if (decision.modelUsage) {
+			const { model, usage } = decision.modelUsage;
+			await recordUsage(tx, runtime.conversationId, "models", `${model.provider}/${model.modelId}`, usage);
+		}
+		return placeSummary(
+			tx,
+			runtime,
+			current,
+			await tx.doc(LiveDoc, runtime.conversationId),
+			firstKept,
+			decision.summary,
+			baseline,
+		);
+	}, context);
 }
 
 /**
@@ -516,6 +566,7 @@ async function placeSummary(
 	live: Draft<LiveState>,
 	firstKept: EntryId,
 	summary: string,
+	baseline: SystemCheckpoint | undefined,
 ): Promise<Next> {
 	removeCompactionStatus(live, runtime.taskId);
 	delete live.compactionFailure;
@@ -523,7 +574,11 @@ async function placeSummary(
 	const entry = {
 		kind: CompactionEntry.kind,
 		head: firstKept,
-		model: [{ role: "user", content: [{ type: "text", text }], timestamp: runtime.now() }],
+		model: [
+			...(baseline ? [baseline.message] : []),
+			{ role: "user", content: [{ type: "text", text }], timestamp: runtime.now() },
+		],
+		...(baseline?.edits.length ? { edits: baseline.edits } : {}),
 		data: { reason: current.input.reason },
 	} satisfies EntryDraft;
 	const result: CompactionResult =

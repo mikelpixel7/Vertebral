@@ -1,10 +1,11 @@
 // Bridges coding-agent extension hooks, prompt sections, and prepareLoadout wraps into durable's registry.
 import type { Context } from "@earendil-works/chord/context";
-import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
+import { type AssistantMessage, getCurrentSystemMessage, type Message } from "@earendil-works/pi-ai";
 import {
 	type CompactionHooks,
 	CompactionTask,
 	defineExtension,
+	type EntryRecord,
 	type Extension,
 	type GenerationHooks,
 	GenerationTask,
@@ -33,7 +34,14 @@ export interface DurableHooksBridge {
 	/** Suppress durable's built-in `codemode` section when pi's own codemode extension owns codemode presentation. */
 	readonly suppressDurableCodemodeSection: boolean;
 	/** Run `context`/`context_with_system`, hidden declaration filtering, and forced prompt projection. */
-	beforeRequest(messages: readonly Message[], context: Context): Promise<readonly Message[]>;
+	beforeRequest(
+		messages: readonly Message[],
+		head: EntryRecord | undefined,
+		compacted: Parameters<GenerationHooks["beforeRequest"]>[0]["compacted"],
+		context: Context,
+	): Promise<readonly Message[]>;
+	resolveRequestModel: NonNullable<GenerationHooks["resolveRequestModel"]>;
+	afterRun?: GenerationHooks["afterRun"];
 	/** Run `before_provider_request` extension handlers. */
 	beforeProviderRequest(payload: unknown): Promise<unknown>;
 	/** Observe a terminal provider message before durable commits or classifies it. */
@@ -85,16 +93,25 @@ export function createDurableHooksExtension(bridge: DurableHooksBridge): Extensi
 		wraps,
 		hooks: [
 			hook(GenerationTask, {
-				beforeRequest: async ({ messages }, _api, context) => ({
-					messages: await bridge.beforeRequest(messages, context),
+				resolveRequestModel: bridge.resolveRequestModel,
+				beforeRequest: async ({ messages, head, compacted }, _api, context) => ({
+					messages: await bridge.beforeRequest(messages, head, compacted, context),
 				}),
 				beforeProviderRequest: async ({ payload }) => ({
 					payload: await bridge.beforeProviderRequest(payload),
 				}),
 				afterResponse: async (message, _api, context) => bridge.afterResponse?.(message, context),
 				abortResponse: bridge.abortResponse,
+				...(bridge.afterRun ? { afterRun: bridge.afterRun } : {}),
 			}),
-			...(bridge.beforeCompact ? [hook(CompactionTask, { beforeCompact: bridge.beforeCompact })] : []),
+			...(bridge.beforeCompact
+				? [
+						hook(CompactionTask, {
+							beforeCompact: bridge.beforeCompact,
+							checkpointSystem: (view) => getCurrentSystemMessage(view.messages),
+						}),
+					]
+				: []),
 			hook(ToolTask, {
 				beforeTool: (call, _api, context) => bridge.beforeTool(call, context),
 				afterTool: (call, result, _api, context) => bridge.afterTool(call, result, context),

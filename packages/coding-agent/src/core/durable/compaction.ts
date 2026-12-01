@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { type CompactionPreparation, type CompactionSettings, estimateTokens } from "../compaction/index.ts";
 import { createFileOps, extractFileOpsFromMessage } from "../compaction/utils.ts";
-import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX } from "../messages.ts";
+import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX, type CompactionSummaryMessage } from "../messages.ts";
 import type { entryIds } from "./history.ts";
 import type { DurableHost } from "./host.ts";
 
@@ -54,11 +54,18 @@ export function manualCompactionTranscript(context: ModelContext): TranscriptCon
 /** The native marker stores wrapped provider text, not coding-agent's result metadata. */
 export function readCompactionSummary(entry: EntryRecord) {
 	if (!CompactionEntry.is(entry) || entry.head === undefined) return undefined;
-	const message = entry.model?.[0];
-	if (message?.role !== "user") return undefined;
+	const message = entry.model?.find((item) => item.role === "user");
+	if (!message) return undefined;
 	const text = contentText(message.content);
 	if (!text.startsWith(COMPACTION_SUMMARY_PREFIX) || !text.endsWith(COMPACTION_SUMMARY_SUFFIX)) return undefined;
 	return { summary: text.slice(COMPACTION_SUMMARY_PREFIX.length, -COMPACTION_SUMMARY_SUFFIX.length), message };
+}
+
+/** Decode the native marker for the app surface without guessing from ordinary user messages. */
+export function appCompactionSummary(entry: EntryRecord): CompactionSummaryMessage | undefined {
+	const parsed = readCompactionSummary(entry);
+	if (!parsed) return undefined;
+	return { role: "compactionSummary", summary: parsed.summary, tokensBefore: 0, timestamp: parsed.message.timestamp };
 }
 
 /** Describe the native cut without proposing a second cut on the legacy index. */
@@ -72,12 +79,17 @@ export function durableCompactionPreparation(
 	const fileOps = createFileOps();
 	const messages = cut.messages.filter((message) => message.role !== "system" && message !== previous?.message);
 	for (const message of messages) extractFileOpsFromMessage(message, fileOps);
+	// A kept assistant can split its turn. Find the user contribution in that turn by identity,
+	// without reselecting the native cut or treating the previous summary as a new turn.
+	const turnStart =
+		view.contributions[cut.entries.length]?.[0]?.role === "assistant"
+			? messages.findLastIndex((message) => message.role === "user")
+			: -1;
 	return {
 		firstKeptEntryId: ids.format(cut.firstKept),
-		messagesToSummarize: messages,
-		// Durable summarizes the whole selected prefix in one request, even when it ends inside a turn.
-		turnPrefixMessages: [],
-		isSplitTurn: view.contributions[cut.entries.length]?.[0]?.role === "assistant",
+		messagesToSummarize: turnStart === -1 ? messages : messages.slice(0, turnStart),
+		turnPrefixMessages: turnStart === -1 ? [] : messages.slice(turnStart),
+		isSplitTurn: turnStart !== -1,
 		tokensBefore: view.messages.reduce((total, message) => total + estimateTokens(message), 0),
 		previousSummary: previous?.summary,
 		fileOps,

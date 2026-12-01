@@ -1,7 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Message, SystemMessage, Tool, ToolReference } from "@earendil-works/pi-ai";
 import { declarationsEqual, getCurrentTools, toToolDeclaration } from "@earendil-works/pi-ai/utils/transcript";
-import { SystemEntry } from "../entries.ts";
+import { CompactionEntry, SystemEntry } from "../entries.ts";
 import type { ContextEdit, TypedEntryDraft } from "../types.ts";
 import type { ContextView, PromptInput, PromptSection, ToolRegistration } from "./types.ts";
 
@@ -70,7 +70,11 @@ export function planSystemEntries(
 	timestamp: number,
 ): SystemDraft[] {
 	const head = view.head;
-	if (head !== undefined && !view.entries.some((entry) => SystemEntry.is(entry) && entry.id > head.id)) {
+	if (
+		head !== undefined &&
+		!(CompactionEntry.is(head) && view.contributions[0]?.[0]?.role === "system") &&
+		!view.entries.some((entry) => SystemEntry.is(entry) && entry.id > head.id)
+	) {
 		const edits: ContextEdit[] = view.entries
 			.filter((entry) => SystemEntry.is(entry))
 			.map((entry) => ({ target: entry.id, action: "omit" }));

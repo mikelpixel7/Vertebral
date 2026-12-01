@@ -83,6 +83,7 @@ import {
 	type EntryDraft,
 	type EntryId,
 	type EntryRecord,
+	type GenerationHooks,
 	type HookApi,
 	type InputSubmissionDraft,
 	type JsonObject,
@@ -122,10 +123,12 @@ import {
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import {
+	appCompactionSummary,
 	committedCompaction,
 	durableCompactionPreparation,
 	ManualCompactionMetadata,
 	manualCompactionTranscript,
+	readCompactionSummary,
 } from "./durable/compaction.ts";
 import {
 	CUSTOM_ENTRY_KIND,
@@ -502,6 +505,7 @@ function getNextCycleIndex(
 interface DurableCompactionPlan {
 	tokensBefore: number;
 	provided?: CompactionResult;
+	generated?: CompactionResult;
 	declined?: Error;
 	usage?: Usage;
 }
@@ -523,9 +527,10 @@ export class AgentSession {
 
 	// Compaction state
 	private _compactionAbortController: AbortController | undefined = undefined;
+	private _manualCompactionPending = false;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private readonly _manualCompactionPlans = new Map<TaskId, DurableCompactionPlan>();
-	private readonly _durableCompactionEvents = new Set<Promise<void>>();
+	private readonly _durableCompactionEvents = new Map<TaskId<NativeCompactionResult>, Promise<void>>();
 	private _overflowRecoveryAttempted = false;
 
 	// Branch summarization state
@@ -732,7 +737,11 @@ export class AgentSession {
 
 	private _bindDurableMirror(host: DurableHost): void {
 		host.setVirtualModelRouter(
-			(model, messages, options) => this._routeDurableVirtualModel(model, messages, options),
+			async (model, messages, options) => {
+				const route = await this._routeDurableVirtualModel(model, messages, options);
+				this._pendingRoutedThinkingLevel = route.thinkingLevel;
+				return route;
+			},
 			(model, messages, options) =>
 				this._modelRuntime.resolveModel(model, messages, {
 					reason: "direct",
@@ -883,9 +892,12 @@ export class AgentSession {
 				sections,
 				preparedToolDescriptions: this._preparedToolDescriptions,
 				suppressDurableCodemodeSection: this._toolDefinitions.has("codemode"),
-				beforeRequest: (messages, context) => this._durableBeforeRequest(messages, context),
+				resolveRequestModel: (request, _api, context) => this._resolveDurableRequestModel(host, request, context),
+				beforeRequest: (messages, head, compacted, context) =>
+					this._durableBeforeRequest(messages, head, compacted, context),
 				beforeProviderRequest: (payload) => this._durableBeforeProviderRequest(payload),
 				afterResponse: (message) => this._durableAfterResponse(message),
+				afterRun: (run, api, context) => this._durablePostRunCompaction(run, api, context),
 				abortResponse: (api) => {
 					if (
 						host !== this._durable ||
@@ -903,13 +915,44 @@ export class AgentSession {
 		);
 	}
 
+	private async _resolveDurableRequestModel(
+		host: DurableHost,
+		{ model, messages, thinkingLevel, attempt }: Parameters<NonNullable<GenerationHooks["resolveRequestModel"]>>[0],
+		context: Context,
+	): Promise<Awaited<ReturnType<NonNullable<GenerationHooks["resolveRequestModel"]>>>> {
+		if (!isVirtualModel(model)) return undefined;
+		const selection = host.resolveModel({ provider: model.provider, modelId: model.id }) ?? model;
+		try {
+			const route = await this._routeDurableVirtualModel(
+				selection,
+				messages,
+				{ reasoning: thinkingLevel === "off" ? undefined : thinkingLevel, signal: context.abortSignal },
+				attempt,
+			);
+			return {
+				kind: "route",
+				model: { provider: route.model.provider, modelId: route.model.id },
+				thinkingLevel: route.thinkingLevel,
+			};
+		} catch (error) {
+			context.abortSignal?.throwIfAborted();
+			// Preserve the same virtual-model failure message as when routing happened at stream startup.
+			return {
+				kind: "error",
+				message: await lazyStream(selection, async () => {
+					throw error;
+				}).result(),
+			};
+		}
+	}
+
 	/** Route a virtual model for one durable generation request, persisting router state on the branch. */
 	private async _routeDurableVirtualModel(
 		model: Model<Api>,
 		messages: readonly Message[],
 		options: ModelsSimpleStreamOptions | undefined,
+		attempt = this._durable?.mirror.live?.generation?.attempt ?? 1,
 	): Promise<ModelRoute> {
-		const attempt = this._durable?.mirror.live?.generation?.attempt ?? 1;
 		const failed = this._durableFailedResponse;
 		this._durableFailedResponse = undefined;
 		const isRetry = attempt > 1 || failed !== undefined;
@@ -936,7 +979,6 @@ export class AgentSession {
 			);
 			if (entry) this._emit({ type: "entry_appended", entry });
 		}
-		this._pendingRoutedThinkingLevel = route.thinkingLevel;
 		return route;
 	}
 
@@ -994,7 +1036,7 @@ export class AgentSession {
 			const messageModel = this._modelForMessage(message);
 			if (settings.enabled && messageModel && isRecoverableLength(message, messageModel.maxTokens)) {
 				if (this._durableOverflowAttempted) {
-					await Promise.all(this._durableCompactionEvents);
+					await Promise.all(this._durableCompactionEvents.values());
 					const errorMessage = "Truncated response recovery failed after one compact-and-retry attempt.";
 					this._emit({
 						type: "compaction_end",
@@ -1024,12 +1066,47 @@ export class AgentSession {
 		return undefined;
 	}
 
-	private async _durableBeforeRequest(messages: readonly Message[], _context: Context): Promise<readonly Message[]> {
+	private async _durablePostRunCompaction(
+		run: Parameters<GenerationHooks["afterRun"]>[0],
+		api: HookApi,
+		context: Context,
+	): Promise<Awaited<ReturnType<GenerationHooks["afterRun"]>>> {
+		if (run.reason !== "answer" || this._manualCompactionPending) return undefined;
+		const entry = await api.entry(AssistantEntry, run.answer, context);
+		const message = entry?.model?.find((item) => item.role === "assistant");
+		if (
+			!message ||
+			message.stopReason === "aborted" ||
+			this._manualCompactionPending ||
+			this._runCancellation?.context.abortSignal?.aborted
+		)
+			return undefined;
+		const model = this._modelForMessage(message);
+		const settings = this.settingsManager.getCompactionSettings(this.model);
+		if (!settings.enabled || !model || model.contextWindow <= 0) return undefined;
+		if (isContextOverflow(message, model.contextWindow)) return { tasks: [], compaction: "overflow" };
+		if (shouldCompact(calculateContextTokens(message.usage), model.contextWindow, settings)) {
+			return { tasks: [], compaction: "threshold" };
+		}
+		return undefined;
+	}
+
+	private async _durableBeforeRequest(
+		messages: readonly Message[],
+		head: EntryRecord | undefined,
+		compacted: TaskId<NativeCompactionResult> | undefined,
+		_context: Context,
+	): Promise<readonly Message[]> {
+		if (compacted !== undefined) await this._durableCompactionEvents.get(compacted);
 		this._flushDurableStartingMessages();
 		let current: AgentMessage[] = [...messages];
 		const runner = this._extensionRunner;
 		if (runner.hasHandlers("context") || runner.hasHandlers("context_with_system")) {
-			const transformed = await runner.emitContext(current);
+			const marker = head && readCompactionSummary(head);
+			const summary = head && appCompactionSummary(head);
+			const transformed = await runner.emitContext(
+				summary ? current.map((message) => (message === marker?.message ? summary : message)) : current,
+			);
 			// D3 design gate: durable's beforeRequest carries LLM Message[] only.
 			// Never silently drop a non-LLM custom message returned by a context handler.
 			const unsupported = transformed.find(
@@ -1037,7 +1114,8 @@ export class AgentSession {
 					message.role !== "system" &&
 					message.role !== "user" &&
 					message.role !== "assistant" &&
-					message.role !== "toolResult",
+					message.role !== "toolResult" &&
+					message.role !== "compactionSummary",
 			);
 			if (unsupported) {
 				runner.emitError({
@@ -1046,7 +1124,7 @@ export class AgentSession {
 					error: `Durable beforeRequest cannot carry custom message role "${unsupported.role}" (D3 design gate)`,
 				});
 			} else {
-				current = transformed;
+				current = convertToLlm(transformed);
 			}
 		}
 
@@ -4076,7 +4154,7 @@ export class AgentSession {
 				await this._beforeAgentStartDone;
 			}
 			await this._durable?.conversation.waitForIdle(BACKGROUND_CONTEXT);
-			await Promise.all(this._durableCompactionEvents);
+			await Promise.all(this._durableCompactionEvents.values());
 			await this._durableEventQueue;
 			await this._durableBashFlush;
 			// The parked branch-summary and legacy manual compaction paths still own their controllers.
@@ -4438,7 +4516,7 @@ export class AgentSession {
 		if (this._durable !== host || host.mirror.ended || host.conversation.id !== api.conversationId) return undefined;
 		const status = host.mirror.live?.compactions?.find(({ taskId }) => taskId === api.taskId);
 		if (!status) return undefined;
-		const willRetry = status.trigger === "overflow" && status.blocking;
+		const willRetry = status.trigger === "overflow" && status.blocking && !host.mirror.live?.run?.afterRun;
 		const plan: DurableCompactionPlan = { tokensBefore: 0 };
 		if (cut.reason === "manual") {
 			if (!this._compactionAbortController) return undefined;
@@ -4447,8 +4525,8 @@ export class AgentSession {
 			this._emit({ type: "compaction_start", reason: cut.reason });
 			const observed = this._observeDurableCompaction(host, status.taskId, cut.reason, willRetry, plan)
 				.catch((error: unknown) => console.error("Could not observe compaction", error))
-				.finally(() => this._durableCompactionEvents.delete(observed));
-			this._durableCompactionEvents.add(observed);
+				.finally(() => this._durableCompactionEvents.delete(status.taskId));
+			this._durableCompactionEvents.set(status.taskId, observed);
 		}
 		const view = await host.conversation.context(context);
 		const preparation = durableCompactionPreparation(
@@ -4458,21 +4536,53 @@ export class AgentSession {
 			this.settingsManager.getCompactionSettings(this.model),
 		);
 		plan.tokensBefore = preparation.tokensBefore;
-		if (!this._extensionRunner.hasHandlers("session_before_compact")) return undefined;
-		const result = (await this._extensionRunner.emit({
-			type: "session_before_compact",
-			preparation,
-			branchEntries: historyEntries(this._historyIds(), await scanHistory(host.conversation)),
-			customInstructions: cut.instructions,
-			reason: cut.reason,
-			willRetry,
-			signal: context.abortSignal ?? new AbortController().signal,
-		})) as SessionBeforeCompactResult | undefined;
+		const signal = context.abortSignal ?? new AbortController().signal;
+		const result = this._extensionRunner.hasHandlers("session_before_compact")
+			? ((await this._extensionRunner.emit({
+					type: "session_before_compact",
+					preparation,
+					branchEntries: historyEntries(this._historyIds(), await scanHistory(host.conversation)),
+					customInstructions: cut.instructions,
+					reason: cut.reason,
+					willRetry,
+					signal,
+				})) as SessionBeforeCompactResult | undefined)
+			: undefined;
 		if (result?.cancel) {
 			plan.declined = new Error("Compaction cancelled");
 			return { kind: "decline" };
 		}
-		if (!result?.compaction) return undefined;
+		if (!result?.compaction) {
+			const model = this.model;
+			if (!model || !isVirtualModel(model)) return undefined;
+			try {
+				// Pi's split-turn summarizer uses one routed model and that model's output budget for both calls.
+				const request = await this._getSummarizationRequestAuth(model, signal);
+				const generated = await this._generateCompaction(
+					preparation,
+					request,
+					cut.instructions,
+					signal,
+					cut.reason,
+				);
+				plan.generated = generated;
+				return {
+					kind: "summary",
+					summary: generated.summary,
+					...(generated.usage
+						? {
+								modelUsage: {
+									model: { provider: request.model.provider, modelId: request.model.id },
+									usage: generated.usage,
+								},
+							}
+						: {}),
+				};
+			} catch (error) {
+				plan.declined = error instanceof Error ? error : new Error(String(error));
+				return { kind: "decline" };
+			}
+		}
 		plan.provided = result.compaction;
 		const parsedFirstKept = this._historyIds().parse(result.compaction.firstKeptEntryId);
 		if (parsedFirstKept === undefined) {
@@ -4495,7 +4605,7 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		const ids = this._historyIds();
 		const firstKeptEntryId = ids.format(marker.firstKept);
-		const usage = plan.provided ? plan.provided.usage : plan.usage;
+		const usage = (plan.provided ?? plan.generated)?.usage ?? plan.usage;
 		const tokensBefore = plan.provided?.tokensBefore ?? plan.tokensBefore;
 		if (reason === "manual" && usage) {
 			const metadata = {
@@ -4517,7 +4627,7 @@ export class AgentSession {
 			}, BACKGROUND_CONTEXT);
 		}
 		const result: CompactionResult = {
-			...plan.provided,
+			...(plan.provided ?? plan.generated),
 			usage,
 			summary: marker.summary,
 			firstKeptEntryId,
@@ -4596,9 +4706,16 @@ export class AgentSession {
 	}
 
 	private async _compactDurable(instructions?: string): Promise<CompactionResult> {
-		if (this._compactionAbortController) throw new Error("Compaction is already in progress");
-		await this.abort();
-		if (this._compactionAbortController) throw new Error("Compaction is already in progress");
+		if (this._compactionAbortController || this._manualCompactionPending) {
+			throw new Error("Compaction is already in progress");
+		}
+		// Own the handoff before abort yields: the response may finish while the abort is being admitted.
+		this._manualCompactionPending = true;
+		try {
+			await this.abort();
+		} finally {
+			this._manualCompactionPending = false;
+		}
 		const controller = new AbortController();
 		this._compactionAbortController = controller;
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -4650,6 +4767,16 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		// Resolve the request only when Pi summarizes itself: routing may call models or fail.
 		const request = await this._getSummarizationRequestAuth(model, signal);
+		return this._generateCompaction(preparation, request, customInstructions, signal, reason);
+	}
+
+	private _generateCompaction(
+		preparation: CompactionPreparation,
+		request: Awaited<ReturnType<AgentSession["_getSummarizationRequestAuth"]>>,
+		customInstructions: string | undefined,
+		signal: AbortSignal,
+		reason: CompactionReason,
+	): Promise<CompactionResult> {
 		return compact(
 			preparation,
 			request.model,

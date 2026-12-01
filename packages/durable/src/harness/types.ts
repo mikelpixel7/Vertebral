@@ -10,6 +10,7 @@ import type {
 	Model,
 	Models,
 	ModelThinkingLevel,
+	SystemMessage,
 	ThinkingBudgets,
 	Tool,
 	ToolCall,
@@ -1096,9 +1097,27 @@ export type HookResult<T> = T | undefined | Promise<T | undefined>;
 
 /** Hooks of the built-in generation task. */
 export interface GenerationHooks {
+	/** Resolve a request's physical model before checking its context window. The first result wins. */
+	resolveRequestModel?(
+		request: {
+			readonly model: Model<Api>;
+			readonly thinkingLevel: ModelThinkingLevel;
+			readonly messages: readonly Message[];
+			readonly attempt: number;
+		},
+		api: HookApi,
+		context: Context,
+	): HookResult<
+		| { readonly kind: "route"; readonly model: ModelRef; readonly thinkingLevel: ModelThinkingLevel }
+		| { readonly kind: "error"; readonly message: AssistantMessage }
+	>;
 	/** Before every request attempt, including recovery; the result is used for that request only. */
 	beforeRequest(
-		request: { readonly messages: readonly Message[] },
+		request: {
+			readonly messages: readonly Message[];
+			readonly head?: ContextView["head"];
+			readonly compacted?: TaskId<CompactionResult>;
+		},
 		api: HookApi,
 		context: Context,
 	): HookResult<{ readonly messages: readonly Message[] }>;
@@ -1158,7 +1177,15 @@ export interface GenerationHooks {
 	 * they are terminal; then queued items are placed and the run ends (spec §8.3). A crash before they are created asks
 	 * again; once created, never again for this run.
 	 */
-	afterRun(run: RunSummary, api: HookApi, context: Context): HookResult<{ readonly tasks: readonly HookTask[] }>;
+	afterRun(
+		run: RunSummary,
+		api: HookApi,
+		context: Context,
+	): HookResult<{
+		readonly tasks: readonly HookTask[];
+		/** Request built-in maintenance compaction after a completed answer, without retrying it. */
+		readonly compaction?: Exclude<CompactionReason, "manual">;
+	}>;
 }
 
 /** How a run ended, for `afterRun` hooks. Read the run's history with `api.entries({ minEntryId: first, maxEntryId: last })`. */
@@ -1232,6 +1259,8 @@ export interface ToolHooks {
 
 /** Hooks of the built-in compaction task. */
 export interface CompactionHooks {
+	/** Opt in to preserving the replayed system baseline in the new head. The first result wins. */
+	checkpointSystem?(view: ContextView, api: HookApi, context: Context): HookResult<SystemMessage>;
 	/**
 	 * After range selection, before summarizing; the first decision wins. `entries` are the active entries the summary
 	 * replaces, the head marker first, and `messages` their model context, the summarizer's source; `firstKept` is the
@@ -1249,6 +1278,12 @@ export interface CompactionHooks {
 		context: Context,
 	): HookResult<
 		| { readonly kind: "decline" }
-		| { readonly kind: "summary"; readonly summary: string; readonly firstKept?: EntryId }
+		| {
+				readonly kind: "summary";
+				readonly summary: string;
+				readonly firstKept?: EntryId;
+				/** Model usage from a caller-supplied summarizer, committed with the summary. */
+				readonly modelUsage?: { readonly model: ModelRef; readonly usage: Usage };
+		  }
 	>;
 }

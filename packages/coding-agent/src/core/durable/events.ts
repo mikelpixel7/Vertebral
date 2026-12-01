@@ -28,6 +28,7 @@ import type {
 	CompactionSummaryMessage,
 	CustomMessage,
 } from "../messages.ts";
+import { appCompactionSummary } from "./compaction.ts";
 import type { MirrorUpdate } from "./mirror.ts";
 
 export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
@@ -44,7 +45,10 @@ export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[
 				| CompactionSummaryMessage,
 		];
 	}
-	return entry.model ?? [];
+	const summary = appCompactionSummary(entry);
+	return summary
+		? [...(entry.model?.filter((message) => message.role === "system") ?? []), summary]
+		: (entry.model ?? []);
 }
 
 /**
