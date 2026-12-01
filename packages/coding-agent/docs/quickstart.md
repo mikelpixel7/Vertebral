@@ -54,6 +54,10 @@ That file is the history. A run that ends before the first turn — no models, n
 transcript and prints no `Session:` line, because there would be nothing at the path. Everything else
 the harness writes sits beside it; see [sessions.md](sessions.md).
 
+## Quitting
+
+The command is `/quit`. `/exit` is not a command in this build and will be sent to the model as text.
+
 ## What this candidate is not
 
 [limitations.md](limitations.md) lists what is deliberately missing, in one place, so no other

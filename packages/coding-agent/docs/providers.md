@@ -46,7 +46,9 @@ The first column is the **provider id** and the second is the **model id** — t
 - **`Unknown provider "<name>"`** — the id is not one this build registers. With no models loaded,
   `--list-models` cannot show you the list, so use `/login` to see the providers that exist; after
   logging in, `--list-models` prints the ids verbatim.
-- **`Error: Model "<name>" not found`** — same rule, for the model half of the pair.
+- **`Warning: Model "<name>" not found for provider "<provider>". Using custom model id.`** — the build
+  does not know that id, so it passes it to the provider unchanged and the provider decides. A wrong
+  model id therefore usually surfaces as the provider rejecting the request, not as a local error.
 - **A 401 from the provider** — the request reached the provider and the credential was rejected. The
   transcript is written for this case, so you can read exactly what was sent and returned.
 - **A 402 or "insufficient balance"** — the request authenticated and the provider refused it on

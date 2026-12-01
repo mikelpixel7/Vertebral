@@ -10,8 +10,8 @@ process that started it.
 ```
 
 The configuration root is `.vertebral-cli`. Inside it, `agent\` holds `auth.json`, the model store
-(`models-store.json`), the `sessions\` folder and the `durable\` folder.
-the model store and the `sessions\` folder. One session is one `.jsonl` transcript, appended per turn.
+(`models-store.json`), the `sessions\` folder and the `durable\` folder. One session is one `.jsonl`
+transcript, appended per turn.
 
 Beside `sessions\` there is a `durable\` folder written by the session store: session structure,
 not the message log. If you are looking for what was said, read the `.jsonl` under `sessions\`.
@@ -25,6 +25,27 @@ not the message log. If you are looking for what was said, read the `.jsonl` und
 The transcript carries the provider and model it used, so resuming does not ask you to choose them
 again. Print mode reports the path it wrote on stderr as `Session: <path>`, which is how a script finds
 the file it just created.
+
+### Resuming from a different directory: the fork prompt
+
+Sessions are grouped by the directory they were started in. If you resume a session while your shell is
+somewhere else, the binary asks before it opens it:
+
+```
+Session found in different project: C:\00_Workspace\some-project
+Fork this session into current directory? [y/N]
+```
+
+- **`y`** forks the session into the directory you are in now and continues. The original file is not
+  modified; you get a new transcript whose history starts with the old one.
+- **`N`**, or just pressing Enter, is the default: it prints `Aborted.` and exits with status 0. **You get
+  no conversation and no error**, which reads like a failure when it is not.
+
+So a resume that appears to do nothing is usually this prompt answered by default. Answer `y` to work in
+that directory, or run the command from the session's own directory to skip the question entirely.
+
+If a session id is passed instead of a path, the same prompt appears — the id is resolved across all
+projects, and the answer decides where the fork lands.
 
 ## Moving the root
 
