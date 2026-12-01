@@ -230,17 +230,12 @@ const g1Line = (g1.out + "\n" + g1.err).split("\n").find((l) => /^RESULT|^FAIL/.
 const g2Line = (g2.out + "\n" + g2.err).split("\n").find((l) => /^RESULT|^FAIL/.test(l)) || "(no RESULT line)";
 log(`  gate docs   exit ${g1.code}  ${g1Line}`);
 log(`  gate folder exit ${g2.code}  ${g2Line}`);
-// Third check, and the one that would have caught rc5: the gates pass prose that OMITS a real prompt.
-// Read the string out of the packed artifact itself, never from the source tree.
-const prose = run("tar", ["--force-local", "-xOzf", ARTIFACT, "package/docs/sessions.md"], { env: cleanEnv, quiet: true });
-const proseHits = (prose.out.match(/Fork this session into current directory/g) || []).length;
-log(`  prose check  ${proseHits} hit(s) of the fork-prompt string`);
-if (g1.code !== 0 || g2.code !== 0 || proseHits < 1) {
+// The required-prose rule ("prose that OMITS a behaviour the product has", rc5's class) lives in the
+// shipped-docs gate and ONLY there. This tool used to carry its own copy; two implementations of one rule
+// can disagree, and the day they do the weaker one is the one that ships. One home, and the gate is it.
+if (g1.code !== 0 || g2.code !== 0) {
 	fs.rmSync(WORK, { recursive: true, force: true });
-	die(
-		EXIT.GATE,
-		`doc gates failed on ${ARTIFACT} — no tag created. ${g1Line} | ${g2Line} | fork-prompt hits ${proseHits} (need >=1)`,
-	);
+	die(EXIT.GATE, `doc gates failed on ${ARTIFACT} — no tag created. ${g1Line} | ${g2Line}`);
 }
 
 // ---------------------------------------------------------------- 6 tag (first repo mutation)
@@ -351,8 +346,7 @@ const conditions = [
 	["1", "clean clone of the tag, ci, build, --version", remoteOk === "SKIPPED" ? "SKIPPED (--skip-remote)" : `PASS — ${remoteVersion}`],
 	["2", "worktree clean before cutting", "PASS — refusal 1 armed, tree was clean"],
 	["3", "tag name free before cutting", "PASS — refusal 2 armed"],
-	["4", "both doc gates on the shipped bytes", `PASS — ${g1Line} | ${g2Line}`],
-	["5", "install into a disposable prefix", `PASS — ${installedVersion}`],
+	["4", "both doc gates on the shipped bytes", `PASS — ${g1Line} | ${g2Line}`],	["5", "install into a disposable prefix", `PASS — ${installedVersion}`],
 	["6", "version consistency", `PASS — package.json ${VERSION}, binary ${bundleVersion.out.split("\n").pop()}, clone ${remoteVersion}, installed ${installedVersion}`],
 	["7", "one declared-credential prompt, real tool output", promptResult === "PASS" ? `PASS — ${toolOutput} hit(s) of ${TOOL_ECHO}` : promptResult],
 	["8", "transcript substance", promptResult === "PASS" ? `PASS — tool result, non-empty assistant, non-zero usage` : promptResult],
@@ -378,6 +372,16 @@ const receipt = [
 	"| # | condition | result |",
 	"|---|---|---|",
 	...conditions.map(([n, c, v]) => `| ${n} | ${c} | ${v} |`),
+	"",
+	"## Where each rule lives",
+	"",
+	"One home per rule. This tool calls the gates; it does not reimplement them.",
+	"",
+	"- **Required prose** (a behaviour the product has and the docs omit — rc5's class): declared in the",
+	"  `REQUIRED` table of `check_shipped_docs.mjs`. It was briefly duplicated in this script; the copy was",
+	"  removed because two implementations of one rule can disagree and the weaker one is the one that ships.",
+	"- **Forbidden instructions and derived facts** (a fact retyped instead of read): same gate.",
+	"- **Artifact/hash/byte agreement, no versioned filename in prose**: `check_rc_folder.mjs`.",
 	"",
 	"## ls-remote, verbatim",
 	"",
