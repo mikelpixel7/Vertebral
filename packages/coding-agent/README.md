@@ -3,9 +3,15 @@
 A coding agent harness that runs in your terminal: it reads your repository, edits files, runs
 commands, and keeps a durable transcript of every session on disk.
 
-The command is **`vertebral`**. Configuration lives in **`%USERPROFILE%\.vertebral-cli`** on Windows
-(`~/.vertebral-cli` elsewhere), so it starts clean and does not touch another agent's settings,
-credentials or history.
+<!-- BEGIN GENERATED:identity -->
+- command: `vertebral`
+- configuration directory: `%USERPROFILE%\.vertebral-cli` on Windows (`~/.vertebral-cli` elsewhere)
+- version: `1.7.0`
+<!-- END GENERATED:identity -->
+
+Those three facts are generated from the package and the runtime's own constants, so they cannot
+drift from the binary. Configuration lives there so it starts clean and does not touch another
+agent's settings, credentials or history.
 
 ## Read this before you install
 
@@ -13,21 +19,23 @@ credentials or history.
 
 ### Install into a prefix
 
-```powershell
-npm install -g .\vertebral-lite.tgz --prefix C:\vertebral-test
-& C:\vertebral-test\vertebral.cmd --version
+<!-- BEGIN GENERATED:install -->
+```
+npm install -g ./vertebral-lite.tgz --prefix C:\vertebral-test
+C:\vertebral-test\vertebral.cmd --version
 ```
 
-`--version` prints the version recorded in `SHA256.txt` next to the tarball. The install writes the
-code and the `vertebral.cmd` shim under `C:\vertebral-test` and leaves the global npm prefix untouched.
+`--version` prints `1.7.0`. The tarball's hash and byte count are in `SHA256.txt` beside it — they are not repeated in this document, because an artifact cannot contain its own hash.
+<!-- END GENERATED:install -->
+
+The install writes the code and the command shim under that prefix and leaves the global npm prefix
+untouched.
 
 Requires Node.js 22.19 or newer.
 
 ## First run
 
-```powershell
-& C:\vertebral-test\vertebral.cmd
-```
+Run the command from the prefix above with no arguments.
 
 1. **`/login` first.** A fresh install has no models, and until you log in nothing else will work.
    `/login` lists the providers this build knows and connects the one you choose.

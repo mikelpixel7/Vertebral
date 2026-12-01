@@ -12,13 +12,16 @@ and the global uninstall command then removes it entirely.
 
 ## Install into a prefix
 
-```powershell
-npm install -g .\vertebral-lite.tgz --prefix C:\vertebral-test
-& C:\vertebral-test\vertebral.cmd --version
+<!-- BEGIN GENERATED:install -->
+```
+npm install -g ./vertebral-lite.tgz --prefix C:\vertebral-test
+C:\vertebral-test\vertebral.cmd --version
 ```
 
-The version it prints is the one recorded in `SHA256.txt` beside the tarball. `--prefix` is not
-optional; it is what keeps this away from the global prefix.
+`--version` prints `1.7.0`. The tarball's hash and byte count are in `SHA256.txt` beside it — they are not repeated in this document, because an artifact cannot contain its own hash.
+<!-- END GENERATED:install -->
+
+`--prefix` is not optional; it is what keeps this away from the global prefix.
 
 To remove it, delete the folder. Never run `npm uninstall -g @earendil-works/pi-coding-agent` on a
 machine whose agents run from that name.
