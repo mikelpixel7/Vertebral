@@ -271,6 +271,8 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 		expect(entries.some(({ id }) => id === entryId)).toBe(true);
 		const tree = await send({ type: "get_tree" });
 		expect(tree.data).toMatchObject({ leafId });
+		const since = await send({ type: "get_entries", since: entryId });
+		expect(since.data).toEqual({ entries: entries.slice(entries.findIndex(({ id }) => id === entryId) + 1), leafId });
 		await expectOneStart(starts, { type: "clone" }, "fork");
 		const child = runtime.session.sessionFile!;
 		expect(child).not.toBe(parent);
@@ -279,6 +281,7 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 		expect(transcript()).toEqual(["hello", "reply"]);
 		await send({ type: "switch_session", sessionPath: parent });
 		expect(transcript()).toEqual(["hello", "reply"]);
+		expect((await send({ type: "get_entries" })).data).toEqual(data);
 		await send({ type: "switch_session", sessionPath: child });
 		expect(transcript()).toEqual(["hello", "reply"]);
 		expect(await runtime.session.getSessionLeafId()).toBe(leafId);

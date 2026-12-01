@@ -5974,7 +5974,7 @@ export class AgentSession {
 		if (!this._durable) return { entries: this.sessionManager.getEntries(), leafId: this.sessionManager.getLeafId() };
 		return this._withCurrentDurable(async (host) => {
 			const ids = this._historyIds();
-			const paths = await Promise.all((await this._historyBranches(host)).map(scanHistory));
+			const paths = await Promise.all((await this._historyBranches(host)).map((branch) => scanHistory(branch)));
 			const metadata = await host.harness.snapshot(ManualCompactionMetadata, BACKGROUND_CONTEXT);
 			const entries = new Map<EntryId, SessionEntry>();
 			for (const path of paths) {
@@ -6004,9 +6004,18 @@ export class AgentSession {
 	): Promise<string | undefined> {
 		return this._withCurrentDurable(async (host) => {
 			const ctx = BACKGROUND_CONTEXT;
-			const id = this._historyIds().parse(entryId);
-			const target = id === undefined ? undefined : await exactEntry(host.conversation, id);
-			if (!target) {
+			const { conversation } = host;
+			const ids = this._historyIds();
+			const id = ids.parse(entryId);
+			// For `before`, read the requested record and its visible predecessor in one scan.
+			// The upper bound alone can return an older record when the requested ID is not visible.
+			const [target, predecessor] =
+				id === undefined
+					? []
+					: position === "before"
+						? (await conversation.entries({ maxEntryId: id }, 2, undefined, ctx)).items
+						: [await exactEntry(conversation, id)];
+			if (!target || target.id !== id) {
 				const unsaved =
 					position === "at" && this.sessionManager.isPersisted() && !this.sessionManager.hasDurableTranscript();
 				const hint = unsaved
@@ -6017,10 +6026,14 @@ export class AgentSession {
 			let at: EntryId | undefined = target.id;
 			let text: string | undefined;
 			if (position === "before") {
-				const user = target.model?.find((message) => message.role === "user");
-				if (!user || target.kind === CUSTOM_ENTRY_KIND) throw new Error(`Invalid entry ID for forking: ${entryId}`);
-				text = contentText(user.content, "");
-				at = (await host.conversation.entries({ maxEntryId: target.id }, 2, undefined, ctx)).items[1]?.id;
+				// Use the same entry semantics as the selector; a synthetic LLM user message (e.g.
+				// a compaction summary) is not a selectable user entry.
+				const entry = historyEntries(ids, [target])[0]!;
+				if (entry.type !== "message" || entry.message.role !== "user") {
+					throw new Error(`Invalid entry ID for forking: ${entryId}`);
+				}
+				text = contentText(entry.message.content, "");
+				at = predecessor?.id;
 			}
 			await this.abort();
 			const child =
@@ -6029,7 +6042,7 @@ export class AgentSession {
 							{ ownership: { kind: "ownerless" }, agent: this._navigationAgent(host) },
 							ctx,
 						)
-					: await host.conversation.fork(at, { ownership: { kind: "ownerless" } }, ctx);
+					: await conversation.fork(at, { ownership: { kind: "ownerless" } }, ctx);
 			inheritSessionMemory(this.sessionManager, index);
 			index.setDurableLocation({
 				storageId: this.sessionManager.getDurableLocation()?.storageId ?? this.sessionId,
@@ -6052,10 +6065,10 @@ export class AgentSession {
 		if (id === undefined) throw new Error(`Entry ${targetId} not found`);
 		for (const source of await this._historyBranches(host)) {
 			if (!(await exactEntry(source, id))) continue;
-			const path = await scanHistory(source);
-			const index = path.findIndex((entry) => entry.id === id);
-			const prefix = path.slice(0, index + 1);
-			return { source, prefix, target: historyEntries(ids, prefix).at(-1)! };
+			const prefix = await scanHistory(source, id);
+			if (prefix.at(-1)?.id === id) {
+				return { source, prefix, target: historyEntries(ids, prefix).at(-1)! };
+			}
 		}
 		throw new Error(`Entry ${targetId} not found`);
 	}

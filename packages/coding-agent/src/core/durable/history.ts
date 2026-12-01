@@ -43,11 +43,16 @@ export function inheritSessionMemory(source: SessionManager, target: SessionMana
 	if (current) memory.set(target, current);
 }
 
-export async function scanHistory(conversation: Conversation): Promise<EntryRecord[]> {
+export async function scanHistory(conversation: Conversation, through?: EntryId): Promise<EntryRecord[]> {
 	const entries: EntryRecord[] = [];
 	let cursor: Cursor | undefined;
 	do {
-		const page = await conversation.entries({ order: "ascending" }, 100, cursor, BACKGROUND_CONTEXT);
+		const page = await conversation.entries(
+			{ order: "ascending", maxEntryId: through },
+			100,
+			cursor,
+			BACKGROUND_CONTEXT,
+		);
 		entries.push(...page.items);
 		cursor = page.next;
 	} while (cursor !== undefined);
