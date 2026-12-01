@@ -7,8 +7,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import { Agent } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Message } from "@earendil-works/pi-ai";
 import type {
 	FauxModelDefinition,
@@ -18,20 +17,20 @@ import type {
 	ToolResultMessage,
 } from "@earendil-works/pi-ai/compat";
 import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
-import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session.ts";
+import type { AgentSession, AgentSessionEvent } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
 import { sessionMemoryStorage } from "../../src/core/durable/history.ts";
 import { openDurableHost } from "../../src/core/durable/host.ts";
 import { createDurableBuiltinTools } from "../../src/core/durable/tools.ts";
 import type { ExtensionRunner, ExtensionUIContext, ToolDefinition } from "../../src/core/extensions/index.ts";
 import { createToolNameMatcher, isMcpToolName } from "../../src/core/mcp-servers.ts";
-import { convertToLlm } from "../../src/core/messages.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
 import { createToolDefinitionFromAgentTool } from "../../src/core/tools/tool-definition-wrapper.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
 import { theme } from "../../src/modes/interactive/theme/theme.ts";
+import { createDurableAgentSession } from "../utilities/durable-agent-session.ts";
 import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
@@ -219,39 +218,6 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		})),
 	});
 
-	const agent = new Agent({
-		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
-		streamFn: streamSimple,
-		initialState: {
-			model: initialModel,
-			systemPrompt: "",
-			tools: [],
-		},
-		convertToLlm,
-		onPayload: async (payload) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner?.hasHandlers("before_provider_request")) {
-				return payload;
-			}
-			return runner.emitBeforeProviderRequest(payload);
-		},
-		onResponse: async (response) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner?.hasHandlers("after_provider_response")) {
-				return;
-			}
-			await runner.emit({
-				type: "after_provider_response",
-				status: response.status,
-				headers: response.headers,
-			});
-		},
-		transformContext: async (messages: AgentMessage[]) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner) return messages;
-			return runner.emitContext(messages);
-		},
-	});
 	const extensionsResult = options.extensionFactories
 		? await createTestExtensionsResult(options.extensionFactories, tempDir)
 		: undefined;
@@ -286,6 +252,18 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			toolDefinitions,
 			createToolContext: () => extensionRunnerRef.current?.createContext(),
 			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
+			prepareStreamOptions: (streamOptions) => ({
+				...streamOptions,
+				onResponse: async (response) => {
+					const runner = extensionRunnerRef.current;
+					if (!runner?.hasHandlers("after_provider_response")) return;
+					await runner.emit({
+						type: "after_provider_response",
+						status: response.status,
+						headers: response.headers,
+					});
+				},
+			}),
 			storage: options.durableStorageDirectory ? undefined : sessionMemoryStorage(sessionManager, sessionId),
 			storageDirectory: options.durableStorageDirectory && join(options.durableStorageDirectory, sessionId),
 			transcript:
@@ -294,22 +272,25 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const initialId = sessionManager.getSessionId();
 	const durable = await openDurable(initialId);
 
-	const session = new AgentSession({
-		agent,
-		sessionManager,
-		settingsManager,
-		cwd: tempDir,
-		modelRuntime,
-		resourceLoader,
-		baseToolsOverride: toolMap,
-		initialActiveToolNames: options.initialActiveToolNames,
-		usesDefaultTools: options.initialActiveToolNames === undefined,
-		allowedToolNames: options.allowedToolNames,
-		excludedToolNames: options.excludedToolNames,
-		extensionRunnerRef,
-		durable,
-		durableReopen: { initialId, open: openDurable },
-	});
+	const session = createDurableAgentSession(
+		{
+			sessionManager,
+			settingsManager,
+			cwd: tempDir,
+			modelRuntime,
+			resourceLoader,
+			baseToolsOverride: toolMap,
+			initialActiveToolNames: options.initialActiveToolNames,
+			usesDefaultTools: options.initialActiveToolNames === undefined,
+			allowedToolNames: options.allowedToolNames,
+			excludedToolNames: options.excludedToolNames,
+			extensionRunnerRef,
+			durable,
+			durableReopen: { initialId, open: openDurable },
+		},
+		// Standalone summary requests still use the compat provider's resolved auth and mocked stream.
+		streamSimple,
+	);
 	sessionRef.current = session;
 	await session.flushDurableConfig();
 

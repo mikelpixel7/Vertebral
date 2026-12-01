@@ -87,13 +87,14 @@ describe("jev-router example", () => {
 		});
 		harnesses.push(harness);
 		const runtime = harness.session.modelRuntime;
-		harness.session.agent.streamFunction = (model, context, options) => runtime.streamSimple(model, context, options);
 		await runtime.refresh({ allowNetwork: false });
 		await harness.session.setModel(runtime.getModel("jev", "auto")!);
 
 		const respond = (...messages: AssistantMessage[]) => codex.appendResponses(messages);
-		const dispatched = () =>
-			harness.session.messages.flatMap((m) => (m.role === "assistant" ? [m.model.replace("gpt-5.6-", "")] : []));
+		const dispatched = async () =>
+			(await harness.session.getMessages()).flatMap((m) =>
+				m.role === "assistant" ? [m.model.replace("gpt-5.6-", "")] : [],
+			);
 		const phases = () =>
 			harness.sessionManager
 				.getBranch()
@@ -118,7 +119,7 @@ describe("jev-router example", () => {
 		await harness.session.waitForIdle();
 
 		// Sol reads and makes the first edit; the tool-result follow-up of the same turn goes to Luna.
-		expect(dispatched()).toEqual(["sol", "sol", "luna", "luna"]);
+		expect(await dispatched()).toEqual(["sol", "sol", "luna", "luna"]);
 		expect(phases()).toEqual(["planning", "implementation"]);
 		expect(harness.session.model).toMatchObject({ provider: "jev", id: "auto" });
 	});
@@ -133,7 +134,7 @@ describe("jev-router example", () => {
 		await harness.session.prompt("Add a verbose flag.");
 		await harness.session.waitForIdle();
 
-		expect(dispatched()).toEqual(["terra", "terra", "luna"]);
+		expect(await dispatched()).toEqual(["terra", "terra", "luna"]);
 		expect(phases()).toEqual(["planning", "implementation"]);
 	});
 });

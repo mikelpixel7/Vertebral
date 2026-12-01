@@ -19,12 +19,12 @@ describe("test harness", () => {
 	it("simple text response", async () => {
 		harness = await createHarness({ responses: ["hello world"] });
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(1);
 
-		const assistantMessages = harness.session.messages.filter((m) => m.role === "assistant");
+		const assistantMessages = (await harness.session.getMessages()).filter((m) => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
 
 		const msg = assistantMessages[0] as AssistantMessage;
@@ -44,7 +44,7 @@ describe("test harness", () => {
 
 		expect(harness.faux.callCount).toBe(3);
 
-		const assistantTexts = harness.session.messages
+		const assistantTexts = (await harness.session.getMessages())
 			.filter((m): m is AssistantMessage => m.role === "assistant")
 			.map((m) => m.content.find((c) => c.type === "text")?.text);
 
@@ -76,7 +76,7 @@ describe("test harness", () => {
 		expect(toolExecuted).toBe(true);
 		expect(harness.faux.callCount).toBe(2);
 
-		const toolResults = harness.session.messages.filter((m) => m.role === "toolResult");
+		const toolResults = (await harness.session.getMessages()).filter((m) => m.role === "toolResult");
 		expect(toolResults).toHaveLength(1);
 	});
 
@@ -85,10 +85,13 @@ describe("test harness", () => {
 			responses: [{ error: "something broke" }],
 		});
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
-		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
+		// Failed responses are committed to the transcript but omitted from the next model context.
+		const assistantMessages = (await harness.session.getSessionEntries()).entries.flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "assistant" ? [entry.message] : [],
+		);
 		expect(assistantMessages).toHaveLength(1);
 		expect(assistantMessages[0].stopReason).toBe("error");
 		expect(assistantMessages[0].errorMessage).toBe("something broke");
@@ -100,10 +103,12 @@ describe("test harness", () => {
 			settings: { retry: { enabled: false } },
 		});
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
-		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
+		const assistantMessages = (await harness.session.getSessionEntries()).entries.flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "assistant" ? [entry.message] : [],
+		);
 		expect(assistantMessages).toHaveLength(1);
 		expect(assistantMessages[0].stopReason).toBe("error");
 		expect(assistantMessages[0].errorMessage).toBe("Faux response ended without a stop reason");
@@ -115,7 +120,7 @@ describe("test harness", () => {
 			settings: { retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } },
 		});
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		expect(harness.faux.callCount).toBe(2);
@@ -133,10 +138,10 @@ describe("test harness", () => {
 			responses: [{ text: "big response", usage: { input: 100000, output: 5000 } }],
 		});
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
-		const msg = harness.session.messages.find((m): m is AssistantMessage => m.role === "assistant")!;
+		const msg = (await harness.session.getMessages()).find((m): m is AssistantMessage => m.role === "assistant")!;
 		expect(msg.usage.input).toBe(100000);
 		expect(msg.usage.output).toBe(5000);
 	});
@@ -144,7 +149,7 @@ describe("test harness", () => {
 	it("event capture", async () => {
 		harness = await createHarness({ responses: ["hello"] });
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		const agentStarts = harness.eventsOfType("agent_start");
@@ -181,7 +186,7 @@ describe("test harness", () => {
 
 		expect(harness.faux.callCount).toBe(3);
 
-		const texts = harness.session.messages
+		const texts = (await harness.session.getMessages())
 			.filter((m): m is AssistantMessage => m.role === "assistant")
 			.map((m) => m.content.find((c) => c.type === "text")?.text);
 
@@ -191,7 +196,7 @@ describe("test harness", () => {
 	it("streams text deltas", async () => {
 		harness = await createHarness({ responses: ["hello world"] });
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
@@ -208,7 +213,7 @@ describe("test harness", () => {
 			responses: [{ thinking: "let me think about this", text: "answer" }],
 		});
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		const updates = harness.eventsOfType("message_update");
@@ -344,7 +349,7 @@ describe("test harness", () => {
 	it("session persistence works", async () => {
 		harness = await createHarness({ responses: ["persisted"] });
 
-		await harness.session.prompt("hi");
+		expect(await harness.session.prompt("hi")).toBe("started");
 		await harness.session.waitForIdle();
 
 		const messageEntries = (await harness.session.getMessages()).filter(

@@ -12,7 +12,6 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { Agent } from "@earendil-works/pi-agent-core";
 import type {
 	AssistantMessage,
 	AssistantMessageEvent,
@@ -29,7 +28,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
-import { AgentSession, type AgentSessionEvent } from "../src/core/agent-session.ts";
+import type { AgentSession, AgentSessionEvent } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { openDurableHost } from "../src/core/durable/host.ts";
 import { createDurableBuiltinTools } from "../src/core/durable/tools.ts";
@@ -39,6 +38,7 @@ import type { Settings } from "../src/core/settings-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createToolDefinitionFromAgentTool } from "../src/core/tools/tool-definition-wrapper.ts";
 import type { InlineExtension, ResourceLoader } from "../src/index.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
@@ -357,7 +357,6 @@ export interface HarnessOptions {
 
 export interface Harness {
 	session: AgentSession;
-	agent: Agent;
 	sessionManager: SessionManager;
 	settingsManager: SettingsManager;
 	/** Faux stream function state (call count, captured contexts). */
@@ -387,16 +386,6 @@ async function createHarnessWithResourceLoader(
 	const model: Model<any> = options.contextWindow ? { ...baseModel, contextWindow: options.contextWindow } : baseModel;
 
 	const { streamFn, state: fauxState } = createFauxStreamFn(options.responses ?? ["ok"]);
-
-	const agent = new Agent({
-		getApiKey: () => "faux-key",
-		initialState: {
-			model,
-			systemPrompt: options.systemPrompt ?? "You are a test assistant.",
-			tools: options.tools ?? [],
-		},
-		streamFn: streamFn,
-	});
 
 	const sessionManager = SessionManager.inMemory();
 	const settingsManager = SettingsManager.create(tempDir, tempDir);
@@ -462,13 +451,15 @@ async function createHarnessWithResourceLoader(
 	const initialId = sessionManager.getSessionId();
 	const durable = await openDurable(initialId);
 
-	const session = new AgentSession({
-		agent,
+	const session = createDurableAgentSession({
 		sessionManager,
 		settingsManager,
 		cwd: tempDir,
 		modelRuntime,
-		resourceLoader,
+		resourceLoader:
+			options.systemPrompt === undefined
+				? resourceLoader
+				: { ...resourceLoader, getSystemPrompt: () => options.systemPrompt },
 		baseToolsOverride: options.baseToolsOverride,
 		extensionRunnerRef,
 		durable,
@@ -489,7 +480,6 @@ async function createHarnessWithResourceLoader(
 
 	return {
 		session,
-		agent,
 		sessionManager,
 		settingsManager,
 		faux: fauxState,

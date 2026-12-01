@@ -63,7 +63,7 @@ it("captures both provider requests around a single tool call", async () => {
 			capture(fauxAssistantMessage(toolCall, { stopReason: "toolUse" })),
 			capture(fauxAssistantMessage("hello back")),
 		]);
-		await harness.session.prompt(prompt);
+		expect(await harness.session.prompt(prompt)).toBe("started");
 		await harness.session.waitForIdle();
 
 		expect(requests).toHaveLength(2);
