@@ -31,6 +31,9 @@
  *   --expect-sha <sha>      assert the built commit equals this
  *   --skip-remote           stop after local gates + tag (no GitHub round trip)
  *   --skip-prompt           skip stages 10-11, receipt marks them SKIPPED-DECLARED
+ *   --compare <tgz>         append a generated comparison against this artifact
+ *   --compare-why <text>    the reason for the delta (the only hand-written part)
+ *   --remote-url <path>     rehearsal only: clone from this repo instead of origin
  *   --agent-dir <path>      declared agent root for the prompt (VERTEBRAL_CODING_AGENT_DIR)
  *   --provider <id>         provider for the prompt (must be registered BY THE BUILD)
  *   --model <id>            model for the prompt
@@ -471,7 +474,16 @@ const receipt = [
 	"versioned filename in prose is a fact with two homes, and that is what cost five tags.",
 	"",
 ].join("\n");
-fs.writeFileSync(path.join(OUT, "RECEIPT.md"), receipt);
+let comparison = "";
+if (args.compare) {
+	const cmpArgs = [path.join(REPO, "scripts/compare-artifacts.mjs"), ARTIFACT, path.resolve(String(args.compare))];
+	if (args["compare-why"]) cmpArgs.push("--why", String(args["compare-why"]));
+	const cmp = run("node", cmpArgs, { quiet: true });
+	if (cmp.code !== 0) die(EXIT.USAGE, "comparison against " + args.compare + " failed: " + (cmp.err || cmp.out).slice(0, 300));
+	comparison = cmp.out;
+	log("  comparison  vs " + path.basename(String(args.compare)));
+}
+fs.writeFileSync(path.join(OUT, "RECEIPT.md"), receipt + comparison);
 log(`  ${path.join(OUT, "RECEIPT.md")}`);
 
 fs.rmSync(WORK, { recursive: true, force: true });
