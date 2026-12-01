@@ -317,7 +317,10 @@ if (!args["skip-remote"]) {
 	}
 	const CLONE = path.join(WORK, "remote");
 	fs.rmSync(CLONE, { recursive: true, force: true });
-	const remoteUrl = run("git", ["remote", "get-url", "origin"], { cwd: REPO, quiet: true }).out;
+	// --remote-url exists so the clone step can be rehearsed without pushing anything. It substitutes the
+	// transport, not the condition: the same clone, the same check-before-build, the same commit assertion.
+	const remoteUrl = args["remote-url"] ? String(args["remote-url"]) : run("git", ["remote", "get-url", "origin"], { cwd: REPO, quiet: true }).out;
+	if (args["remote-url"]) log(`  ! rehearsal transport: cloning from ${remoteUrl} instead of origin`);
 	log(`  remote ref  ${remoteRef}${pushed ? " (the tag)" : " (commit verification, tag not pushed)"}`);
 	r = run("git", ["clone", "--branch", remoteRef, "--quiet", remoteUrl, CLONE], { env: cleanEnv });
 	if (r.code !== 0) die(EXIT.REMOTE, `clone of ${remoteRef} from ${remoteUrl} failed`);
