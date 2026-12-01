@@ -303,7 +303,9 @@ if (!args["skip-remote"]) {
 	stage(8, "clone from GitHub, ci, build");
 	// A rehearsal tag must never be pushed, so the remote round trip verifies the COMMIT instead of the tag.
 	// Either way the clone must land on the exact commit we built, or this stage fails.
-	const remoteRef = pushed ? TAG : args["remote-ref"] && args["remote-ref"] !== true ? String(args["remote-ref"]) : null;
+	// The tag is pushed at 11.5, so an explicit --remote-ref wins: the clone step runs before the push and
+// must verify the same commit by whatever ref is already on origin.
+const remoteRef = args["remote-ref"] && args["remote-ref"] !== true ? String(args["remote-ref"]) : pushed ? TAG : null;
 	remoteRefUsed = remoteRef;
 	if (!remoteRef) {
 		die(
