@@ -288,11 +288,7 @@ export function publishMirrorAdvance(
 		}
 	};
 	publish(
-		suppressEntryPresentation
-			? []
-			: nextFirst === undefined
-				? added
-				: added.filter(({ id }) => id < nextFirst),
+		suppressEntryPresentation ? [] : nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst),
 		previousPartial,
 		liveAssistantStarted,
 	);
