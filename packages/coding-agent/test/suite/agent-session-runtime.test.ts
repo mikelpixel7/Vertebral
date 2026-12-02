@@ -144,6 +144,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 
 		const sessionAssistant = runtime.session.messages.find((message) => message.role === "assistant");
 		expect(sessionAssistant?.role).toBe("assistant");
@@ -152,8 +153,7 @@ describe("AgentSessionRuntime characterization", () => {
 		}
 		expect(sessionAssistant.usage.cost.total).toBe(0.123);
 
-		const persistedAssistant = runtime.session.sessionManager
-			.getEntries()
+		const persistedAssistant = (await runtime.session.getSessionEntries()).entries
 			.filter((entry) => entry.type === "message")
 			.map((entry) => entry.message)
 			.find((message) => message.role === "assistant");
@@ -186,6 +186,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const firstSessionFile = runtime.session.sessionFile!;
 		await runtime.newSession();
 		await runtime.session.bindExtensions({});
@@ -202,9 +203,11 @@ describe("AgentSessionRuntime characterization", () => {
 		expect(runtime.session.sessionFile).toBe(firstSessionFile);
 		// The outgoing session settled before replacement: the interrupted tool
 		// call has a persisted tool result instead of dangling forever.
-		const outgoingEntries = SessionManager.open(outgoingSession.sessionFile!)
-			.getEntries()
-			.filter((entry) => entry.type === "message");
+		// The disposed outgoing session cannot be read; reopen its durable conversation.
+		await runtime.switchSession(outgoingSession.sessionFile!);
+		const outgoingEntries = (await runtime.session.getSessionEntries()).entries.filter(
+			(entry) => entry.type === "message",
+		);
 		expect(outgoingEntries.map((entry) => entry.message.role)).toEqual([
 			"system",
 			"user",
@@ -290,6 +293,7 @@ describe("AgentSessionRuntime characterization", () => {
 		events.length = 0;
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const originalSessionFile = runtime.session.sessionFile;
 		const originalSession = runtime.session;
 
@@ -333,6 +337,7 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		const originalSessionFile = runtime.session.sessionFile;
 
 		cancelReason = "new";
@@ -373,7 +378,8 @@ describe("AgentSessionRuntime characterization", () => {
 
 		events.length = 0;
 		await runtime.session.prompt("hello");
-		const userMessage = runtime.session.getUserMessagesForForking()[0]!;
+		await runtime.session.waitForIdle();
+		const userMessage = (await runtime.session.getUserMessagesForForking())[0]!;
 		const previousSessionFile = runtime.session.sessionFile;
 
 		const successResult = await runtime.fork(userMessage.entryId);
@@ -417,7 +423,9 @@ describe("AgentSessionRuntime characterization", () => {
 	it("duplicates the current active branch when forking at the current position", async () => {
 		const { runtime } = await createRuntimeForTest(() => {});
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		await runtime.session.prompt("again");
+		await runtime.session.waitForIdle();
 
 		const beforeMessages = runtime.session.messages.map((message) => ({
 			role: message.role,
@@ -432,7 +440,7 @@ describe("AgentSessionRuntime characterization", () => {
 					: undefined,
 		}));
 		const previousSessionFile = runtime.session.sessionFile;
-		const leafId = runtime.session.sessionManager.getLeafId();
+		const leafId = await runtime.session.getSessionLeafId();
 		expect(leafId).toBeTruthy();
 
 		const result = await runtime.fork(leafId!, { position: "at" });
@@ -529,7 +537,9 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
+		await runtime.session.waitForIdle();
 		await runtime.session.prompt("again");
+		await runtime.session.waitForIdle();
 
 		const beforeMessages = runtime.session.messages.map((message) => ({
 			role: message.role,
@@ -543,7 +553,7 @@ describe("AgentSessionRuntime characterization", () => {
 								.join("")
 					: undefined,
 		}));
-		const leafId = runtime.session.sessionManager.getLeafId();
+		const leafId = await runtime.session.getSessionLeafId();
 		expect(leafId).toBeTruthy();
 		expect(runtime.session.sessionFile).toBeUndefined();
 
@@ -568,7 +578,9 @@ describe("AgentSessionRuntime characterization", () => {
 
 	it("throws when forking with an invalid entry id", async () => {
 		const { runtime } = await createRuntimeForTest(() => {});
-		await expect(runtime.fork("missing-entry")).rejects.toThrow("Invalid entry ID for forking");
+		const currentSession = runtime.session;
+		await expect(runtime.fork("missing-entry")).rejects.toThrow("Invalid entry ID for forking: missing-entry");
+		expect(runtime.session).toBe(currentSession);
 	});
 
 	it("updates the runtime session cwd on cross-cwd session replacement", async () => {
@@ -631,11 +643,17 @@ describe("AgentSessionRuntime characterization", () => {
 			agentDir: tempDir,
 			sessionManager: SessionManager.create(secondDir),
 		});
-		cleanups.push(async () => {
+		let otherDisposed = false;
+		const disposeOther = async () => {
+			if (otherDisposed) return;
+			otherDisposed = true;
 			await otherRuntime.dispose();
-		});
+		};
+		cleanups.push(disposeOther);
 		await otherRuntime.session.prompt("other");
+		await otherRuntime.session.waitForIdle();
 		const otherSessionFile = otherRuntime.session.sessionFile!;
+		await disposeOther();
 
 		await runtime.switchSession(otherSessionFile);
 
@@ -704,13 +722,19 @@ describe("AgentSessionRuntime characterization", () => {
 			agentDir: tempDir,
 			sessionManager: SessionManager.create(otherDir),
 		});
-		cleanups.push(async () => {
+		let otherDisposed = false;
+		const disposeOther = async () => {
+			if (otherDisposed) return;
+			otherDisposed = true;
 			await otherRuntime.dispose();
-		});
+		};
+		cleanups.push(disposeOther);
 		await otherRuntime.session.setModel(faux.getModel("faux-2")!);
 		otherRuntime.session.setThinkingLevel("off");
 		await otherRuntime.session.prompt("hello");
+		await otherRuntime.session.waitForIdle();
 		const targetSessionFile = otherRuntime.session.sessionFile!;
+		await disposeOther();
 
 		await runtime.switchSession(targetSessionFile);
 

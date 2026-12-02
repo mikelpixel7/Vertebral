@@ -31,7 +31,7 @@ import type {
 	TypedEntry,
 } from "../types.ts";
 import { addTools, agentHooks, sectionExtension } from "./agent.ts";
-import { compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
+import { canFoldOverflowTail, compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
 import { applyBoundary, type Boundary, hasQueuedReset, prepareBoundary, withdrawQueuedInputs } from "./inbox.ts";
 import {
 	cutOffCount,
@@ -53,6 +53,7 @@ import type {
 	AfterFailedRun,
 	AfterToolsDecision,
 	CompactionPolicy,
+	CompactionReason,
 	CompactionResult,
 	ContextView,
 	ConversationStreamOptions,
@@ -79,11 +80,15 @@ export type GenerationCheckpoint =
 			overflow?: string;
 			/** Set when the blocking threshold started `compacted`; its outcome is checked once when `prepare` resumes. */
 			threshold?: true;
+			/** Keep a routed selection through its blocking threshold compaction. */
+			route?: RoutedRequest;
 	  }
 	| {
 			phase: "request";
 			attempt: number;
 			compacted?: TaskId<CompactionResult>;
+			/** Whether this request resumed from a hook-declared overflow compaction. */
+			overflow?: boolean;
 			model: ModelRef;
 			thinkingLevel: ModelThinkingLevel;
 			/** The settings' request options when preparation committed; a resend after recovery uses them unchanged. */
@@ -161,11 +166,17 @@ export type GenerationResult = { entryId: EntryId };
 
 type Runtime = TaskRuntime<GenerationInput, GenerationCheckpoint, GenerationResult, GenerationHooks>;
 type Next = NextTaskState<GenerationCheckpoint, GenerationResult>;
+/** What an `afterResponse` hook decided about a terminal message. */
+type ResponseDecision = Extract<Awaited<ReturnType<GenerationHooks["afterResponse"]>>, { readonly kind: string }>;
+type RequestResolution = NonNullable<Awaited<ReturnType<NonNullable<GenerationHooks["resolveRequestModel"]>>>>;
+type RoutedRequest = Extract<RequestResolution, { kind: "route" }>;
 
 /** What classification needs from the request that produced a message. */
 type Request = {
 	readonly attempt: number;
 	readonly compacted: TaskId<CompactionResult> | undefined;
+	/** Whether the request resumed from a hook-declared overflow compaction. */
+	readonly overflow?: boolean;
 	readonly model: ModelRef;
 	readonly thinkingLevel: ModelThinkingLevel | undefined;
 	readonly cutoff: EntryId;
@@ -205,8 +216,8 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const agent = await runtime.agent(context);
 			const settings = runtime.settings;
 			const { model, thinkingLevel } = agent;
-			const resolved = model === undefined ? undefined : runtime.models.getModel(model.provider, model.modelId);
-			if (model === undefined || resolved === undefined) return failNoModel(runtime, model, context);
+			const selected = model === undefined ? undefined : runtime.models.getModel(model.provider, model.modelId);
+			if (model === undefined || selected === undefined) return failNoModel(runtime, model, context);
 			const { attempt, compacted, overflow, threshold: blocked } = task.state.checkpoint;
 			if (compacted !== undefined && overflow !== undefined) {
 				const [outcome] = await runtime.outcomes([compacted], context);
@@ -249,6 +260,27 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				context,
 			);
 			const entries = planSystemEntries(view, desired, agent.tools, runtime.now());
+			const resolution: { value?: RequestResolution } = { value: task.state.checkpoint.route };
+			await runtime.hooks.each("resolveRequestModel", async (hook) => {
+				if (resolution.value !== undefined) return;
+				const patches = entries.flatMap((entry) => entry.model ?? []);
+				const messages = view.messages.some((message) => message.role === "system")
+					? [...view.messages, ...patches]
+					: [...patches, ...view.messages];
+				resolution.value = await hook({ model: selected, messages, thinkingLevel, attempt }, runtime, context);
+			});
+			const routed = resolution.value;
+			if (routed?.kind === "error") {
+				const cutoff = view.entries.reduce(
+					(latest, entry) => (entry.id > latest ? entry.id : latest),
+					view.entries[0]!.id,
+				);
+				return classify(runtime, { attempt, model, compacted, cutoff, thinkingLevel }, routed.message, context);
+			}
+			const route = routed?.kind === "route" ? routed : undefined;
+			const target = route?.model ?? model;
+			const resolved = route ? runtime.models.getModel(target.provider, target.modelId) : selected;
+			if (resolved === undefined) return failNoModel(runtime, target, context);
 			const threshold =
 				compacted === undefined
 					? thresholdCompaction(
@@ -262,11 +294,22 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				// Compact first and prepare again; the transcript is unchanged until the compaction appends.
 				await runtime.commit(async (tx): Promise<Next> => {
 					const child = await createCompaction(tx, conversationId, { reason: "threshold" }, runtime.taskId);
-					const checkpoint = { phase: "prepare", attempt, compacted: child, threshold: true } as const;
+					const live = await tx.doc(LiveDoc, conversationId);
+					if (live.run?.taskId === runtime.taskId) live.run.compacted = child;
+					const checkpoint = {
+						phase: "prepare",
+						attempt,
+						compacted: child,
+						threshold: true,
+						...(route ? { route } : {}),
+					} as const;
 					return { status: "waiting", checkpoint, on: [child], policy: "allSettled" };
 				}, context);
 				return;
 			}
+			// A blocking compaction held this run while it summarized. Input queued meanwhile reaches no boundary of its own,
+			// so the `postTools` boundary the compaction interrupted is applied now, before the resumed request.
+			if (compacted !== undefined) await placeInputsQueuedDuringCompaction(runtime, context);
 			await runtime.commit(async (tx) => {
 				// The context ends in a message the model answers, so the conversation has an entry.
 				let cutoff = (await tx.latestEntryId(conversationId))!;
@@ -275,11 +318,14 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				if (threshold === "background" && (await tx.doc(LiveDoc, conversationId)).compactions === undefined) {
 					await createCompaction(tx, conversationId, { reason: "threshold" });
 				}
+				const live = await tx.doc(LiveDoc, conversationId);
+				if (compacted !== undefined && live.run?.taskId === runtime.taskId) live.run.compacted = compacted;
 				const request = {
 					attempt,
 					...(compacted === undefined ? {} : { compacted }),
-					model,
-					thinkingLevel,
+					...(overflow === undefined ? {} : { overflow: true }),
+					model: target,
+					thinkingLevel: route?.thinkingLevel ?? thinkingLevel,
 					streamOptions: settings.stream,
 					cutoff,
 				};
@@ -310,7 +356,7 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const view = await runtime.context(conversationId, context, { at: cutoff });
 			let messages = view.messages;
 			await runtime.hooks.each("beforeRequest", async (hook) => {
-				const replaced = await hook({ messages }, runtime, context);
+				const replaced = await hook({ messages, head: view.head, compacted }, runtime, context);
 				if (replaced !== undefined) messages = replaced.messages;
 			});
 			const options: SimpleStreamOptions = {
@@ -391,13 +437,20 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const { run } = task.state.checkpoint;
 			if (cutOffTooOften(task, runtime)) return endAnsweredCutOff(runtime, task, run.answer, context);
 			const prepared: PreparedTask[] = [];
+			let compaction: Exclude<CompactionReason, "manual"> | undefined;
 			await runtime.hooks.each("afterRun", async (hook) => {
 				const asked = await hook(run, runtime, context);
-				if (asked !== undefined) prepareHookTasks(runtime, asked.tasks, prepared);
+				if (asked === undefined) return;
+				compaction ??= asked.compaction;
+				prepareHookTasks(runtime, asked.tasks, prepared);
 			});
-			if (prepared.length === 0) return endAnsweredRun(runtime, run.answer, context);
+			const reason = compaction;
+			if (prepared.length === 0 && reason === undefined) return endAnsweredRun(runtime, run.answer, context);
 			await runtime.commit(async (tx): Promise<Next> => {
 				const tasks = await createHookTasks(tx, runtime, prepared);
+				if (reason !== undefined) {
+					tasks.push(await createCompaction(tx, runtime.conversationId, { reason }, runtime.taskId));
+				}
 				const live = await tx.doc(LiveDoc, runtime.conversationId);
 				if (live.run?.taskId === runtime.taskId && live.run.afterRun !== undefined) live.run.afterRun.tasks = tasks;
 				const checkpoint = { phase: "drain", answer: run.answer, tasks } as const;
@@ -461,6 +514,17 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			checkpoint.phase === "tools"
 				? await readCalls(runtime, checkpoint.assistant, checkpoint.pending, context)
 				: [];
+		let fallback: AssistantMessage | undefined;
+		if (
+			checkpoint.phase === "prepare" ||
+			checkpoint.phase === "request" ||
+			checkpoint.phase === "tools" ||
+			checkpoint.phase === "afterTools"
+		) {
+			await runtime.hooks.each("abortResponse", async (hook) => {
+				fallback ??= await hook(runtime, context);
+			});
+		}
 		await runtime.commit(async (tx) => {
 			const live = await tx.doc(LiveDoc, conversationId);
 			await convertPartial(tx, live, conversationId);
@@ -471,6 +535,10 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 					? harnessError("tool_unavailable", `Tool ${call.name} is not available`)
 					: harnessError("aborted", `Tool ${call.name} was aborted`);
 				await appendToolResult(tx, conversationId, call, result, { timestamp: runtime.now() });
+			}
+			// A committed checkpoint wins; otherwise settle the fallback in the same commit as the abort.
+			if (live.generation?.message === undefined && live.run?.taskId === runtime.taskId && fallback !== undefined) {
+				await appendAssistant(tx, conversationId, { ...fallback, stopReason: "aborted" });
 			}
 			// In `finish` and `drain` the run answered already: it ends without a failure, its inputs stay `done`. In
 			// `yield` it answered too, and its inputs settle `done` with that answer.
@@ -835,7 +903,7 @@ async function classify(
 	// An abort mark or close: the abort invocation or the reopened run handles the committed state.
 	runtime.signal.throwIfAborted();
 	const conversationId = runtime.conversationId;
-	const { attempt, compacted, model: ref, thinkingLevel, cutoff } = request;
+	const { attempt, compacted, overflow: priorOverflow, model: ref, thinkingLevel, cutoff } = request;
 	// Record the requested level, as pi-agent-core's agent loop does.
 	if (thinkingLevel !== undefined) message.thinkingLevel = thinkingLevel;
 	if (message.stopReason === "deferred" && message.deferred !== undefined) {
@@ -860,35 +928,73 @@ async function classify(
 		}, context);
 		return;
 	}
-	await runtime.hooks.each("afterResponse", (hook) => hook(message, runtime, context));
+	let responseDecision: ResponseDecision | undefined;
+	await runtime.hooks.each("afterResponse", async (hook) => {
+		const decision = await hook(message, runtime, context);
+		if (responseDecision === undefined && decision !== undefined) responseDecision = decision;
+	});
 	const calls = message.content.filter((content): content is ToolCall => content.type === "toolCall");
+	if (responseDecision?.kind === "rejectCalls" && calls.length > 0) {
+		return rejectToolRound(runtime, message, calls, responseDecision.reason, context);
+	}
 	if (message.stopReason === "toolUse" && calls.length > 0) {
 		return startToolRound(runtime, request, message, calls, context);
 	}
-	if (message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse") {
+	const overflowDecision = responseDecision?.kind === "overflow" ? responseDecision : undefined;
+	const hookOverflow = overflowDecision !== undefined;
+	if (
+		!hookOverflow &&
+		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
+	) {
 		return answer(runtime, message, context);
 	}
 	// The retry and compaction policies govern the next attempt, so they are read now rather than pinned at preparation.
 	const settings = runtime.settings;
-	const overflow = message.stopReason === "error" && isContextOverflow(message);
+	const overflow = hookOverflow || (message.stopReason === "error" && isContextOverflow(message));
+	const allowAfterCompaction = overflowDecision?.allowAfterCompaction === true;
 	const compaction =
-		overflow && compacted === undefined
+		overflow && (compacted === undefined || (hookOverflow && allowAfterCompaction && priorOverflow !== true))
 			? compactionPolicy(settings, ref, (await runtime.agent(context)).compaction)
 			: undefined;
 	if (compaction?.enabled === true) {
 		const view = await runtime.context(conversationId, context, { at: cutoff });
-		if (selectCut(view, compaction.keepRecentTokens) !== undefined) {
-			const text = message.errorMessage ?? "Context overflow";
+		const hasCut = selectCut(view, compaction.keepRecentTokens) !== undefined;
+		const foldTail =
+			!hasCut && overflow && canFoldOverflowTail(view, compaction.keepRecentTokens, allowAfterCompaction);
+		if (hasCut || foldTail) {
+			const text = overflowDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
 			await runtime.commit(async (tx): Promise<Next> => {
 				const live = await tx.doc(LiveDoc, conversationId);
-				await appendAssistant(tx, conversationId, message);
+				const entry = await appendAssistant(tx, conversationId, message);
+				if (overflowDecision?.omit !== undefined) {
+					await tx.appendEntry(conversationId, {
+						kind: overflowDecision.omit.kind,
+						edits: [{ target: entry.id, action: "omit" }],
+					});
+				}
 				delete live.generation;
-				const child = await createCompaction(tx, conversationId, { reason: "overflow" }, runtime.taskId);
+				const child = await createCompaction(
+					tx,
+					conversationId,
+					{
+						reason: "overflow",
+						...(foldTail ? { foldTail: true } : {}),
+						...(allowAfterCompaction ? { allowHead: true } : {}),
+					},
+					runtime.taskId,
+				);
+				if (live.run?.taskId === runtime.taskId) live.run.compacted = child;
 				const checkpoint = { phase: "prepare", attempt, compacted: child, overflow: text } as const;
 				return { status: "waiting", checkpoint, on: [child], policy: "allSettled" };
 			}, context);
 			return;
 		}
+	}
+	if (
+		hookOverflow &&
+		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
+	) {
+		return answer(runtime, message, context, overflowDecision?.omit);
 	}
 	const policy = settings.retry;
 	// An overflow is never retried: only a compaction can make the next request fit.
@@ -930,7 +1036,12 @@ async function classify(
  * `afterRun` hooks selected the run waits for the tasks they ask for, in `finish` and `drain`, before the final
  * boundary; without, selected user items start the next run now.
  */
-async function answer(runtime: Runtime, message: AssistantMessage, context: Context): Promise<void> {
+async function answer(
+	runtime: Runtime,
+	message: AssistantMessage,
+	context: Context,
+	omit?: { readonly kind: string },
+): Promise<void> {
 	let decided = false;
 	let continuation: UserInput | undefined;
 	const prepared: PreparedTask[] = [];
@@ -948,6 +1059,9 @@ async function answer(runtime: Runtime, message: AssistantMessage, context: Cont
 		await runtime.commit(async (tx): Promise<Next> => {
 			const live = await tx.doc(LiveDoc, conversationId);
 			const entry = await appendAssistant(tx, conversationId, message);
+			if (omit !== undefined) {
+				await tx.appendEntry(conversationId, { kind: omit.kind, edits: [{ target: entry.id, action: "omit" }] });
+			}
 			const tasks = await createHookTasks(tx, runtime, prepared);
 			delete live.generation;
 			if (live.run?.taskId === runtime.taskId) live.run.yield = { answer: entry.id, tasks };
@@ -962,6 +1076,9 @@ async function answer(runtime: Runtime, message: AssistantMessage, context: Cont
 		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
 		const live = await tx.doc(LiveDoc, conversationId);
 		const entry = await appendAssistant(tx, conversationId, message);
+		if (omit !== undefined) {
+			await tx.appendEntry(conversationId, { kind: omit.kind, edits: [{ target: entry.id, action: "omit" }] });
+		}
 		return concludeAnswer(tx, runtime, live, boundary, entry.id, continuation, afterRun);
 	}, context);
 }
@@ -1032,6 +1149,24 @@ function isRecord(value: unknown): value is { readonly [key: string]: unknown } 
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Apply the `postTools` boundary a blocking compaction interrupted (spec §8.7): the selected steers queued while the
+ * run waited for the summary are placed and their submissions join the run, so the resumed request carries them.
+ * Writes — a queued manual summary included — and follow-ups wait for the boundary that places them, and a queued
+ * reset is left to the boundary that can end the run.
+ */
+async function placeInputsQueuedDuringCompaction(runtime: Runtime, context: Context): Promise<void> {
+	const { conversationId } = runtime;
+	await runtime.commit(async (tx) => {
+		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
+		if (hasQueuedReset(boundary.inbox.items)) return undefined;
+		const live = await tx.doc(LiveDoc, conversationId);
+		const { users } = await applyBoundary(tx, boundary, "steer", runtime.now());
+		if (users.length > 0 && live.run?.taskId === runtime.taskId) live.run.inputs.push(...users);
+		return undefined;
+	}, context);
+}
+
 /** Whether the phase's agent selects an `afterRun` hook, so a run that answers waits for its tasks (spec §8.3). */
 async function asksAfterRun(runtime: Runtime, context: Context): Promise<boolean> {
 	const hooks = agentHooks(await runtime.agent(context), GenerationTask.definition.name);
@@ -1053,7 +1188,11 @@ function holdRun(tx: Tx, live: Draft<LiveState>, runtime: Runtime, end: Omit<Run
 	delete live.tools;
 	delete live.nestedTools;
 	// A run started before `first` was recorded has its answer as its first entry.
-	const summary: RunSummary = { ...end, first: run.first ?? end.answer };
+	const summary: RunSummary = {
+		...end,
+		first: run.first ?? end.answer,
+		...(run.compacted === undefined ? {} : { compacted: run.compacted }),
+	};
 	return { status: "running", checkpoint: { phase: "finish", run: summary } };
 }
 
@@ -1202,6 +1341,39 @@ async function startToolRound(
 		}
 		const checkpoint = { phase: "tools", assistant: entry.id, tools, pending } as const;
 		return { status: "waiting", checkpoint, on: tools, policy: "allSettled" };
+	}, context);
+}
+
+/**
+ * A response whose calls an `afterResponse` hook rejected (`rejectCalls`): a tool round in which no call runs. One commit
+ * appends the assistant entry and, in call order, an error result per call without resolving, checking, or hooking it,
+ * and records the round's slots as done; the `tools` phase then ends the round like any other, so the run goes on at the
+ * `postTools` boundary.
+ */
+async function rejectToolRound(
+	runtime: Runtime,
+	message: AssistantMessage,
+	calls: readonly ToolCall[],
+	reason: string,
+	context: Context,
+): Promise<void> {
+	const conversationId = runtime.conversationId;
+	await runtime.commit(async (tx): Promise<Next> => {
+		const live = await tx.doc(LiveDoc, conversationId);
+		const entry = await appendAssistant(tx, conversationId, message);
+		const slots: ToolSlot[] = [];
+		for (const call of calls) {
+			const result = harnessError("rejected", `Tool call "${call.name}" was not executed: ${reason}`);
+			const settled = await appendToolResult(tx, conversationId, call, result, { timestamp: runtime.now() });
+			slots.push({ callId: call.id, name: call.name, status: "done", entry: settled.id });
+		}
+		delete live.generation;
+		live.tools = slots;
+		if (live.run?.taskId === runtime.taskId) {
+			live.run.turns += 1;
+			live.run.first ??= entry.id;
+		}
+		return { status: "running", checkpoint: { phase: "tools", assistant: entry.id, tools: [], pending: [] } };
 	}, context);
 }
 

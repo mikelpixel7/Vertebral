@@ -2,9 +2,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { AgentSession } from "../../../core/agent-session.ts";
 import { areExperimentalFeaturesEnabled } from "../../../core/experimental.ts";
-import type { ContextUsage } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
-import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
 import { theme } from "../theme/theme.ts";
 
 /**
@@ -44,17 +42,6 @@ export function formatCwdForFooter(cwd: string, home: string | undefined): strin
 	return relativeToHome === "" ? "~" : `~${sep}${relativeToHome}`;
 }
 
-interface SessionStats {
-	session: AgentSession;
-	sessionId: string;
-	leafId: string | null;
-	entryCount: number;
-	limitsModel: unknown;
-	usageTotals: UsageTotals;
-	latestCacheHitRate: number | undefined;
-	contextUsage: ContextUsage | undefined;
-}
-
 /**
  * Footer component that shows pwd, token stats, and context usage.
  * Computes token/context stats from session, gets git branch and extension statuses from provider.
@@ -63,7 +50,6 @@ export class FooterComponent implements Component {
 	private autoCompactEnabled = true;
 	private session: AgentSession;
 	private footerData: ReadonlyFooterDataProvider;
-	private sessionStats?: SessionStats;
 
 	constructor(session: AgentSession, footerData: ReadonlyFooterDataProvider) {
 		this.session = session;
@@ -94,70 +80,14 @@ export class FooterComponent implements Component {
 		// Git watcher cleanup handled by provider
 	}
 
-	/**
-	 * Usage totals and context usage scan the whole session, and the footer renders on every frame.
-	 * Entries are append-only and every append moves the leaf, so the results only change with the
-	 * session, leaf, entry count, or the model whose context window applies.
-	 */
-	private getSessionStats(): SessionStats {
-		const sessionManager = this.session.sessionManager;
-		const entryCount = sessionManager.getEntryCount();
-		const sessionId = sessionManager.getSessionId();
-		const leafId = sessionManager.getLeafId();
-		const limitsModel = this.session.routedModel?.model ?? this.session.model;
-		const cached = this.sessionStats;
-		if (
-			cached &&
-			cached.session === this.session &&
-			cached.sessionId === sessionId &&
-			cached.leafId === leafId &&
-			cached.entryCount === entryCount &&
-			cached.limitsModel === limitsModel
-		) {
-			return cached;
-		}
-
-		// Calculate cumulative usage from ALL session entries (not just post-compaction messages)
-		const usageTotals = createUsageTotals();
-		let latestCacheHitRate: number | undefined;
-
-		for (const entry of sessionManager.getEntries()) {
-			if (entry.type === "usage") {
-				addUsageToTotals(usageTotals, entry.usage);
-			} else if (entry.type === "message" && entry.message.role === "assistant") {
-				addUsageToTotals(usageTotals, entry.message.usage);
-
-				const latestPromptTokens =
-					entry.message.usage.input + entry.message.usage.cacheRead + entry.message.usage.cacheWrite;
-				latestCacheHitRate =
-					latestPromptTokens > 0 ? (entry.message.usage.cacheRead / latestPromptTokens) * 100 : undefined;
-			} else if (entry.type === "message" && entry.message.role === "toolResult" && entry.message.usage) {
-				addUsageToTotals(usageTotals, entry.message.usage);
-			} else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-				addUsageToTotals(usageTotals, entry.usage);
-			}
-		}
-
-		// Calculate context usage from session (handles compaction correctly).
-		// After compaction, tokens are unknown until the next LLM response.
-		const contextUsage = this.session.getContextUsage();
-		this.sessionStats = {
-			session: this.session,
-			sessionId,
-			leafId,
-			entryCount,
-			limitsModel,
-			usageTotals,
-			latestCacheHitRate,
-			contextUsage,
-		};
-		return this.sessionStats;
-	}
-
 	render(width: number): string[] {
-		const state = this.session.state;
-		const { usageTotals, latestCacheHitRate, contextUsage } = this.getSessionStats();
-		const contextWindow = contextUsage?.contextWindow ?? state.model?.contextWindow ?? 0;
+		const model = this.session.model;
+		const thinking = this.session.thinkingLevel;
+		const usageTotals = this.session.getUsageTotals();
+		const contextUsage = this.session.getContextUsageSnapshot();
+		const latestCacheHitRate = this.session.getLatestCacheHitRate();
+
+		const contextWindow = contextUsage?.contextWindow ?? model?.contextWindow ?? 0;
 		const contextPercentValue = contextUsage?.percent ?? 0;
 		const contextPercent = contextUsage?.percent !== null ? contextPercentValue.toFixed(1) : "?";
 
@@ -187,8 +117,8 @@ export class FooterComponent implements Component {
 		}
 
 		// Kimi Coding is subscription-backed despite using API-key authentication.
-		const usingSubscription = state.model
-			? state.model.provider === "kimi-coding" || this.session.modelRuntime.isUsingSubscription(state.model.provider)
+		const usingSubscription = model
+			? model.provider === "kimi-coding" || this.session.modelRuntime.isUsingSubscription(model.provider)
 			: false;
 		if (usageTotals.cost || usingSubscription) {
 			const costStr = `$${usageTotals.cost.toFixed(3)}${usingSubscription ? " (sub)" : ""}`;
@@ -217,7 +147,7 @@ export class FooterComponent implements Component {
 		let statsLeft = statsParts.join(" ");
 
 		// Add model name on the right side, plus thinking level if model supports it
-		const modelName = state.model?.id || "no-model";
+		const modelName = model?.name || model?.id || "no-model";
 
 		let statsLeftWidth = visibleWidth(statsLeft);
 
@@ -232,8 +162,8 @@ export class FooterComponent implements Component {
 
 		// Add thinking level indicator if model supports reasoning
 		let rightSideWithoutProvider = modelName;
-		if (state.model?.reasoning) {
-			const thinkingLevel = state.thinkingLevel || "off";
+		if (model?.reasoning) {
+			const thinkingLevel = thinking || "off";
 			rightSideWithoutProvider =
 				thinkingLevel === "off" ? `${modelName} • thinking off` : `${modelName} • ${thinkingLevel}`;
 		}
@@ -246,8 +176,8 @@ export class FooterComponent implements Component {
 
 		// Prepend the provider in parentheses if there are multiple providers and there's enough room
 		let rightSide = rightSideWithoutProvider;
-		if (this.footerData.getAvailableProviderCount() > 1 && state.model) {
-			rightSide = `(${state.model!.provider}) ${rightSideWithoutProvider}`;
+		if (this.footerData.getAvailableProviderCount() > 1 && model) {
+			rightSide = `(${model.provider}) ${rightSideWithoutProvider}`;
 			if (statsLeftWidth + minPadding + visibleWidth(rightSide) > width) {
 				// Too wide, fall back
 				rightSide = rightSideWithoutProvider;

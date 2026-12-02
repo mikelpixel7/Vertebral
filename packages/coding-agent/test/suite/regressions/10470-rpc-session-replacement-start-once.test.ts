@@ -15,6 +15,7 @@ import { ModelRuntime } from "../../../src/core/model-runtime.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
 import type { ExtensionAPI } from "../../../src/index.ts";
 import { runRpcMode } from "../../../src/modes/rpc/rpc-mode.ts";
+import { getMessageText } from "../harness.ts";
 
 // Regression for https://github.com/earendil-works/pi/issues/10470
 
@@ -208,15 +209,18 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 		return { runtime, starts };
 	}
 
-	/** Runs one prompt so the session has a user message and is written to disk; returns that message's entry id. */
-	async function promptOnce(runtime: AgentSessionRuntime): Promise<string> {
+	/** Runs one prompt so the session has a user message and is written to disk. */
+	async function promptAndSettle(): Promise<void> {
 		await send({ type: "prompt", message: "hello" });
 		await vi.waitFor(() => expect(parseOutputLines().some((line) => line.type === "agent_settled")).toBe(true));
-		const userEntry = runtime.session.sessionManager
-			.getEntries()
-			.find((entry) => entry.type === "message" && entry.message.role === "user");
-		expect(userEntry).toBeDefined();
-		return userEntry?.id ?? "";
+	}
+
+	async function promptOnce(): Promise<string> {
+		await promptAndSettle();
+		const { data } = await send({ type: "get_fork_messages" });
+		const userEntry = (data as { messages: { entryId: string; text: string }[] }).messages[0];
+		expect(userEntry).toMatchObject({ entryId: expect.stringMatching(/^durable:/), text: "hello" });
+		return userEntry.entryId;
 	}
 
 	/** Sends a replacing command and checks it ran session_start once and streamed the entry that handler appended. */
@@ -241,22 +245,45 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 
 	test("switch_session", async () => {
 		const { runtime, starts } = await startRpc();
-		await promptOnce(runtime);
+		await promptAndSettle();
+		const userTexts = () => runtime.session.messages.filter((message) => message.role === "user").map(getMessageText);
+		expect(userTexts()).toEqual(["hello"]);
 		const sessionPath = runtime.session.sessionFile;
 		expect(sessionPath).toBeDefined();
 		await send({ type: "new_session" });
 		await expectOneStart(starts, { type: "switch_session", sessionPath }, "resume");
+		expect(userTexts()).toEqual(["hello"]);
 	});
 
 	test("fork", async () => {
 		const { runtime, starts } = await startRpc();
-		const entryId = await promptOnce(runtime);
+		const entryId = await promptOnce();
 		await expectOneStart(starts, { type: "fork", entryId }, "fork");
+		expect(runtime.session.messages.filter(({ role }) => role === "user")).toEqual([]);
 	});
 
 	test("clone", async () => {
 		const { runtime, starts } = await startRpc();
-		await promptOnce(runtime);
+		const entryId = await promptOnce();
+		const parent = runtime.session.sessionFile!;
+		const { data } = await send({ type: "get_entries" });
+		const { leafId, entries } = data as { leafId: string; entries: { id: string }[] };
+		expect(entries.some(({ id }) => id === entryId)).toBe(true);
+		const tree = await send({ type: "get_tree" });
+		expect(tree.data).toMatchObject({ leafId });
+		const since = await send({ type: "get_entries", since: entryId });
+		expect(since.data).toEqual({ entries: entries.slice(entries.findIndex(({ id }) => id === entryId) + 1), leafId });
 		await expectOneStart(starts, { type: "clone" }, "fork");
+		const child = runtime.session.sessionFile!;
+		expect(child).not.toBe(parent);
+		const transcript = () =>
+			runtime.session.messages.filter(({ role }) => role === "user" || role === "assistant").map(getMessageText);
+		expect(transcript()).toEqual(["hello", "reply"]);
+		await send({ type: "switch_session", sessionPath: parent });
+		expect(transcript()).toEqual(["hello", "reply"]);
+		expect((await send({ type: "get_entries" })).data).toEqual(data);
+		await send({ type: "switch_session", sessionPath: child });
+		expect(transcript()).toEqual(["hello", "reply"]);
+		expect(await runtime.session.getSessionLeafId()).toBe(leafId);
 	});
 });

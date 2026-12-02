@@ -142,7 +142,7 @@ describe("InteractiveMode keeps collapsed paste content when it moves a draft", 
 		});
 	});
 
-	test("when queued messages are restored above it", () => {
+	test("when queued messages are restored above it", async () => {
 		const editor = new Editor(ui, getEditorTheme());
 		const host = {
 			editor,
@@ -151,11 +151,11 @@ describe("InteractiveMode keeps collapsed paste content when it moves a draft", 
 		};
 		const restoreQueuedMessagesToEditor = Reflect.get(InteractiveMode.prototype, "restoreQueuedMessagesToEditor") as (
 			this: typeof host,
-		) => number;
+		) => Promise<number>;
 
 		const draft = pastedText("draft");
 		paste(editor, draft);
-		restoreQueuedMessagesToEditor.call(host);
+		await restoreQueuedMessagesToEditor.call(host);
 
 		expect(submit(editor)).toBe(`queued follow-up\n\n${draft}`);
 	});

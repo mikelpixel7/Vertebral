@@ -1092,8 +1092,8 @@ export class InteractiveMode {
 		this.registerSignalHandlers();
 
 		// Load changelogs (only show new entries, skip for resumed sessions)
-		this.changelogMarkdown = this.getChangelogForDisplay();
-		this.extensionChangelogUpdates = this.getExtensionChangelogUpdates();
+		this.changelogMarkdown = await this.getChangelogForDisplay();
+		this.extensionChangelogUpdates = await this.getExtensionChangelogUpdates();
 
 		// Fullscreen renders on the alternate screen, so text printed to stdout here would stay in the shell
 		// after exit. Fullscreen shows the notice in the header instead (#11508).
@@ -1361,6 +1361,7 @@ export class InteractiveMode {
 		if (initialMessage) {
 			try {
 				await this.session.prompt(initialMessage, { images: initialImages });
+				await this.session.waitForIdle();
 			} catch (error: unknown) {
 				const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
 				this.showError(errorMessage);
@@ -1371,6 +1372,7 @@ export class InteractiveMode {
 			for (const message of initialMessages) {
 				try {
 					await this.session.prompt(message);
+					await this.session.waitForIdle();
 				} catch (error: unknown) {
 					const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
 					this.showError(errorMessage);
@@ -1459,9 +1461,9 @@ export class InteractiveMode {
 	 * Get changelog entries to display on startup.
 	 * Only shows new entries since last seen version, skips for resumed sessions.
 	 */
-	private getChangelogForDisplay(): string | undefined {
+	private async getChangelogForDisplay(): Promise<string | undefined> {
 		// Skip changelog for resumed/continued sessions (already have messages)
-		if (this.session.state.messages.length > 0) {
+		if ((await this.session.getMessages()).length > 0) {
 			return undefined;
 		}
 
@@ -1489,9 +1491,9 @@ export class InteractiveMode {
 		return undefined;
 	}
 
-	private getExtensionChangelogUpdates(): ExtensionChangelogUpdate[] {
+	private async getExtensionChangelogUpdates(): Promise<ExtensionChangelogUpdate[]> {
 		// Skip changelog for resumed/continued sessions (already have messages)
-		if (this.session.state.messages.length > 0) {
+		if ((await this.session.getMessages()).length > 0) {
 			return [];
 		}
 
@@ -2169,7 +2171,7 @@ export class InteractiveMode {
 			uiContext,
 			mode: "tui",
 			abortHandler: () => {
-				this.restoreQueuedMessagesToEditor({ abort: true });
+				void this.restoreQueuedMessagesToEditor({ abort: true }).catch((error) => this.showError(String(error)));
 			},
 			commandContextActions: {
 				waitForIdle: () => this.session.waitForIdle(),
@@ -2478,15 +2480,15 @@ export class InteractiveMode {
 			thinkingLevel: this.session.thinkingLevel,
 			isIdle: () => this.session.isIdle,
 			isProjectTrusted: () => this.settingsManager.isProjectTrusted(),
-			signal: this.session.agent.signal,
+			signal: this.session.runSignal,
 			abort: () => {
-				this.restoreQueuedMessagesToEditor({ abort: true });
+				void this.restoreQueuedMessagesToEditor({ abort: true }).catch((error) => this.showError(String(error)));
 			},
 			hasPendingMessages: () => this.session.pendingMessageCount > 0,
 			shutdown: () => {
 				this.shutdownRequested = true;
 			},
-			getContextUsage: () => this.session.getContextUsage(),
+			getContextUsage: () => this.session.getContextUsageSnapshot(),
 			compact: (options) => {
 				void (async () => {
 					try {
@@ -3282,7 +3284,7 @@ export class InteractiveMode {
 		// so they work correctly regardless of which editor is active
 		this.defaultEditor.onEscape = () => {
 			if (this.session.isStreaming) {
-				this.restoreQueuedMessagesToEditor({ abort: true });
+				void this.restoreQueuedMessagesToEditor({ abort: true }).catch((error) => this.showError(String(error)));
 			} else if (this.session.isBashRunning) {
 				this.session.abortBash();
 			} else if (this.isBashMode) {
@@ -3327,7 +3329,10 @@ export class InteractiveMode {
 			() => void this.handleCopyCommand({ flashConfirmation: true, preferSelection: true }),
 		);
 		this.defaultEditor.onAction("app.message.followUp", () => this.handleFollowUp());
-		this.defaultEditor.onAction("app.message.dequeue", () => this.handleDequeue());
+		this.defaultEditor.onAction(
+			"app.message.dequeue",
+			() => void this.handleDequeue().catch((error) => this.showError(String(error))),
+		);
 		this.defaultEditor.onAction("app.session.new", () => this.handleClearCommand());
 		this.defaultEditor.onAction("app.session.tree", () => this.showTreeSelector());
 		this.defaultEditor.onAction("app.session.fork", () => this.showUserMessageSelector());
@@ -3469,7 +3474,7 @@ export class InteractiveMode {
 				return;
 			}
 			if (text === "/session") {
-				this.handleSessionCommand();
+				await this.handleSessionCommand();
 				this.editor.setText("");
 				return;
 			}
@@ -3613,9 +3618,12 @@ export class InteractiveMode {
 	}
 
 	private subscribeToAgent(): void {
-		this.unsubscribe = this.session.subscribe(async (event) => {
-			await this.handleEvent(event);
-		});
+		this.unsubscribe = this.session.subscribe(
+			(event) => {
+				void this.handleEvent(event).catch((error) => this.showError(String(error)));
+			},
+			{ conversationUpdates: true },
+		);
 	}
 
 	private async handleEvent(event: AgentSessionEvent): Promise<void> {
@@ -3630,6 +3638,9 @@ export class InteractiveMode {
 		if (event.type === "message_start" || event.type === "agent_settled") this.programResume?.reportIfNone();
 
 		switch (event.type) {
+			case "conversation_update":
+				this.ui.requestRender();
+				break;
 			case "agent_start":
 				this.pendingTools.clear();
 				// Restore main escape handler if retry handler is still active
@@ -3786,7 +3797,7 @@ export class InteractiveMode {
 							retryAttempt > 0
 								? `Aborted after ${retryAttempt} retry attempt${retryAttempt > 1 ? "s" : ""}`
 								: "Operation aborted";
-						this.streamingMessage.errorMessage = errorMessage;
+						this.streamingMessage = { ...this.streamingMessage, errorMessage };
 					}
 					this.streamingComponent.updateContent(this.streamingMessage, false);
 
@@ -4781,8 +4792,8 @@ export class InteractiveMode {
 		}
 	}
 
-	private handleDequeue(): void {
-		const restored = this.restoreQueuedMessagesToEditor();
+	private async handleDequeue(): Promise<void> {
+		const restored = await this.restoreQueuedMessagesToEditor();
 		if (restored === 0) {
 			this.showStatus("No queued messages to restore");
 		} else {
@@ -4982,8 +4993,8 @@ export class InteractiveMode {
 	 * Clear all queued messages and return their contents.
 	 * Clears both session queue and compaction queue.
 	 */
-	private clearAllQueues(): { steering: string[]; followUp: string[] } {
-		const { steering, followUp } = this.session.clearQueue();
+	private async clearAllQueues(): Promise<{ steering: string[]; followUp: string[] }> {
+		const { steering, followUp } = await this.session.clearQueue();
 		const compactionSteering = this.compactionQueuedMessages
 			.filter((msg) => msg.mode === "steer")
 			.map((msg) => msg.text);
@@ -5020,8 +5031,8 @@ export class InteractiveMode {
 		}
 	}
 
-	private restoreQueuedMessagesToEditor(options?: { abort?: boolean; currentText?: string }): number {
-		const { steering, followUp } = this.clearAllQueues();
+	private async restoreQueuedMessagesToEditor(options?: { abort?: boolean; currentText?: string }): Promise<number> {
+		const { steering, followUp } = await this.clearAllQueues();
 		const allQueued = [...steering, ...followUp];
 		if (allQueued.length === 0) {
 			this.updatePendingMessagesDisplay();
@@ -5068,8 +5079,8 @@ export class InteractiveMode {
 		this.compactionQueuedMessages = [];
 		this.updatePendingMessagesDisplay();
 
-		const restoreQueue = (error: unknown) => {
-			this.session.clearQueue();
+		const restoreQueue = async (error: unknown) => {
+			await this.session.clearQueue();
 			this.compactionQueuedMessages = queuedMessages;
 			this.updatePendingMessagesDisplay();
 			this.showError(
@@ -5117,8 +5128,8 @@ export class InteractiveMode {
 			// Start a prompt when idle, or queue it into a run still finishing compaction.
 			const promptPromise = this.session
 				.prompt(firstPrompt.text, { streamingBehavior: firstPrompt.mode })
-				.catch((error) => {
-					restoreQueue(error);
+				.catch(async (error) => {
+					await restoreQueue(error);
 				});
 
 			// Queue remaining messages
@@ -5779,8 +5790,11 @@ export class InteractiveMode {
 		});
 	}
 
-	private showUserMessageSelector(): void {
-		const userMessages = this.session.getUserMessagesForForking();
+	private async showUserMessageSelector(): Promise<void> {
+		const userMessages = await this.session.getUserMessagesForForking().catch((error: unknown) => {
+			this.showError(error instanceof Error ? error.message : String(error));
+		});
+		if (!userMessages) return;
 
 		if (userMessages.length === 0) {
 			this.showStatus("No messages to fork from");
@@ -5818,13 +5832,12 @@ export class InteractiveMode {
 	}
 
 	private async handleCloneCommand(): Promise<void> {
-		const leafId = this.sessionManager.getLeafId();
-		if (!leafId) {
-			this.showStatus("Nothing to clone yet");
-			return;
-		}
-
 		try {
+			const leafId = await this.session.getSessionLeafId();
+			if (!leafId) {
+				this.showStatus("Nothing to clone yet");
+				return;
+			}
 			const result = await this.runtimeHost.fork(leafId, { position: "at" });
 			if (result.cancelled) {
 				this.ui.requestRender();
@@ -5838,9 +5851,12 @@ export class InteractiveMode {
 		}
 	}
 
-	private showTreeSelector(initialSelectedId?: string): void {
-		const tree = this.sessionManager.getTree();
-		const realLeafId = this.sessionManager.getLeafId();
+	private async showTreeSelector(initialSelectedId?: string): Promise<void> {
+		const state = await this.session.getSessionTree().catch((error: unknown) => {
+			this.showError(error instanceof Error ? error.message : String(error));
+		});
+		if (!state) return;
+		const { tree, leafId: realLeafId } = state;
 		const initialFilterMode = this.settingsManager.getTreeFilterMode();
 
 		if (tree.length === 0) {
@@ -5855,7 +5871,7 @@ export class InteractiveMode {
 				this.ui.terminal.rows,
 				async (entryId) => {
 					// Selecting the current leaf is a no-op (already there)
-					if (entryId === this.sessionManager.getLeafId()) {
+					if (entryId === realLeafId) {
 						done();
 						this.showStatus("Already at this point");
 						return;
@@ -5900,7 +5916,7 @@ export class InteractiveMode {
 
 					// The user committed to navigating: stop the active response first.
 					if (this.session.isStreaming) {
-						this.restoreQueuedMessagesToEditor();
+						await this.restoreQueuedMessagesToEditor();
 						await this.session.abort();
 					}
 
@@ -6929,7 +6945,7 @@ export class InteractiveMode {
 			return;
 		}
 
-		const text = this.session.getLastAssistantText();
+		const text = await this.session.getLastAssistantText();
 		if (!text) {
 			this.showError("No agent messages to copy yet.");
 			return;
@@ -6972,8 +6988,8 @@ export class InteractiveMode {
 		this.ui.requestRender();
 	}
 
-	private handleSessionCommand(): void {
-		const stats = this.session.getSessionStats();
+	private async handleSessionCommand(): Promise<void> {
+		const stats = await this.session.getSessionStats();
 		const sessionName = this.sessionManager.getSessionName();
 		const entries = this.sessionManager.getEntries();
 		const cacheWaste = computeCacheWaste(entries, this.session.modelRuntime);
@@ -7222,7 +7238,7 @@ export class InteractiveMode {
 		}
 	}
 
-	private handleDebugCommand(): void {
+	private async handleDebugCommand(): Promise<void> {
 		const width = this.ui.terminal.columns;
 		const height = this.ui.terminal.rows;
 		const allLines = this.ui.render(width);
@@ -7241,7 +7257,7 @@ export class InteractiveMode {
 			}),
 			"",
 			"=== Agent messages (JSONL) ===",
-			...this.session.messages.map((msg) => JSON.stringify(msg)),
+			...(await this.session.getMessages()).map((msg) => JSON.stringify(msg)),
 			"",
 		].join("\n");
 
@@ -7312,7 +7328,7 @@ export class InteractiveMode {
 			);
 
 			// Record the result in session
-			this.session.recordBashResult(command, result, { excludeFromContext });
+			await this.session.recordBashResult(command, result, { excludeFromContext });
 			this.bashComponent = undefined;
 			this.ui.requestRender();
 			return;

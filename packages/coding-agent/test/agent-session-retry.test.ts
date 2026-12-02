@@ -1,24 +1,29 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent, type AgentEvent, type AgentTool } from "@earendil-works/pi-agent-core";
-import { type AssistantMessage, createAssistantMessageEventStream, getModel } from "@earendil-works/pi-ai/compat";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { type AssistantMessage, createAssistantMessageEventStream } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
+import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
+import { createToolDefinitionFromAgentTool } from "../src/core/tools/tool-definition-wrapper.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
-import { createTestResourceLoader } from "./utilities.ts";
+import { fauxModel } from "./test-harness.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
+import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
 
 function createAssistantMessage(text: string, overrides?: Partial<AssistantMessage>): AssistantMessage {
 	return {
 		role: "assistant",
 		content: [{ type: "text", text }],
-		api: "anthropic-messages",
-		provider: "anthropic",
-		model: "mock",
+		api: fauxModel.api,
+		provider: fauxModel.provider,
+		model: fauxModel.id,
 		usage: {
 			input: 0,
 			output: 0,
@@ -33,10 +38,6 @@ function createAssistantMessage(text: string, overrides?: Partial<AssistantMessa
 	};
 }
 
-type SessionWithExtensionEmitHook = {
-	_emitExtensionEvent: (event: AgentEvent) => Promise<void>;
-};
-
 describe("AgentSession retry", () => {
 	let session: AgentSession;
 	let tempDir: string;
@@ -46,9 +47,10 @@ describe("AgentSession retry", () => {
 		mkdirSync(tempDir, { recursive: true });
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		if (session) {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 		if (tempDir && existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true });
@@ -67,57 +69,88 @@ describe("AgentSession retry", () => {
 		const delayAssistantMessageEndMs = options?.delayAssistantMessageEndMs ?? 0;
 		let callCount = 0;
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: { model, systemPrompt: "Test", tools: [] },
-			streamFn: () => {
-				callCount++;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					if (callCount <= failCount) {
-						const msg = createAssistantMessage("", {
-							stopReason: "error",
-							errorMessage: "overloaded_error",
-						});
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "error", reason: "error", error: msg });
-					} else {
-						const msg = createAssistantMessage("Success");
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "stop", message: msg });
-					}
-				});
-				return stream;
-			},
-		});
+		const model = fauxModel;
+		const streamFn = () => {
+			callCount++;
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				if (callCount <= failCount) {
+					const msg = createAssistantMessage("", {
+						stopReason: "error",
+						errorMessage: "overloaded_error",
+					});
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "error", reason: "error", error: msg });
+				} else {
+					const msg = createAssistantMessage("Success");
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "stop", message: msg });
+				}
+			});
+			return stream;
+		};
 
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries, baseDelayMs: 1, maxAgentDelayMs } });
 
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
+
+		if (!durable) throw new Error("expected durable retry host");
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
-			resourceLoader: createTestResourceLoader(),
+			modelRuntime,
+			resourceLoader: createTestResourceLoader({
+				extensionsResult: await createTestExtensionsResult(
+					delayAssistantMessageEndMs === 0
+						? []
+						: [
+								(pi) => {
+									pi.on("message_end", async ({ message }) => {
+										if (message.role === "assistant") {
+											await new Promise((resolve) => setTimeout(resolve, delayAssistantMessageEndMs));
+										}
+									});
+								},
+							],
+					tempDir,
+				),
+			}),
+			durable,
 		});
-
-		if (delayAssistantMessageEndMs > 0) {
-			const sessionWithHook = session as unknown as SessionWithExtensionEmitHook;
-			const original = sessionWithHook._emitExtensionEvent.bind(sessionWithHook);
-			sessionWithHook._emitExtensionEvent = async (event: AgentEvent) => {
-				if (event.type === "message_end" && event.message.role === "assistant") {
-					await new Promise((resolve) => setTimeout(resolve, delayAssistantMessageEndMs));
-				}
-				await original(event);
-			};
-		}
 
 		return { session, getCallCount: () => callCount };
 	}
@@ -130,7 +163,8 @@ describe("AgentSession retry", () => {
 			if (event.type === "auto_retry_end") events.push(`end:success=${event.success}`);
 		});
 
-		await created.session.prompt("Test");
+		expect(await created.session.prompt("Test")).toBe("started");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(2);
 		expect(events).toEqual(["start:1", "end:success=true"]);
@@ -145,7 +179,8 @@ describe("AgentSession retry", () => {
 			if (event.type === "auto_retry_end") events.push(`end:success=${event.success}`);
 		});
 
-		await created.session.prompt("Test");
+		expect(await created.session.prompt("Test")).toBe("started");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(3);
 		expect(events).toContain("start:1");
@@ -162,7 +197,8 @@ describe("AgentSession retry", () => {
 			if (event.type === "auto_retry_start") delays.push(event.delayMs);
 		});
 
-		await created.session.prompt("Test");
+		expect(await created.session.prompt("Test")).toBe("started");
+		await created.session.waitForIdle();
 
 		expect(delays).toEqual([1, 2, 4, 5]);
 	});
@@ -170,14 +206,14 @@ describe("AgentSession retry", () => {
 	it("prompt waits for retry completion even when assistant message_end handling is delayed", async () => {
 		const created = await createSession({ failCount: 1, delayAssistantMessageEndMs: 40 });
 
-		await created.session.prompt("Test");
+		expect(await created.session.prompt("Test")).toBe("started");
+		await created.session.waitForIdle();
 
 		expect(created.getCallCount()).toBe(2);
 		expect(created.session.isRetrying).toBe(false);
 	});
 
 	it("retries provider network_error failures", async () => {
-		const created = await createSession({ failCount: 0 });
 		let callCount = 0;
 		const streamFn = () => {
 			callCount++;
@@ -199,27 +235,51 @@ describe("AgentSession retry", () => {
 			});
 			return stream;
 		};
-		created.session.dispose();
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: { model, systemPrompt: "Test", tools: [] },
-			streamFn: streamFn,
-		});
+		const model = fauxModel;
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } });
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
+		if (!durable) throw new Error("expected durable retry host");
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
+			durable,
 		});
 
 		const events: string[] = [];
@@ -228,7 +288,8 @@ describe("AgentSession retry", () => {
 			if (event.type === "auto_retry_end") events.push(`end:success=${event.success}`);
 		});
 
-		await session.prompt("Test");
+		expect(await session.prompt("Test")).toBe("started");
+		await session.waitForIdle();
 
 		expect(callCount).toBe(2);
 		expect(events).toEqual(["start:1", "end:success=true"]);
@@ -236,7 +297,7 @@ describe("AgentSession retry", () => {
 
 	it("prompt waits for full agent loop when retry produces tool calls", async () => {
 		// Regression: when auto-retry fires and the retry response includes tool_use,
-		// session.prompt() must wait for the entire tool loop to finish before returning.
+		// the waitForIdle() after admission must cover the entire tool loop.
 		// Previously, _resolveRetry() on the first successful message_end would unblock
 		// waitForRetry() while the agent was still executing tools.
 		let callCount = 0;
@@ -253,72 +314,101 @@ describe("AgentSession retry", () => {
 			},
 		};
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: { model, systemPrompt: "Test", tools: [] },
-			streamFn: () => {
-				callCount++;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					if (callCount === 1) {
-						// First call: overloaded error
-						const msg = createAssistantMessage("", {
-							stopReason: "error",
-							errorMessage: "overloaded_error",
-						});
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "error", reason: "error", error: msg });
-					} else if (callCount === 2) {
-						// Second call (retry): text + tool_use
-						const msg: AssistantMessage = {
-							...createAssistantMessage("Looking that up now."),
-							stopReason: "toolUse",
-							content: [
-								{ type: "text", text: "Looking that up now." },
-								{ type: "toolCall", id: "call_1", name: "echo", arguments: { text: "hello" } },
-							],
-						};
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "toolUse", message: msg });
-					} else {
-						// Third call (after tool result): final response
-						const msg = createAssistantMessage("Final answer.");
-						stream.push({ type: "start", partial: msg });
-						stream.push({ type: "done", reason: "stop", message: msg });
-					}
-				});
-				return stream;
-			},
-		});
+		const model = fauxModel;
+		const streamFn = () => {
+			callCount++;
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				if (callCount === 1) {
+					// First call: overloaded error
+					const msg = createAssistantMessage("", {
+						stopReason: "error",
+						errorMessage: "overloaded_error",
+					});
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "error", reason: "error", error: msg });
+				} else if (callCount === 2) {
+					// Second call (retry): text + tool_use
+					const msg: AssistantMessage = {
+						...createAssistantMessage("Looking that up now."),
+						stopReason: "toolUse",
+						content: [
+							{ type: "text", text: "Looking that up now." },
+							{ type: "toolCall", id: "call_1", name: "echo", arguments: { text: "hello" } },
+						],
+					};
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "toolUse", message: msg });
+				} else {
+					// Third call (after tool result): final response
+					const msg = createAssistantMessage("Final answer.");
+					stream.push({ type: "start", partial: msg });
+					stream.push({ type: "done", reason: "stop", message: msg });
+				}
+			});
+			return stream;
+		};
 
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 		settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } });
 
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [createToolDefinitionFromAgentTool(echoTool)],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
+
+		if (!durable) throw new Error("expected durable retry host");
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
 			baseToolsOverride: { echo: echoTool },
+			durable,
 		});
 
-		await session.prompt("Test");
+		expect(await session.prompt("Test")).toBe("started");
+		await session.waitForIdle();
 
 		// All three LLM calls must have completed
 		expect(callCount).toBe(3);
 		// Tool must have been executed
 		expect(toolExecuted.value).toBe(true);
-		// Agent must not be streaming after prompt returns
+		// Agent must not be streaming after waitForIdle() returns
 		expect(session.isStreaming).toBe(false);
 		// A follow-up prompt must work (no "Agent is already processing" error)
-		await session.prompt("Follow-up");
+		expect(await session.prompt("Follow-up")).toBe("started");
+		await session.waitForIdle();
 		expect(callCount).toBe(4);
 	});
 });

@@ -89,6 +89,8 @@ export type ToolTaskInput =
 			call: ToolCall;
 			/** `false`: commit no running output, details, or diagnostics to the slot; the result still gets them. */
 			progress?: false;
+			/** `false`: leave the result's `usage` out of `pi.usage`; the caller's result passes it on. */
+			recordUsage?: false;
 	  };
 
 export type ToolTaskCheckpoint =
@@ -767,7 +769,12 @@ async function startAttempt(
 			name: string,
 			toolArgs: JsonObject,
 			callContext: Context,
-			options: { readonly key?: string; readonly progress?: boolean; readonly wait?: boolean } = {},
+			options: {
+				readonly key?: string;
+				readonly progress?: boolean;
+				readonly recordUsage?: boolean;
+				readonly wait?: boolean;
+			} = {},
 		) => {
 			assertLive();
 			const key = options.key ?? defaultKey();
@@ -784,7 +791,7 @@ async function startAttempt(
 					call.id,
 					name,
 					toolArgs,
-					{ key, progress: options.progress, abandonOnRestart: !resumes },
+					{ key, progress: options.progress, recordUsage: options.recordUsage, abandonOnRestart: !resumes },
 					callContext,
 				),
 			);
@@ -1040,7 +1047,15 @@ async function finalResult(
 	}
 	const bounded = boundContent(final.output ?? [], reported.limits);
 	if (bounded.droppedBytes > 0) harness.push(truncated(bounded, reported.limits.retain));
-	const broken = structuredOutputError(tool, final);
+	// A hook that dropped the structured value the tool returned made the call schema-less: it resolves with its replaced
+	// output, as a tool without a schema does, instead of breaking a contract the tool itself kept.
+	const droppedByHook =
+		input.kind === "nested" &&
+		final.isError !== true &&
+		result.structuredOutput !== undefined &&
+		final.structuredOutput === undefined;
+	if (droppedByHook) final = { ...final, structuredOutput: outputValue(bounded.content) as JsonValue };
+	const broken = droppedByHook ? undefined : structuredOutputError(tool, final);
 	if (broken !== undefined) {
 		const { structuredOutput: _dropped, ...rest } = final;
 		if (input.kind === "nested") {
@@ -1185,7 +1200,9 @@ async function settle(
 		let settled: ToolTaskResult;
 		if (input.kind === "nested") {
 			const nested = nestedResult(runtime.taskId, result, durationMs);
-			if (nested.usage !== undefined) await recordUsage(tx, conversationId, "tools", call.name, nested.usage);
+			// A caller that passes the usage on in its own result counts the spend there instead.
+			if (nested.usage !== undefined && input.recordUsage !== false)
+				await recordUsage(tx, conversationId, "tools", call.name, nested.usage);
 			// The caller is never terminal before its owned nested calls, so its document is open; another task in it is a
 			// bug, not a race.
 			const state = await tx.doc(NestedCallDoc, input.parent, input.key, null);
@@ -1257,7 +1274,12 @@ async function startNestedCall(
 	parentCallId: string,
 	name: string,
 	args: JsonObject,
-	options: { readonly key: string; readonly progress: boolean | undefined; readonly abandonOnRestart: boolean },
+	options: {
+		readonly key: string;
+		readonly progress: boolean | undefined;
+		readonly recordUsage: boolean | undefined;
+		readonly abandonOnRestart: boolean;
+	},
 	context: Context,
 ): Promise<TaskId<ToolTaskResult>> {
 	const key = options.key;
@@ -1292,6 +1314,7 @@ async function startNestedCall(
 			key,
 			call,
 			...(options.progress === false ? { progress: false } : {}),
+			...(options.recordUsage === false ? { recordUsage: false } : {}),
 		};
 		const created = await tx.createTask(ToolTask, input, {
 			ownership: { kind: "task", taskId: runtime.taskId },
@@ -1441,6 +1464,7 @@ export async function appendToolResult(
 		content,
 		...(result.details === undefined ? {} : { details: result.details }),
 		...(result.usage === undefined ? {} : { usage: result.usage }),
+		...(result.nestedCalls === undefined ? {} : { nestedCalls: result.nestedCalls }),
 		isError: result.isError ?? false,
 		...(durationMs === undefined ? {} : { durationMs }),
 		timestamp,

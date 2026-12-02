@@ -13,7 +13,8 @@ import { ModelRuntime } from "../../../src/core/model-runtime.ts";
 import { createAgentSession } from "../../../src/core/sdk.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
 import { SettingsManager } from "../../../src/core/settings-manager.ts";
-import { assistantMsg, createTestResourceLoader, userMsg } from "../../utilities.ts";
+import { createTestResourceLoader } from "../../utilities.ts";
+import { seedTwoTurns } from "../harness.ts";
 
 // Issue #11520: summaries in SDK sessions passed the resolved OAuth token back to the
 // ModelRuntime as an explicit API key, so provider auth took the API-key override branch.
@@ -49,6 +50,7 @@ describe("issue #11520 SDK summary OAuth auth", () => {
 			maxTokens: 4096,
 		};
 		const requests: SimpleStreamOptions[] = [];
+		const replies = ["first reply", "abandoned reply", "branch summary text"];
 		modelRuntime.registerProvider(model.provider, {
 			name: "OAuth Only",
 			baseUrl: model.baseUrl,
@@ -67,7 +69,7 @@ describe("issue #11520 SDK summary OAuth auth", () => {
 				const stream = createAssistantMessageEventStream();
 				stream.end({
 					role: "assistant",
-					content: [{ type: "text", text: "branch summary text" }],
+					content: [{ type: "text", text: replies.shift()! }],
 					api: requestModel.api,
 					provider: requestModel.provider,
 					model: requestModel.id,
@@ -103,10 +105,10 @@ describe("issue #11520 SDK summary OAuth auth", () => {
 			resourceLoader: createTestResourceLoader(),
 		});
 		try {
-			const targetId = sessionManager.appendMessage(userMsg("first branch"));
-			sessionManager.appendMessage(assistantMsg("first reply"));
-			sessionManager.appendMessage(userMsg("abandoned branch work"));
-			sessionManager.appendMessage(assistantMsg("abandoned reply"));
+			const { firstUserId: targetId } = await seedTwoTurns(session, "first branch", "abandoned branch work");
+			// Only the summary's request and auth resolution belong to the assertions below.
+			requests.length = 0;
+			authOverrides.length = 0;
 
 			const result = await session.navigateTree(targetId, { summarize: true });
 

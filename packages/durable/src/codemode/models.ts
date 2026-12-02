@@ -13,12 +13,13 @@ import type {
 	AnyModel,
 	ClassifierContext,
 	ImagesContext,
+	ImagesOptions,
 	Models,
 	ModelType,
 	ModelTypeMap,
 	Usage,
 } from "@earendil-works/pi-ai";
-import { obj, unknown } from "@earendil-works/pi-schema";
+import { obj, opt, unknown } from "@earendil-works/pi-schema";
 import { defineTool } from "../harness/define.ts";
 import type { ToolRegistration } from "../harness/types.ts";
 
@@ -118,13 +119,16 @@ export async function catalogCall(
 	return model === undefined ? undefined : toModelInfo(model);
 }
 
+const CODEMODE_DOCS_PATH = "codemode.md";
 const CLASSIFIER_CONTEXT_SHAPE =
 	'{ state: { ... }, images?: [{ type: "image", data: <base64>, mimeType }], questions: { <id>: { type: "choice", instructions, criteria: { <label>: <meaning> } } | { type: "score", instructions, criteria: [<lowest level>, ..., <highest level>] } | { type: "bool", instructions, criteria: { true: <meaning>, false: <meaning> } } } }';
 
 /** Check a script's classifier context, so mistakes fail with the expected shape instead of a provider error. */
 function checkClassifierContext(context: unknown): ClassifierContext {
 	const fail = (problem: string) =>
-		new Error(`models.classify() ${problem}. Expected context: ${CLASSIFIER_CONTEXT_SHAPE}.`);
+		new Error(
+			`models.classify() ${problem}. Expected context: ${CLASSIFIER_CONTEXT_SHAPE}. See "Classify" in ${CODEMODE_DOCS_PATH}.`,
+		);
 	if (!isRecord(context)) throw fail(`expects a context object as its second argument, got ${describeValue(context)}`);
 	if (!isRecord(context.state)) throw fail(`context.state must be an object, got ${describeValue(context.state)}`);
 	const { images } = context;
@@ -228,7 +232,35 @@ function resolveModel<TType extends "classifier" | "image">(
 	);
 }
 
-const ModelCallParameters = obj({ model: unknown(), context: unknown() }, { open: true });
+type CodemodeImagesOptions = Pick<ImagesOptions, "aspectRatio" | "size">;
+
+const IMAGES_OPTION_KEYS = new Set(["aspectRatio", "size"]);
+
+/** Validate optional image generation options from a script. */
+function checkImagesOptions(options: unknown): CodemodeImagesOptions | undefined {
+	if (options === undefined || options === null) return undefined;
+	const fail = (problem: string) =>
+		new Error(`models.generateImages() ${problem}. Expected options: { aspectRatio?, size? }.`);
+	if (!isRecord(options)) throw fail(`expects an options object as its third argument, got ${describeValue(options)}`);
+	const unknownKey = Object.keys(options).find((key) => !IMAGES_OPTION_KEYS.has(key));
+	if (unknownKey !== undefined) throw fail(`does not accept options.${unknownKey}`);
+	const checked: CodemodeImagesOptions = {};
+	if (options.aspectRatio !== undefined) {
+		if (typeof options.aspectRatio !== "string" || options.aspectRatio.trim().length === 0) {
+			throw fail(`options.aspectRatio must be a non-empty string, got ${describeValue(options.aspectRatio)}`);
+		}
+		checked.aspectRatio = options.aspectRatio.trim();
+	}
+	if (options.size !== undefined) {
+		if (typeof options.size !== "string" || options.size.trim().length === 0) {
+			throw fail(`options.size must be a non-empty string, got ${describeValue(options.size)}`);
+		}
+		checked.size = options.size.trim();
+	}
+	return Object.keys(checked).length > 0 ? checked : undefined;
+}
+
+const ModelCallParameters = obj({ model: unknown(), context: unknown(), options: opt(unknown()) }, { open: true });
 
 /** The result of a model call as the tool returns it: the whole result for the script, usage counted by the Harness. */
 function modelResult(
@@ -277,7 +309,9 @@ export function createModelTools(): ToolRegistration[] {
 		execute: async (args, api, context) => {
 			const model = resolveModel("models.generateImages", "image", args.model, api.models);
 			const checked = checkImagesContext(args.context);
+			const imageOptions = checkImagesOptions(args.options);
 			const result = await api.models.generateImages(model, checked, {
+				...imageOptions,
 				telemetry: context.telemetry,
 				...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
 			});

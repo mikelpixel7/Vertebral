@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getCurrentTools } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -310,7 +311,11 @@ describe("defaultTools setting", () => {
 		};
 
 		const toolReferences = (names: string[]) =>
-			names.map((name) => ({ name, description: name, parameters: Type.Object({}) }));
+			names.map((name) => ({
+				name,
+				description: name,
+				parameters: Type.Object({ query: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+			}));
 
 		/** Append a system message that adds and removes tools, as a run records loadout changes. */
 		function recordLoadoutChange(sessionManager: SessionManager, added: string[], removed: string[] = []): string {
@@ -359,9 +364,31 @@ describe("defaultTools setting", () => {
 			).session;
 		}
 
+		async function firstUserEntryId(session: Awaited<ReturnType<typeof resume>>): Promise<string> {
+			const { entries } = await session.getSessionEntries();
+			const target = entries.find((entry) => entry.type === "message" && entry.message.role === "user");
+			expect(target).toBeDefined();
+			return target!.id;
+		}
+
 		it("restores the loadout the transcript records", async () => {
 			const session = await resume(createChangedSession());
 			expect(session.getActiveToolNames().sort()).toEqual(["grep", "inactive_tool", "read"]);
+			const read = getCurrentTools(session.messages).find(({ name }) => name === "read");
+			expect(read).toStrictEqual({
+				name: "read",
+				description: "read",
+				parameters: {
+					type: "object",
+					properties: { query: { type: "string", minLength: 1 } },
+					required: ["query"],
+					additionalProperties: false,
+				},
+			});
+			const removed = session.messages.flatMap((message) =>
+				message.role === "system" ? (message.toolsRemoved ?? []) : [],
+			);
+			expect(removed).toStrictEqual([{ name: "active_tool" }]);
 			session.dispose();
 		});
 
@@ -387,12 +414,16 @@ describe("defaultTools setting", () => {
 			// The target branch never mentions active_tool, so it is active there. It removed grep.
 			const sessionManager = createRecordedSession(["read", "grep"]);
 			recordLoadoutChange(sessionManager, [], ["grep"]);
-			const target = sessionManager.appendMessage({ role: "user", content: "first", timestamp: Date.now() });
+			sessionManager.appendMessage({ role: "user", content: "first", timestamp: Date.now() });
 			recordLoadoutChange(sessionManager, ["grep"], ["active_tool"]);
 			const session = await resume(sessionManager);
 			expect(session.getActiveToolNames().sort()).toEqual(["grep", "read"]);
 
-			await session.navigateTree(target, { summarize: false });
+			const target = await firstUserEntryId(session);
+			expect(await session.navigateTree(target, { summarize: false })).toEqual({
+				cancelled: false,
+				editorText: "first",
+			});
 			expect(session.getActiveToolNames().sort()).toEqual(["active_tool", "read"]);
 			session.dispose();
 		});
@@ -400,7 +431,8 @@ describe("defaultTools setting", () => {
 		it("keeps registered tools outside the tools allowlist inactive on tree navigation", async () => {
 			// An allowlist without mcp__ entries keeps MCP tools registered but inactive.
 			const sessionManager = createRecordedSession(["read"]);
-			const target = sessionManager.appendMessage({ role: "user", content: "first", timestamp: Date.now() });
+			sessionManager.appendMessage({ role: "user", content: "first", timestamp: Date.now() });
+			sessionManager.appendMessage({ role: "user", content: "second", timestamp: Date.now() });
 			const session = await resume(sessionManager, {
 				tools: ["read"],
 				customTools: [
@@ -413,9 +445,14 @@ describe("defaultTools setting", () => {
 					},
 				],
 			});
+			expect(session.getToolDefinition("mcp__server__lookup")).toBeDefined();
 			expect(session.getActiveToolNames()).toEqual(["read"]);
 
-			await session.navigateTree(target, { summarize: false });
+			const target = await firstUserEntryId(session);
+			expect(await session.navigateTree(target, { summarize: false })).toEqual({
+				cancelled: false,
+				editorText: "first",
+			});
 			expect(session.getActiveToolNames()).toEqual(["read"]);
 			session.dispose();
 		});

@@ -6,8 +6,9 @@ import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } fro
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import { Agent } from "@earendil-works/pi-agent-core";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { Message } from "@earendil-works/pi-ai";
 import type {
 	FauxModelDefinition,
 	FauxProviderRegistration,
@@ -16,15 +17,20 @@ import type {
 	ToolResultMessage,
 } from "@earendil-works/pi-ai/compat";
 import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
-import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session.ts";
+import type { AgentSession, AgentSessionEvent } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
-import type { ExtensionRunner, ExtensionUIContext } from "../../src/core/extensions/index.ts";
-import { convertToLlm } from "../../src/core/messages.ts";
+import { sessionMemoryStorage } from "../../src/core/durable/history.ts";
+import { openDurableHost } from "../../src/core/durable/host.ts";
+import { createDurableBuiltinTools } from "../../src/core/durable/tools.ts";
+import type { ExtensionRunner, ExtensionUIContext, ToolDefinition } from "../../src/core/extensions/index.ts";
+import { createToolNameMatcher, isMcpToolName } from "../../src/core/mcp-servers.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
+import { createToolDefinitionFromAgentTool } from "../../src/core/tools/tool-definition-wrapper.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
 import { theme } from "../../src/modes/interactive/theme/theme.ts";
+import { createDurableAgentSession } from "../utilities/durable-agent-session.ts";
 import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
@@ -48,6 +54,22 @@ export function getMessageText(message: unknown): string {
 		.filter((part): part is MessageTextPart => part.type === "text")
 		.map((part) => part.text)
 		.join("\n");
+}
+
+/** Seed two completed turns through the session and return the navigation IDs it issued. */
+export async function seedTwoTurns(session: AgentSession, firstPrompt: string, secondPrompt: string) {
+	await session.prompt(firstPrompt);
+	await session.waitForIdle();
+	await session.prompt(secondPrompt);
+	await session.waitForIdle();
+
+	const { entries } = await session.getSessionEntries();
+	const firstUser = entries.find((entry) => entry.type === "message" && entry.message.role === "user");
+	const [firstAssistant, secondAssistant] = entries.filter(
+		(entry) => entry.type === "message" && entry.message.role === "assistant",
+	);
+	if (!firstUser || !firstAssistant || !secondAssistant) throw new Error("Expected two completed fixture turns");
+	return { firstUserId: firstUser.id, firstAssistantId: firstAssistant.id, leafId: secondAssistant.id };
 }
 
 export function getUserTexts(harness: Harness): string[] {
@@ -119,9 +141,12 @@ export interface HarnessOptions {
 	resourceLoader?: ResourceLoader;
 	extensionFactories?: Array<InlineExtension | CreateTestExtensionsResultInput>;
 	withConfiguredAuth?: boolean;
+	startWithoutModel?: boolean;
 	modelsJson?: Record<string, unknown>;
 	/** Session to continue, for example to test a resume. Default: a new in-memory session. */
 	sessionManager?: SessionManager;
+	/** Where persisted sessions in the fixture store their durable conversations. */
+	durableStorageDirectory?: string;
 }
 
 export interface Harness {
@@ -136,6 +161,8 @@ export interface Harness {
 	setResponses: (responses: FauxResponseStep[]) => void;
 	appendResponses: (responses: FauxResponseStep[]) => void;
 	getPendingResponseCount: () => number;
+	/** Seed history with passive writes, without consuming provider responses or starting a run. */
+	seedMessages: (messages: readonly Message[]) => Promise<void>;
 	events: AgentSessionEvent[];
 	eventsOfType<T extends AgentSessionEvent["type"]>(type: T): Extract<AgentSessionEvent, { type: T }>[];
 	tempDir: string;
@@ -156,6 +183,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	});
 	fauxProvider.setResponses([]);
 	const model = fauxProvider.getModel();
+	const initialModel = options.startWithoutModel ? undefined : model;
 	const toolMap = options.tools ? Object.fromEntries(options.tools.map((tool) => [tool.name, tool])) : undefined;
 	const withConfiguredAuth = options.withConfiguredAuth ?? true;
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
@@ -172,79 +200,99 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const modelRegistry = modelsPath
 		? await createModelRegistry(authStorage, modelsPath)
 		: await createInMemoryModelRegistry(authStorage);
-	if (withConfiguredAuth) {
-		modelRegistry.registerProvider(model.provider, {
-			baseUrl: model.baseUrl,
-			apiKey: "faux-key",
-			api: fauxProvider.api,
-			models: fauxProvider.models.map((registeredModel) => ({
-				id: registeredModel.id,
-				name: registeredModel.name,
-				api: registeredModel.api,
-				reasoning: registeredModel.reasoning,
-				input: registeredModel.input,
-				inputLimits: registeredModel.inputLimits,
-				cost: registeredModel.cost,
-				contextWindow: registeredModel.contextWindow,
-				maxTokens: registeredModel.maxTokens,
-				baseUrl: registeredModel.baseUrl,
-			})),
-		});
-	}
-
-	const agent = new Agent({
-		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
-		streamFn: streamSimple,
-		initialState: {
-			model,
-			systemPrompt: "",
-			tools: [],
-		},
-		convertToLlm,
-		onPayload: async (payload) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner?.hasHandlers("before_provider_request")) {
-				return payload;
-			}
-			return runner.emitBeforeProviderRequest(payload);
-		},
-		onResponse: async (response) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner?.hasHandlers("after_provider_response")) {
-				return;
-			}
-			await runner.emit({
-				type: "after_provider_response",
-				status: response.status,
-				headers: response.headers,
-			});
-		},
-		transformContext: async (messages: AgentMessage[]) => {
-			const runner = extensionRunnerRef.current;
-			if (!runner) return messages;
-			return runner.emitContext(messages);
-		},
+	modelRegistry.registerProvider(model.provider, {
+		baseUrl: model.baseUrl,
+		...(withConfiguredAuth ? { apiKey: "faux-key" } : {}),
+		api: fauxProvider.api,
+		models: fauxProvider.models.map((registeredModel) => ({
+			id: registeredModel.id,
+			name: registeredModel.name,
+			api: registeredModel.api,
+			reasoning: registeredModel.reasoning,
+			input: registeredModel.input,
+			inputLimits: registeredModel.inputLimits,
+			cost: registeredModel.cost,
+			contextWindow: registeredModel.contextWindow,
+			maxTokens: registeredModel.maxTokens,
+			baseUrl: registeredModel.baseUrl,
+		})),
 	});
+
 	const extensionsResult = options.extensionFactories
 		? await createTestExtensionsResult(options.extensionFactories, tempDir)
 		: undefined;
 	const resourceLoader =
 		options.resourceLoader ?? createTestResourceLoader(extensionsResult ? { extensionsResult } : undefined);
 
-	const session = new AgentSession({
-		agent,
-		sessionManager,
-		settingsManager,
-		cwd: tempDir,
-		modelRuntime: getModelRuntime(modelRegistry),
-		resourceLoader,
-		baseToolsOverride: toolMap,
-		initialActiveToolNames: options.initialActiveToolNames,
-		usesDefaultTools: options.initialActiveToolNames === undefined,
-		allowedToolNames: options.allowedToolNames,
-		excludedToolNames: options.excludedToolNames,
-		extensionRunnerRef,
-	});
+	const modelRuntime = getModelRuntime(modelRegistry);
+	// Wait for registerProvider's background availability refresh to settle before returning the harness.
+	await modelRuntime.refresh({ allowNetwork: false });
+	const baseToolDefinitions: ToolDefinition[] = options.tools
+		? options.tools.map((tool) => createToolDefinitionFromAgentTool(tool))
+		: createDurableBuiltinTools(tempDir, {
+				read: { autoResizeImages: settingsManager.getImageAutoResize() },
+				bash: { commandPrefix: settingsManager.getShellCommandPrefix(), shellPath: settingsManager.getShellPath() },
+			});
+	const isAllowedTool = options.allowedToolNames && createToolNameMatcher(options.allowedToolNames);
+	const isExcludedTool = options.excludedToolNames && createToolNameMatcher(options.excludedToolNames);
+	const keepUnmatchedMcp =
+		options.allowedToolNames?.length && !options.allowedToolNames.some((name) => name.startsWith("mcp__"));
+	const toolDefinitions = baseToolDefinitions.filter(
+		({ name }) =>
+			!isExcludedTool?.(name) &&
+			(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
+	);
+	const sessionRef: { current?: AgentSession } = {};
+	const openDurable = (sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model: initialModel,
+			cwd: tempDir,
+			toolDefinitions,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
+			prepareStreamOptions: (streamOptions) => ({
+				...streamOptions,
+				onResponse: async (response) => {
+					const runner = extensionRunnerRef.current;
+					if (!runner?.hasHandlers("after_provider_response")) return;
+					await runner.emit({
+						type: "after_provider_response",
+						status: response.status,
+						headers: response.headers,
+					});
+				},
+			}),
+			storage: options.durableStorageDirectory ? undefined : sessionMemoryStorage(sessionManager, sessionId),
+			storageDirectory: options.durableStorageDirectory && join(options.durableStorageDirectory, sessionId),
+			transcript:
+				options.durableStorageDirectory && sessionManager.hasDurableTranscript() ? { kind: "linked" } : undefined,
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
+
+	const session = createDurableAgentSession(
+		{
+			sessionManager,
+			settingsManager,
+			cwd: tempDir,
+			modelRuntime,
+			resourceLoader,
+			baseToolsOverride: toolMap,
+			initialActiveToolNames: options.initialActiveToolNames,
+			usesDefaultTools: options.initialActiveToolNames === undefined,
+			allowedToolNames: options.allowedToolNames,
+			excludedToolNames: options.excludedToolNames,
+			extensionRunnerRef,
+			durable,
+			durableReopen: { initialId, open: openDurable },
+		},
+		// Standalone summary requests still use the compat provider's resolved auth and mocked stream.
+		streamSimple,
+	);
+	sessionRef.current = session;
+	await session.flushDurableConfig();
 
 	const events: AgentSessionEvent[] = [];
 	session.subscribe((event) => {
@@ -262,6 +310,16 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		setResponses: fauxProvider.setResponses,
 		appendResponses: fauxProvider.appendResponses,
 		getPendingResponseCount: fauxProvider.getPendingResponseCount,
+		async seedMessages(messages) {
+			for (const message of messages) {
+				const submission = await durable.conversation.submit(
+					{ type: "write", entry: { kind: "test.fixture-message", model: [message] } },
+					BACKGROUND_CONTEXT,
+				);
+				const receipt = await submission.wait(BACKGROUND_CONTEXT);
+				if (receipt.status !== "done") throw new Error(`Could not seed history: ${receipt.reason}`);
+			}
+		},
 		events,
 		eventsOfType<T extends AgentSessionEvent["type"]>(type: T) {
 			return events.filter((event): event is Extract<AgentSessionEvent, { type: T }> => event.type === type);

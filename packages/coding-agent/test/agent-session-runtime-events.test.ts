@@ -249,7 +249,8 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		events.length = 0;
 
 		await runtimeHost.session.prompt("hello");
-		const userMessage = runtimeHost.session.getUserMessagesForForking()[0];
+		await runtimeHost.session.waitForIdle();
+		const userMessage = (await runtimeHost.session.getUserMessagesForForking())[0]!;
 		const previousSessionFile = runtimeHost.session.sessionFile;
 
 		const successResult = await runtimeHost.fork(userMessage.entryId);
@@ -264,8 +265,10 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 
 		events.length = 0;
 		cancelNextFork = true;
+		const current = runtimeHost.session;
 		const cancelResult = await runtimeHost.fork(userMessage.entryId);
 		expect(cancelResult).toEqual({ cancelled: true });
+		expect(runtimeHost.session).toBe(current);
 		expect(events).toEqual([{ type: "session_before_fork", entryId: userMessage.entryId, position: "before" }]);
 
 		events.length = 0;
@@ -273,5 +276,13 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		const cancelAtResult = await runtimeHost.fork("missing-entry", { position: "at" });
 		expect(cancelAtResult).toEqual({ cancelled: true });
 		expect(events).toEqual([{ type: "session_before_fork", entryId: "missing-entry", position: "at" }]);
+		const legacyId = current.sessionManager.getLeafId()!;
+		await expect(runtimeHost.fork(legacyId, { position: "at" })).rejects.toThrow(
+			`Invalid entry ID for forking: ${legacyId}`,
+		);
+		await current.prompt("after cancellation");
+		await current.waitForIdle();
+		expect(runtimeHost.session).toBe(current);
+		expect(await current.getLastAssistantText()).toBe("two");
 	});
 });

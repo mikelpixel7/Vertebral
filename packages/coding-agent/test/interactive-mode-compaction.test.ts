@@ -238,7 +238,7 @@ describe("InteractiveMode compaction events", () => {
 	});
 
 	// Regression test for #9340.
-	test("routes interactive response aborts through AgentSession", () => {
+	test("routes interactive response aborts through AgentSession", async () => {
 		const abort = vi.fn(async () => {});
 		const ui = {
 			clearAllQueues: () => ({ steering: [], followUp: [] }),
@@ -248,9 +248,9 @@ describe("InteractiveMode compaction events", () => {
 		const restoreQueuedMessagesToEditor = Reflect.get(InteractiveMode.prototype, "restoreQueuedMessagesToEditor") as (
 			this: typeof ui,
 			options?: { abort?: boolean },
-		) => number;
+		) => Promise<number>;
 
-		restoreQueuedMessagesToEditor.call(ui, { abort: true });
+		await restoreQueuedMessagesToEditor.call(ui, { abort: true });
 
 		expect(abort).toHaveBeenCalledOnce();
 	});

@@ -1,14 +1,11 @@
 import { Buffer } from "node:buffer";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { convertToLlm } from "../../src/core/messages.ts";
 import type { BashOperations } from "../../src/core/tools/bash.ts";
 import { createHarness, type Harness } from "./harness.ts";
-
-function getEntryTypes(harness: Harness): string[] {
-	return harness.sessionManager.getEntries().map((entry) => entry.type);
-}
 
 interface ControlledBashInvocation {
 	signal: AbortSignal | undefined;
@@ -41,7 +38,8 @@ describe("AgentSession bash and persistence characterization", () => {
 		const harness = await createHarness();
 		harnesses.push(harness);
 
-		harness.session.recordBashResult("echo hi", {
+		const legacyAppend = vi.spyOn(harness.sessionManager, "appendMessage");
+		await harness.session.recordBashResult("echo hi", {
 			output: "hi",
 			exitCode: 0,
 			cancelled: false,
@@ -49,8 +47,22 @@ describe("AgentSession bash and persistence characterization", () => {
 		});
 
 		expect(harness.session.hasPendingBashMessages).toBe(false);
-		expect(harness.session.messages[harness.session.messages.length - 1]?.role).toBe("bashExecution");
-		expect(getEntryTypes(harness)).toContain("message");
+		const result = harness.session.messages.at(-1);
+		expect(result).toMatchObject({ role: "bashExecution", command: "echo hi", output: "hi" });
+		const projected = convertToLlm([result!]);
+		expect(await harness.session.getMessages()).toEqual(projected);
+		let request: TranscriptContext | undefined;
+		harness.setResponses([
+			(context) => {
+				request = context;
+				return fauxAssistantMessage("seen");
+			},
+		]);
+		await harness.session.prompt("read the idle result");
+		await harness.session.waitForIdle();
+		expect(request?.messages).toEqual((await harness.session.getMessages()).slice(0, -1));
+		expect(request?.messages).toContainEqual(projected[0]);
+		expect(legacyAppend).not.toHaveBeenCalled();
 	});
 
 	it("defers bash results while streaming and flushes them before the next prompt", async () => {
@@ -73,10 +85,15 @@ describe("AgentSession bash and persistence characterization", () => {
 		};
 		const harness = await createHarness({ tools: [waitTool] });
 		harnesses.push(harness);
+		const legacyAppend = vi.spyOn(harness.sessionManager, "appendMessage");
+		let nextRequest: TranscriptContext | undefined;
 		harness.setResponses([
 			fauxAssistantMessage([fauxToolCall("wait", {})], { stopReason: "toolUse" }),
 			fauxAssistantMessage("done"),
-			fauxAssistantMessage("after flush"),
+			(context) => {
+				nextRequest = context;
+				return fauxAssistantMessage("after flush");
+			},
 		]);
 
 		const sawToolStart = new Promise<void>((resolve) => {
@@ -102,15 +119,21 @@ describe("AgentSession bash and persistence characterization", () => {
 
 		releaseToolExecution?.();
 		await firstPrompt;
+		await harness.session.waitForIdle();
 
 		expect(harness.session.hasPendingBashMessages).toBe(false);
 		expect(harness.session.messages.some((message) => message.role === "bashExecution")).toBe(true);
 
 		await harness.session.prompt("next turn");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.hasPendingBashMessages).toBe(false);
-		expect(harness.session.messages.some((message) => message.role === "bashExecution")).toBe(true);
-		expect(getEntryTypes(harness).filter((type) => type === "message").length).toBeGreaterThan(0);
+		const bashMessages = harness.session.messages.filter((message) => message.role === "bashExecution");
+		expect(bashMessages).toHaveLength(1);
+		const durable = await harness.session.getMessages();
+		expect(nextRequest?.messages).toEqual(durable.slice(0, -1));
+		expect(nextRequest?.messages).toContainEqual(convertToLlm(bashMessages)[0]);
+		expect(legacyAppend).not.toHaveBeenCalled();
 	});
 
 	it("executes bash commands and records the result", async () => {
@@ -221,8 +244,9 @@ describe("AgentSession bash and persistence characterization", () => {
 			details: { a: 1 },
 		});
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
-		const entries = harness.sessionManager.getEntries();
+		const { entries } = await harness.session.getSessionEntries();
 		// The prompt is declared by the first request, after the queued custom message.
 		expect(entries.map((entry) => entry.type)).toEqual([
 			"custom_message",
@@ -252,7 +276,7 @@ describe("AgentSession bash and persistence characterization", () => {
 			}
 		});
 
-		harness.session.recordBashResult("echo hi", {
+		await harness.session.recordBashResult("echo hi", {
 			output: "hi",
 			exitCode: 0,
 			cancelled: false,
@@ -281,7 +305,8 @@ describe("AgentSession bash and persistence characterization", () => {
 		await harness.session.abort();
 		await promptPromise;
 
-		const lastEntry = harness.sessionManager.getEntries()[harness.sessionManager.getEntries().length - 1];
+		const { entries } = await harness.session.getSessionEntries();
+		const lastEntry = entries[entries.length - 1];
 		expect(lastEntry?.type).toBe("message");
 		if (lastEntry?.type === "message") {
 			expect(lastEntry.message.role).toBe("assistant");

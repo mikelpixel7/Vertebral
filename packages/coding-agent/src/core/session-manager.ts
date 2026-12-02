@@ -11,6 +11,7 @@ import {
 	type UserMessage,
 	uuidv7,
 } from "@earendil-works/pi-ai";
+import type { ConversationId } from "@earendil-works/pi-durable";
 import { randomUUID } from "crypto";
 import {
 	appendFileSync,
@@ -21,6 +22,8 @@ import {
 	openSync,
 	readdirSync,
 	readSync,
+	renameSync,
+	rmSync,
 	type Stats,
 	statSync,
 	writeFileSync,
@@ -31,6 +34,7 @@ import { createInterface } from "readline";
 import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
+import { readDurableResumeInfo } from "./durable/resume-reader.ts";
 import {
 	type BashExecutionMessage,
 	type CustomMessage,
@@ -39,6 +43,7 @@ import {
 	createCustomMessage,
 } from "./messages.ts";
 export const CURRENT_SESSION_VERSION = 3;
+const DURABLE_TRANSCRIPT_LINK = "coding-agent.durable-transcript";
 
 export interface SessionHeader {
 	type: "session";
@@ -47,6 +52,14 @@ export interface SessionHeader {
 	timestamp: string;
 	cwd: string;
 	parentSession?: string;
+	durableLocation?: DurableLocation;
+}
+
+/** Index metadata only: the storage owner and this session's active/visited conversations. */
+export interface DurableLocation {
+	storageId: string;
+	active: ConversationId;
+	branches: readonly ConversationId[];
 }
 
 export interface NewSessionOptions {
@@ -814,6 +827,7 @@ async function buildSessionInfo(
 		const allMessages: string[] = [];
 		let name: string | undefined;
 		let lastActivityTime: number | undefined;
+		let durableTranscriptLinked = false;
 
 		// No signal for the stream: leaving the loop early stops readline from listening for the stream's
 		// errors, so a later abort would destroy it with an 'error' no listener handles (#11956). The loop
@@ -835,6 +849,14 @@ async function buildSessionInfo(
 				// Extract session name (use latest, including explicit clears)
 				if (entry.type === "session_info") {
 					name = entry.name?.trim() || undefined;
+				}
+				if (
+					header.durableLocation &&
+					entry.type === "custom" &&
+					entry.customType === DURABLE_TRANSCRIPT_LINK &&
+					entry.data === header.id
+				) {
+					durableTranscriptLinked = true;
 				}
 
 				if (entry.type !== "message") continue;
@@ -864,6 +886,17 @@ async function buildSessionInfo(
 		signal?.throwIfAborted();
 
 		if (!header) return null;
+
+		if (header.durableLocation && durableTranscriptLinked) {
+			const durableInfo = await readDurableResumeInfo(filePath, header.durableLocation, signal);
+			if (durableInfo) {
+				messageCount = durableInfo.messageCount;
+				firstMessage = durableInfo.firstMessage === "(no messages)" ? "" : durableInfo.firstMessage;
+				allMessages.length = 0;
+				if (durableInfo.allMessagesText) allMessages.push(durableInfo.allMessagesText);
+				lastActivityTime = durableInfo.lastActivityTime;
+			}
+		}
 
 		const cwd = typeof header.cwd === "string" ? header.cwd : "";
 		const parentSessionPath = header.parentSession;
@@ -1008,6 +1041,12 @@ export class SessionManager {
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	/** Notified after every appended usage entry, so a durable host can record the same spend in its ledger. */
+	private usageSink?: (entry: UsageEntry) => void;
+	/** Read-only projection of durable codemode custom entries; durable remains the transcript owner. */
+	private durableCodemodeEntriesProvider?: () => SessionEntry[];
+	/** Read-only projection of the active durable branch; durable remains the transcript owner. */
+	private durableSessionProjectionProvider?: () => { entries: SessionEntry[]; leafId: string | null } | undefined;
 
 	private constructor(
 		cwd: string,
@@ -1169,15 +1208,58 @@ export class SessionManager {
 		return this.sessionFile;
 	}
 
+	getDurableLocation(): DurableLocation | undefined {
+		return this.getHeader()?.durableLocation;
+	}
+
+	setDurableLocation(location: DurableLocation): void {
+		const header = this.getHeader()!;
+		const previous = header.durableLocation;
+		header.durableLocation = location;
+		try {
+			if (this.sessionFile && this.hasDurableTranscript()) {
+				// Replacing an existing pointer must not leave a torn index after a failed write.
+				const pending = `${this.sessionFile}.${randomUUID()}.tmp`;
+				try {
+					writeFileSync(pending, this.fileEntries.map((entry) => `${JSON.stringify(entry)}\n`).join(""), {
+						flag: "wx",
+					});
+					renameSync(pending, this.sessionFile);
+				} finally {
+					rmSync(pending, { force: true });
+				}
+			} else {
+				this.markDurableTranscript();
+			}
+		} catch (error) {
+			header.durableLocation = previous;
+			throw error;
+		}
+	}
+
+	/** A link belongs only to its original session, not any fork that copies its JSONL entries. */
+	hasDurableTranscript(): boolean {
+		return this.fileEntries.some(
+			(entry) =>
+				entry.type === "custom" && entry.customType === DURABLE_TRANSCRIPT_LINK && entry.data === this.sessionId,
+		);
+	}
+
+	/** Make a durable session discoverable without writing any transcript to the session index. */
+	markDurableTranscript(): void {
+		if (this.persist && !this.hasDurableTranscript()) this.appendCustomEntry(DURABLE_TRANSCRIPT_LINK, this.sessionId);
+	}
+
 	/**
-	 * A new session file is created only once the session contains a user or assistant message.
-	 * Setup entries alone (model, thinking level, system prompt) stay in memory so opening and
-	 * closing pi without chatting leaves no file behind. Starting at the user message (not the
-	 * first assistant reply) keeps the prompt on disk if the first turn never completes (#10000).
+	 * Setup entries alone stay in memory. Persist from the first legacy chat message or from the link
+	 * written after the first durable chat message commits, without waiting for the assistant (#10000).
 	 */
 	private _hasConversation(): boolean {
-		return this.fileEntries.some(
-			(e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"),
+		return (
+			this.hasDurableTranscript() ||
+			this.fileEntries.some(
+				(e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"),
+			)
 		);
 	}
 
@@ -1262,6 +1344,23 @@ export class SessionManager {
 		return entry.id;
 	}
 
+	/** Install the observer that mirrors appended usage entries into the durable ledger. */
+	setUsageSink(sink: ((entry: UsageEntry) => void) | undefined): void {
+		this.usageSink = sink;
+	}
+
+	/** Project durable codemode custom entries into branch reads without writing the legacy transcript. */
+	setDurableCodemodeEntriesProvider(provider: (() => SessionEntry[]) | undefined): void {
+		this.durableCodemodeEntriesProvider = provider;
+	}
+
+	/** Project the active durable branch into synchronous context reads without writing the legacy transcript. */
+	setDurableSessionProjectionProvider(
+		provider: (() => { entries: SessionEntry[]; leafId: string | null } | undefined) | undefined,
+	): void {
+		this.durableSessionProjectionProvider = provider;
+	}
+
 	/** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
 	appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry {
 		const entry: UsageEntry = {
@@ -1276,6 +1375,7 @@ export class SessionManager {
 			...(note ? { note } : {}),
 		};
 		this._appendEntry(entry);
+		this.usageSink?.(entry);
 		return entry;
 	}
 
@@ -1497,6 +1597,9 @@ export class SessionManager {
 			current = current.parentId ? this.byId.get(current.parentId) : undefined;
 		}
 		path.reverse();
+		if (fromId === undefined && this.durableCodemodeEntriesProvider) {
+			return [...path, ...this.durableCodemodeEntriesProvider()];
+		}
 		return path;
 	}
 
@@ -1517,7 +1620,10 @@ export class SessionManager {
 	}
 
 	buildSessionContext(): SessionContext {
-		const { messages, thinkingLevel, model } = this.buildSessionProjection();
+		const durable = this.durableSessionProjectionProvider?.();
+		const { messages, thinkingLevel, model } = durable
+			? buildSessionProjection(durable.entries, durable.leafId)
+			: this.buildSessionProjection();
 		return { messages, thinkingLevel, model };
 	}
 

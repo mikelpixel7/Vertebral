@@ -1,21 +1,27 @@
-import { Agent } from "@earendil-works/pi-agent-core";
-import {
-	type AssistantMessage,
-	getModel,
-	streamSimple,
-	type ToolResultMessage,
-	type Usage,
-} from "@earendil-works/pi-ai/compat";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { copyJson } from "@earendil-works/chord/json";
+import type { AssistantMessage, Message, ToolResultMessage, Usage } from "@earendil-works/pi-ai/compat";
+import { CompactionEntry, type EntryId, UsageDoc } from "@earendil-works/pi-durable";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { CUSTOM_ENTRY_KIND } from "../src/core/durable/events.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
+import {
+	COMPACTION_SUMMARY_PREFIX,
+	COMPACTION_SUMMARY_SUFFIX,
+	convertToLlm,
+	createBranchSummaryMessage,
+} from "../src/core/messages.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
-import { getUsageCostBreakdown } from "../src/core/usage-totals.ts";
+import { combineUsage, getUsageCostBreakdown } from "../src/core/usage-totals.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
+import { fauxModel } from "./test-harness.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
-const model = getModel("anthropic", "claude-sonnet-4-5")!;
+const model = { ...fauxModel, provider: "anthropic", contextWindow: 200_000, reasoning: true };
 
 function createUsage(totalTokens: number): Usage {
 	return {
@@ -68,67 +74,106 @@ function createToolResultMessage(usage: Usage): ToolResultMessage {
 }
 
 async function createSession() {
+	const cwd = process.cwd();
 	const settingsManager = SettingsManager.inMemory();
-	const sessionManager = SessionManager.inMemory();
-	const authStorage = AuthStorage.inMemory();
-	await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
-	const session = new AgentSession({
-		agent: new Agent({
-			getApiKey: () => "test-key",
-			streamFn: streamSimple,
-			initialState: {
-				model,
-				systemPrompt: "You are a helpful assistant.",
-				tools: [],
-				thinkingLevel: "high",
-			},
-		}),
+	const sessionManager = SessionManager.inMemory(cwd);
+	const modelRuntime = getModelRuntime(await createInMemoryModelRegistry(AuthStorage.inMemory()));
+	const durable = await openDurableHost({
+		cwd,
+		model,
+		modelRuntime,
+		settingsManager,
+		thinkingLevel: "high",
+		codemode: false,
+		storage: new MemoryStorage(),
+	});
+	if (!durable) throw new Error("expected durable stats host");
+	const session = createDurableAgentSession({
+		durable,
 		sessionManager,
 		settingsManager,
-		cwd: process.cwd(),
-		modelRuntime: getModelRuntime(await createInMemoryModelRegistry(authStorage)),
+		cwd,
+		modelRuntime,
 		resourceLoader: createTestResourceLoader(),
 	});
-
-	return { session, sessionManager };
-}
-
-function syncAgentMessages(session: AgentSession, sessionManager: SessionManager): void {
-	session.agent.state.messages = sessionManager.buildSessionContext().messages;
+	const conversation = durable.conversation;
+	return {
+		session,
+		sessionManager,
+		// Seed the native entry and its accounting together, as durable does for a completed response.
+		appendMessage(message: Message) {
+			return conversation.commit(async (tx) => {
+				const entry = await tx.appendEntry(conversation.id, {
+					kind: `pi.fixture.${message.role}`,
+					model: [message],
+				});
+				if ((message.role === "assistant" || message.role === "toolResult") && message.usage) {
+					const bucket = message.role === "assistant" ? "models" : "tools";
+					const key = message.role === "assistant" ? `${message.provider}/${message.model}` : message.toolName;
+					const totals = (await tx.doc(UsageDoc, conversation.id))[bucket];
+					const previous = totals[key];
+					const usage = message.usage;
+					totals[key] = previous ? combineUsage(previous, usage) : usage;
+				}
+				return entry.id;
+			}, BACKGROUND_CONTEXT);
+		},
+		appendCompaction(firstKept: EntryId, usage?: Usage) {
+			return conversation.commit(async (tx) => {
+				await tx.appendEntry(conversation.id, {
+					kind: CompactionEntry.kind,
+					data: { reason: "manual" },
+					head: firstKept,
+					model: [createUserMessage(`${COMPACTION_SUMMARY_PREFIX}summary${COMPACTION_SUMMARY_SUFFIX}`, 0)],
+				});
+				if (usage) (await tx.doc(UsageDoc, conversation.id)).models[`${model.provider}/${model.id}`] = usage;
+			}, BACKGROUND_CONTEXT);
+		},
+		appendBranchSummary(usage: Usage) {
+			return conversation.commit(async (tx) => {
+				const message = createBranchSummaryMessage("summary", "other-branch", new Date(0).toISOString());
+				await tx.appendEntry(conversation.id, {
+					kind: CUSTOM_ENTRY_KIND,
+					data: copyJson(message, { omitUndefinedProperties: true }),
+					model: convertToLlm([message]),
+				});
+				(await tx.doc(UsageDoc, conversation.id)).tools["coding-agent.session_before_tree"] = usage;
+			}, BACKGROUND_CONTEXT);
+		},
+	};
 }
 
 describe("AgentSession.getSessionStats", () => {
 	it("exposes the current context usage alongside token totals", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage } = await createSession();
 
 		try {
-			sessionManager.appendMessage(createUserMessage("hello", 1));
-			sessionManager.appendMessage(createAssistantMessage("hi", 200, 2));
-			syncAgentMessages(session, sessionManager);
+			await appendMessage(createUserMessage("hello", 1));
+			await appendMessage(createAssistantMessage("hi", 200, 2));
 
-			const stats = session.getSessionStats();
-			expect(stats.contextUsage).toEqual(session.getContextUsage());
+			const stats = await session.getSessionStats();
+			expect(stats.contextUsage).toEqual(await session.getContextUsage());
 			expect(stats.contextUsage?.tokens).toBe(200);
 			expect(stats.contextUsage?.contextWindow).toBe(model.contextWindow);
 			expect(stats.contextUsage?.percent).toBe((200 / model.contextWindow) * 100);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
 	it("reports unknown current context usage immediately after compaction", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage, appendCompaction } = await createSession();
 
 		try {
-			sessionManager.appendMessage(createUserMessage("first", 1));
-			sessionManager.appendMessage(createAssistantMessage("response1", 180_000, 2));
-			const keptUserId = sessionManager.appendMessage(createUserMessage("second", 3));
-			sessionManager.appendMessage(createAssistantMessage("response2", 195_000, 4));
-			sessionManager.appendCompaction("summary", keptUserId, 195_000);
-			sessionManager.appendMessage(createUserMessage("third", 5));
-			syncAgentMessages(session, sessionManager);
+			await appendMessage(createUserMessage("first", 1));
+			await appendMessage(createAssistantMessage("response1", 180_000, 2));
+			const keptUserId = await appendMessage(createUserMessage("second", 3));
+			await appendMessage(createAssistantMessage("response2", 195_000, 4));
+			await appendCompaction(keptUserId);
+			await appendMessage(createUserMessage("third", 5));
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			// Totals cover ALL entries, including history compacted away (180k + 195k).
 			expect(stats.tokens.input).toBe(375_000);
 			expect(stats.contextUsage).toBeDefined();
@@ -136,23 +181,23 @@ describe("AgentSession.getSessionStats", () => {
 			expect(stats.contextUsage?.percent).toBeNull();
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
 	it("uses post-compaction usage for current context instead of stale kept usage", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage, appendCompaction } = await createSession();
 
 		try {
-			sessionManager.appendMessage(createUserMessage("first", 1));
-			sessionManager.appendMessage(createAssistantMessage("response1", 180_000, 2));
-			const keptUserId = sessionManager.appendMessage(createUserMessage("second", 3));
-			sessionManager.appendMessage(createAssistantMessage("response2", 195_000, 4));
-			sessionManager.appendCompaction("summary", keptUserId, 195_000);
-			sessionManager.appendMessage(createUserMessage("third", 5));
-			sessionManager.appendMessage(createAssistantMessage("response3", 25_000, 6));
-			syncAgentMessages(session, sessionManager);
+			await appendMessage(createUserMessage("first", 1));
+			await appendMessage(createAssistantMessage("response1", 180_000, 2));
+			const keptUserId = await appendMessage(createUserMessage("second", 3));
+			await appendMessage(createAssistantMessage("response2", 195_000, 4));
+			await appendCompaction(keptUserId);
+			await appendMessage(createUserMessage("third", 5));
+			await appendMessage(createAssistantMessage("response3", 25_000, 6));
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			// Totals cover ALL entries, including history compacted away (180k + 195k + 25k).
 			expect(stats.tokens.input).toBe(400_000);
 			expect(stats.contextUsage).toBeDefined();
@@ -160,14 +205,15 @@ describe("AgentSession.getSessionStats", () => {
 			expect(stats.contextUsage?.percent).toBe((25_000 / model.contextWindow) * 100);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
 	it("includes branch summary usage in session totals", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendBranchSummary } = await createSession();
 
 		try {
-			sessionManager.branchWithSummary(null, "summary", undefined, false, {
+			await appendBranchSummary({
 				input: 10,
 				output: 20,
 				cacheRead: 30,
@@ -175,22 +221,22 @@ describe("AgentSession.getSessionStats", () => {
 				totalTokens: 100,
 				cost: { input: 0.1, output: 0.2, cacheRead: 0.3, cacheWrite: 0.4, total: 1 },
 			});
-			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
 	it("includes compaction usage in session totals", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage, appendCompaction } = await createSession();
 
 		try {
-			const firstKeptEntryId = sessionManager.appendMessage(createUserMessage("hello", 1));
-			sessionManager.appendCompaction("summary", firstKeptEntryId, 100, undefined, false, {
+			const firstKeptEntryId = await appendMessage(createUserMessage("hello", 1));
+			await appendCompaction(firstKeptEntryId, {
 				input: 10,
 				output: 20,
 				cacheRead: 30,
@@ -198,13 +244,13 @@ describe("AgentSession.getSessionStats", () => {
 				totalTokens: 100,
 				cost: { input: 0.1, output: 0.2, cacheRead: 0.3, cacheWrite: 0.4, total: 1 },
 			});
-			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
@@ -229,23 +275,24 @@ describe("AgentSession.getSessionStats", () => {
 
 			const [entry] = sessionManager.getEntries();
 			expect(entry).toMatchObject({ type: "usage", kind: "cache_warm", note: "extension override" });
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 2, output: 1, cacheRead: 97, cacheWrite: 0, total: 100 });
 			expect(stats.totalMessages).toBe(0);
-			expect(sessionManager.buildSessionContext().messages).toEqual([]);
+			expect(await session.getMessages()).toEqual([]);
 			expect(getUsageCostBreakdown(sessionManager.getEntries())).toEqual([
 				{ key: `anthropic/${model.id}`, cost: 0.01, tokens: 100 },
 			]);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
 	it("includes tool result usage in session totals", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage } = await createSession();
 
 		try {
-			sessionManager.appendMessage(
+			await appendMessage(
 				createToolResultMessage({
 					input: 10,
 					output: 20,
@@ -255,13 +302,13 @@ describe("AgentSession.getSessionStats", () => {
 					cost: { input: 0.1, output: 0.2, cacheRead: 0.3, cacheWrite: 0.4, total: 1 },
 				}),
 			);
-			syncAgentMessages(session, sessionManager);
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.tokens).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, total: 100 });
 			expect(stats.cost).toBe(1);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 
@@ -291,26 +338,26 @@ describe("AgentSession.getSessionStats", () => {
 	});
 
 	it("ignores zero-usage messages when checking for post-compaction context usage", async () => {
-		const { session, sessionManager } = await createSession();
+		const { session, appendMessage, appendCompaction } = await createSession();
 
 		try {
-			sessionManager.appendMessage(createUserMessage("first", 1));
-			sessionManager.appendMessage(createAssistantMessage("response1", 180_000, 2));
-			const keptUserId = sessionManager.appendMessage(createUserMessage("second", 3));
-			sessionManager.appendMessage(createAssistantMessage("response2", 195_000, 4));
-			sessionManager.appendCompaction("summary", keptUserId, 195_000);
-			sessionManager.appendMessage(createUserMessage("third", 5));
-			sessionManager.appendMessage(createAssistantMessage("response3", 25_000, 6));
-			sessionManager.appendMessage(createUserMessage("continue", 7));
-			sessionManager.appendMessage(createAssistantMessage("partial", 0, 8));
-			syncAgentMessages(session, sessionManager);
+			await appendMessage(createUserMessage("first", 1));
+			await appendMessage(createAssistantMessage("response1", 180_000, 2));
+			const keptUserId = await appendMessage(createUserMessage("second", 3));
+			await appendMessage(createAssistantMessage("response2", 195_000, 4));
+			await appendCompaction(keptUserId);
+			await appendMessage(createUserMessage("third", 5));
+			await appendMessage(createAssistantMessage("response3", 25_000, 6));
+			await appendMessage(createUserMessage("continue", 7));
+			await appendMessage(createAssistantMessage("partial", 0, 8));
 
-			const stats = session.getSessionStats();
+			const stats = await session.getSessionStats();
 			expect(stats.contextUsage).toBeDefined();
 			expect(stats.contextUsage?.tokens).not.toBeNull();
 			expect(stats.contextUsage?.tokens ?? 0).toBeGreaterThan(25_000);
 		} finally {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 	});
 });

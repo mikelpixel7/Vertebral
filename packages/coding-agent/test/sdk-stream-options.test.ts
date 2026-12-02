@@ -139,6 +139,7 @@ describe("createAgentSession stream options", () => {
 				await stream.result();
 			} else {
 				await session.prompt("test");
+				await session.waitForIdle();
 			}
 			return capturedOptions;
 		} finally {
@@ -188,7 +189,9 @@ describe("createAgentSession stream options", () => {
 		const fixture = await createCacheWarmingSession();
 		try {
 			await fixture.session.prompt("test");
+			await fixture.session.waitForIdle();
 			expect(fixture.session.cacheWarmingStatus?.nextWarmAt).toBeGreaterThan(Date.now());
+			expect(fixture.session.cacheWarmingStatus?.decision?.phase).toBe("idle");
 
 			// Equivalent shallow copies remain current, but removing the request prefix does not.
 			fixture.session.agent.state.messages = [...fixture.session.agent.state.messages];

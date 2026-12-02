@@ -10,6 +10,8 @@ import type {
 	Model,
 	Models,
 	ModelThinkingLevel,
+	NestedToolCalls,
+	SystemMessage,
 	ThinkingBudgets,
 	Tool,
 	ToolCall,
@@ -93,10 +95,12 @@ export type SubmissionDraft = {
 			readonly whenBusy?: "steer" | "followUp" | "reject";
 			/**
 			 * `reject`: an idle conversation (no run) rejects the input with `ConversationIdle` and writes nothing, so the input
-			 * never starts a run of its own. With `whenBusy: "steer"` it steers the current run or is refused; a run that
+			 * never starts a run of its own. `queue`: an idle conversation queues the input in `pi.inbox` and does nothing else —
+			 * it places no entry and starts no run, so it waits for the next input, write, or continue that runs a boundary.
+			 * With `whenBusy: "steer"` either value steers the current run or is refused; a run that
 			 * answered and waits for its `afterRun` tasks is still busy, and such an input queues and starts the next run.
 			 */
-			readonly whenIdle?: "reject";
+			readonly whenIdle?: "reject" | "queue";
 			/**
 			 * What `Conversation.abort()` and abort cascades do with the input while it is queued: `withdraw` (default)
 			 * settles it `unanswered` with reason `aborted`; `keep` leaves it queued, as a failed run leaves its queue under
@@ -229,6 +233,8 @@ export type ToolExecutionResult<TDetails extends JsonValue = JsonValue> = {
 	readonly diagnostics?: readonly ToolDiagnostic[];
 	/** Spend of the execution itself, such as a model call; stored on the result and in `pi.usage.tools`. */
 	readonly usage?: Usage;
+	/** Calls this tool made to other tools; kept on the persisted tool-result message. */
+	readonly nestedCalls?: NestedToolCalls;
 	readonly control?: ToolControl;
 	/** A result is no park (`ToolPark`): only parks have a `kind`. */
 	readonly kind?: never;
@@ -378,25 +384,39 @@ export interface ToolExecutionApi<TDetails extends JsonValue = JsonValue, C exte
 	 *
 	 * Nested calls run as soon as they are made, whatever their `executionMode`; the caller decides what runs at once by
 	 * what it awaits. Cancelling `context` stops only the wait; the nested call runs on. When this call settles, nested
-	 * calls it left running are aborted first. A nested result's `usage` is already counted under its tool; a result
-	 * that passes it on counts it again. Rejects, instead of returning a result, once `execute()` has returned, when this
+	 * calls it left running are aborted first. A nested result's `usage` is counted under its tool, unless the call passes
+	 * `recordUsage: false`: a result that passes that usage on then counts it once, in the caller's result. Rejects,
+	 * instead of returning a result, once `execute()` has returned, when this
 	 * call is aborted, or when the Harness closes.
 	 *
 	 * Awaiting a nested call holds this call's invocation for as long as it takes, also while it is parked; a tool that
 	 * starts calls with `wait: false` and parks on their tasks (`{ kind: "wait", on }`) lets the Session go idle instead.
+	 *
+	 * `recordUsage: false` leaves this nested call's `usage` out of the conversation's `pi.usage`: a caller that passes the
+	 * nested result's usage on in its own result counts the spend once, there, instead of twice.
 	 */
 	executeTool(
 		name: string,
 		args: JsonObject,
 		context: Context,
-		options?: { readonly key?: string; readonly progress?: boolean; readonly wait?: true },
+		options?: {
+			readonly key?: string;
+			readonly progress?: boolean;
+			readonly recordUsage?: boolean;
+			readonly wait?: true;
+		},
 	): Promise<NestedToolExecutionResult>;
 	/** As above, but returns once the nested call is started or found, with a handle to its result. */
 	executeTool(
 		name: string,
 		args: JsonObject,
 		context: Context,
-		options: { readonly key?: string; readonly progress?: boolean; readonly wait: false },
+		options: {
+			readonly key?: string;
+			readonly progress?: boolean;
+			readonly recordUsage?: boolean;
+			readonly wait: false;
+		},
 	): Promise<NestedToolCall>;
 }
 
@@ -925,7 +945,8 @@ export interface Conversation {
 	 * Durably admit user input, a passive entry write, or a continue. A busy conversation, or one with queued items,
 	 * queues input and writes that affect model context in `pi.inbox`; `whenBusy: "reject"` rejects input with
 	 * `ConversationBusy` instead and writes nothing. An idle conversation rejects `whenIdle: "reject"` input with
-	 * `ConversationIdle` and writes nothing. A write of only `kind` and `data` (no `model`, `head`, or `edits`)
+	 * `ConversationIdle` and writes nothing, and queues `whenIdle: "queue"` input without placing it or starting a run.
+	 * A write of only `kind` and `data` (no `model`, `head`, or `edits`)
 	 * is appended at once, even mid-run, as it changes nothing the model sees. A continue starts a run on the context as
 	 * it is, after placing queued items; a busy conversation rejects it with `ConversationBusy`, as it never queues.
 	 */
@@ -1096,9 +1117,27 @@ export type HookResult<T> = T | undefined | Promise<T | undefined>;
 
 /** Hooks of the built-in generation task. */
 export interface GenerationHooks {
+	/** Resolve a request's physical model before checking its context window. The first result wins. */
+	resolveRequestModel?(
+		request: {
+			readonly model: Model<Api>;
+			readonly thinkingLevel: ModelThinkingLevel;
+			readonly messages: readonly Message[];
+			readonly attempt: number;
+		},
+		api: HookApi,
+		context: Context,
+	): HookResult<
+		| { readonly kind: "route"; readonly model: ModelRef; readonly thinkingLevel: ModelThinkingLevel }
+		| { readonly kind: "error"; readonly message: AssistantMessage }
+	>;
 	/** Before every request attempt, including recovery; the result is used for that request only. */
 	beforeRequest(
-		request: { readonly messages: readonly Message[] },
+		request: {
+			readonly messages: readonly Message[];
+			readonly head?: ContextView["head"];
+			readonly compacted?: TaskId<CompactionResult>;
+		},
 		api: HookApi,
 		context: Context,
 	): HookResult<{ readonly messages: readonly Message[] }>;
@@ -1112,8 +1151,29 @@ export interface GenerationHooks {
 		api: HookApi,
 		context: Context,
 	): HookResult<{ readonly payload: unknown }>;
-	/** Every terminal provider message, before classification. */
-	afterResponse(message: AssistantMessage, api: HookApi, context: Context): void | Promise<void>;
+	/**
+	 * Every terminal provider message, before classification. May optionally classify a response as overflow recovery,
+	 * or reject its tool calls (`rejectCalls`): the response's calls then form a tool round in which none runs, each
+	 * settling an error result that says it was not executed and why, and the run continues like after any round.
+	 */
+	afterResponse(
+		message: AssistantMessage,
+		api: HookApi,
+		context: Context,
+	): HookResult<
+		| {
+				readonly kind: "overflow";
+				/** Permit one overflow compaction after a threshold compaction in a queued multi-input run. */
+				readonly allowAfterCompaction?: true;
+				readonly omit?: { readonly kind: string };
+				readonly errorMessage?: string;
+		  }
+		| { readonly kind: "rejectCalls"; readonly reason: string }
+		// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing
+		| void
+	>;
+	/** Fallback assistant response for an aborted, unanswered turn that has no committed partial. The first result wins. */
+	abortResponse?(api: HookApi, context: Context): HookResult<AssistantMessage>;
 	/**
 	 * A final answer; the first result wins. Kind `continue` appends a user message and continues the run. `tasks` decide
 	 * whether the answer stands (spec suspendable §6): the answer is appended, the run's inputs stay open
@@ -1147,13 +1207,23 @@ export interface GenerationHooks {
 	 * they are terminal; then queued items are placed and the run ends (spec §8.3). A crash before they are created asks
 	 * again; once created, never again for this run.
 	 */
-	afterRun(run: RunSummary, api: HookApi, context: Context): HookResult<{ readonly tasks: readonly HookTask[] }>;
+	afterRun(
+		run: RunSummary,
+		api: HookApi,
+		context: Context,
+	): HookResult<{
+		readonly tasks: readonly HookTask[];
+		/** Request built-in maintenance compaction after a completed answer, without retrying it. */
+		readonly compaction?: Exclude<CompactionReason, "manual">;
+	}>;
 }
 
 /** How a run ended, for `afterRun` hooks. Read the run's history with `api.entries({ minEntryId: first, maxEntryId: last })`. */
 export type RunSummary = {
 	/** A final answer, or a tool round whose every call asked to `terminate`. */
 	readonly reason: "answer" | "terminate";
+	/** A compaction task this run waited for before its answer, if any. */
+	readonly compacted?: TaskId<CompactionResult>;
 	/**
 	 * The run's first entry (`LiveRun.first`): the first one the boundary that started it placed, for a continue the failed
 	 * run's it continues, otherwise its first tool-calling answer; the answer itself for a run that has none of these.
@@ -1221,6 +1291,8 @@ export interface ToolHooks {
 
 /** Hooks of the built-in compaction task. */
 export interface CompactionHooks {
+	/** Opt in to preserving the replayed system baseline in the new head. The first result wins. */
+	checkpointSystem?(view: ContextView, api: HookApi, context: Context): HookResult<SystemMessage>;
 	/**
 	 * After range selection, before summarizing; the first decision wins. `entries` are the active entries the summary
 	 * replaces, the head marker first, and `messages` their model context, the summarizer's source; `firstKept` is the
@@ -1236,5 +1308,14 @@ export interface CompactionHooks {
 		},
 		api: HookApi,
 		context: Context,
-	): HookResult<{ readonly kind: "decline" } | { readonly kind: "summary"; readonly summary: string }>;
+	): HookResult<
+		| { readonly kind: "decline" }
+		| {
+				readonly kind: "summary";
+				readonly summary: string;
+				readonly firstKept?: EntryId;
+				/** Model usage from a caller-supplied summarizer, committed with the summary. */
+				readonly modelUsage?: { readonly model: ModelRef; readonly usage: Usage };
+		  }
+	>;
 }

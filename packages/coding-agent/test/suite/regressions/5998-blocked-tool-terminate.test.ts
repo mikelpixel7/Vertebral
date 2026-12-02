@@ -42,6 +42,7 @@ describe("#5998 blocked tool termination", () => {
 		]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(harness.getPendingResponseCount()).toBe(1);
 		expect(getAssistantTexts(harness)).not.toContain("should not run");

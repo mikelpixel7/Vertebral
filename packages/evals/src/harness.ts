@@ -187,7 +187,7 @@ async function enterToolSandbox(root: string, identity: SandboxIdentity | undefi
 	}
 }
 
-function toTranscriptEvents(messages: AgentSession["messages"]): TranscriptEvent[] {
+function toTranscriptEvents(messages: readonly AgentSession["messages"][number][]): TranscriptEvent[] {
 	const events: TranscriptEvent[] = [];
 	for (const message of messages) {
 		if (message.role === "user") {
@@ -237,9 +237,10 @@ async function seedWorkspace(workspace: string, files: Readonly<Record<string, s
 
 async function promptAgent(session: AgentSession, input: string, signal: AbortSignal | undefined): Promise<string> {
 	signal?.throwIfAborted();
-	const previousMessageCount = session.messages.length;
+	const previousMessageCount = (await session.getMessages()).length;
 	await session.prompt(input);
-	const assistant = session.messages
+	await session.waitForIdle();
+	const assistant = (await session.getMessages())
 		.slice(previousMessageCount)
 		.reverse()
 		.find((message) => message.role === "assistant");
@@ -249,7 +250,7 @@ async function promptAgent(session: AgentSession, input: string, signal: AbortSi
 			assistant.errorMessage ?? `Agent run ended with unexpected stop reason: ${assistant.stopReason}.`,
 		);
 	}
-	const output = session.getLastAssistantText();
+	const output = await session.getLastAssistantText();
 	if (!output && assistant.stopReason === "stop") throw new Error("Agent run produced no assistant text.");
 	return output ?? "";
 }
@@ -387,14 +388,15 @@ async function runPiCodingAgent<TOutput extends JsonValue>(
 		}
 		// A forced prompt is not recorded in the transcript, so use the one the transform
 		// extension sent; otherwise the replayed transcript prompt is what the provider received.
-		const systemPrompt = forcedSystemPrompt ?? getCurrentSystemPrompt(session.messages);
-		const stats = session.getSessionStats();
+		const messages = await session.getMessages();
+		const systemPrompt = forcedSystemPrompt ?? getCurrentSystemPrompt(messages);
+		const stats = await session.getSessionStats();
 		const hasPricing = [model.cost, ...(model.cost.tiers ?? [])].some(
 			({ input: inputCost, output: outputCost, cacheRead, cacheWrite }) =>
 				inputCost > 0 || outputCost > 0 || cacheRead > 0 || cacheWrite > 0,
 		);
 		runDiagnostics = {
-			events: toTranscriptEvents(session.messages),
+			events: toTranscriptEvents(messages),
 			metadata: { systemPromptSha256: createHash("sha256").update(systemPrompt).digest("hex") },
 			usage: {
 				provider: model.provider,

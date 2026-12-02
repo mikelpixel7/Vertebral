@@ -46,12 +46,13 @@ describe("issue #12119 /copy after an aborted or failed turn", () => {
 		]);
 
 		await harness.session.prompt("first question");
+		await harness.session.waitForIdle();
 		const run = harness.session.prompt("run the blocking tool");
 		await toolStarted;
 		await harness.session.abort();
 		await run;
 
-		expect(harness.session.getLastAssistantText()).toBe("Here is the answer.");
+		expect(await harness.session.getLastAssistantText()).toBe("Here is the answer.");
 	});
 
 	it("returns the previous answer after a provider error", async () => {
@@ -62,9 +63,11 @@ describe("issue #12119 /copy after an aborted or failed turn", () => {
 		]);
 
 		await harness.session.prompt("first question");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second question");
+		await harness.session.waitForIdle();
 
-		expect(harness.session.getLastAssistantText()).toBe("Here is the answer.");
+		expect(await harness.session.getLastAssistantText()).toBe("Here is the answer.");
 	});
 
 	it("keeps a reply that ended normally without text as the last reply", async () => {
@@ -72,8 +75,10 @@ describe("issue #12119 /copy after an aborted or failed turn", () => {
 		harness.setResponses([fauxAssistantMessage("Here is the answer."), fauxAssistantMessage([])]);
 
 		await harness.session.prompt("first question");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second question");
+		await harness.session.waitForIdle();
 
-		expect(harness.session.getLastAssistantText()).toBeUndefined();
+		expect(await harness.session.getLastAssistantText()).toBeUndefined();
 	});
 });

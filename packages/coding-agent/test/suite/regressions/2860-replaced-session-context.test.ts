@@ -105,7 +105,7 @@ describe("regression #2860: replaced session callbacks", () => {
 			const session = runtime.session;
 			await session.bindExtensions({
 				commandContextActions: {
-					waitForIdle: () => session.agent.waitForIdle(),
+					waitForIdle: () => session.waitForIdle(),
 					newSession: async (options) => runtime.newSession(options),
 					fork: async (entryId, options) => {
 						const result = await runtime.fork(entryId, options);
@@ -195,6 +195,7 @@ describe("regression #2860: replaced session callbacks", () => {
 		expect(events).toEqual(["start:1"]);
 
 		await runtime.session.prompt("/repro");
+		await runtime.session.waitForIdle();
 
 		expect(events).toEqual(["start:1", "shutdown:1", "start:2", "with:1"]);
 		expect(replacementSessionFile).toBeDefined();
@@ -231,7 +232,9 @@ describe("regression #2860: replaced session callbacks", () => {
 		);
 
 		await runtime.session.prompt("seed");
+		await runtime.session.waitForIdle();
 		await runtime.session.prompt("/fork-it");
+		await runtime.session.waitForIdle();
 
 		expect(
 			runtime.session.messages
@@ -259,14 +262,17 @@ describe("regression #2860: replaced session callbacks", () => {
 		);
 
 		await runtime.session.prompt("root");
+		await runtime.session.waitForIdle();
 		const originalSessionPath = runtime.session.sessionFile;
 		const newSessionResult = await runtime.newSession();
 		expect(newSessionResult.cancelled).toBe(false);
 		await runtime.session.prompt("target");
+		await runtime.session.waitForIdle();
 		targetSessionPath = runtime.session.sessionFile!;
 		await runtime.switchSession(originalSessionPath!);
 
 		await runtime.session.prompt("/switch-it");
+		await runtime.session.waitForIdle();
 
 		expect(runtime.session.sessionFile).toBe(targetSessionPath);
 		expect(

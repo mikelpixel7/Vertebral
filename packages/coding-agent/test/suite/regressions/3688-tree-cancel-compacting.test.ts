@@ -1,6 +1,6 @@
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { assistantMsg, userMsg } from "../../utilities.ts";
-import { createHarness, type Harness } from "../harness.ts";
+import { createHarness, type Harness, seedTwoTurns } from "../harness.ts";
 
 describe("issue #3688 tree cancellation compaction state", () => {
 	const harnesses: Harness[] = [];
@@ -21,16 +21,15 @@ describe("issue #3688 tree cancellation compaction state", () => {
 		});
 		harnesses.push(harness);
 
-		const targetId = harness.sessionManager.appendMessage(userMsg("first"));
-		harness.sessionManager.appendMessage(assistantMsg("reply"));
-		const currentLeafId = harness.sessionManager.appendMessage(userMsg("second"));
+		harness.setResponses([fauxAssistantMessage("reply"), fauxAssistantMessage("second reply")]);
+		const { firstUserId: targetId, leafId: currentLeafId } = await seedTwoTurns(harness.session, "first", "second");
 
-		expect(harness.sessionManager.getLeafId()).toBe(currentLeafId);
+		expect(await harness.session.getSessionLeafId()).toBe(currentLeafId);
 
 		const result = await harness.session.navigateTree(targetId, { summarize: false });
 
 		expect(result).toEqual({ cancelled: true });
 		expect(harness.session.isCompacting).toBe(false);
-		expect(harness.sessionManager.getLeafId()).toBe(currentLeafId);
+		expect(await harness.session.getSessionLeafId()).toBe(currentLeafId);
 	});
 });

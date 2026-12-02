@@ -36,7 +36,6 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	let exitCode = 0;
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
-	let unsubscribeBackpressure: (() => void) | undefined;
 	let disposing: Promise<void> | undefined;
 	// SIGTERM/SIGHUP received so far. Only a repeated signal forces exit during disposal.
 	let signalCount = 0;
@@ -46,7 +45,6 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	const disposeRuntime = (): Promise<void> => {
 		disposing ??= (async () => {
 			unsubscribe?.();
-			unsubscribeBackpressure?.();
 			await runtimeHost.dispose();
 		})();
 		return disposing;
@@ -81,18 +79,11 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		session = runtimeHost.session;
 		// Subscribe before binding so events emitted by session_start handlers (e.g. appended entries) reach the JSON output.
 		unsubscribe?.();
-		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
-			if (mode === "json") {
+			if (mode === "json" && event.type !== "conversation_update") {
 				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
 			}
 		});
-		unsubscribeBackpressure =
-			mode === "json"
-				? session.agent.subscribe(async () => {
-						await waitForRawStdoutBackpressure();
-					})
-				: undefined;
 		await session.bindExtensions({
 			mode: mode === "json" ? "json" : "print",
 			commandContextActions: {
@@ -136,17 +127,24 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 
 		if (initialMessage) {
 			await session.prompt(initialMessage, { images: initialImages });
+			await session.waitForIdle();
+			await waitForRawStdoutBackpressure();
 		}
 
 		for (const message of messages) {
 			await session.prompt(message);
+			await session.waitForIdle();
+			await waitForRawStdoutBackpressure();
 		}
 
 		if (mode === "text") {
-			const state = session.state;
-			const lastMessage = state.messages[state.messages.length - 1];
+			const lastMessage = (await session.getMessages()).at(-1);
+			const failure = session.runFailure;
 
-			if (lastMessage?.role === "assistant") {
+			if (failure) {
+				console.error(failure.detail ?? `Request failed: ${failure.reason}`);
+				exitCode = 1;
+			} else if (lastMessage?.role === "assistant") {
 				const assistantMsg = lastMessage as AssistantMessage;
 				if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
 					console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);

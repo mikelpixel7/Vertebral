@@ -6,34 +6,35 @@ import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent } from "@earendil-works/pi-agent-core";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import {
 	type AssistantMessage,
 	createAssistantMessageEventStream,
-	getModel,
 	type ImageContent,
 	type TextContent,
 } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
+import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
+import type { ExtensionRunner } from "../src/core/extensions/index.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
-import {
-	type BuildSystemPromptOptions,
-	type NormalizedBuildSystemPromptOptions,
-	normalizeBuildSystemPromptOptions,
-} from "../src/core/system-prompt.ts";
+import { createToolDefinitionFromAgentTool } from "../src/core/tools/tool-definition-wrapper.ts";
+import { fauxModel } from "./test-harness.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
+import { createDurableSession } from "./utilities/durable-session.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
 
 function createAssistantMessage(text: string): AssistantMessage {
 	return {
 		role: "assistant",
 		content: [{ type: "text", text }],
-		api: "anthropic-messages",
-		provider: "anthropic",
-		model: "mock",
+		api: fauxModel.api,
+		provider: fauxModel.provider,
+		model: fauxModel.id,
 		usage: {
 			input: 0,
 			output: 0,
@@ -61,59 +62,24 @@ describe("AgentSession concurrent prompt guard", () => {
 		delete (globalThis as typeof globalThis & { testCommandRuns?: unknown }).testCommandRuns;
 		if (session) {
 			session.dispose();
+			await session.waitForDisposed();
 		}
 		if (tempDir && existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true });
 		}
 	});
 
-	async function createSession() {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		let abortSignal: AbortSignal | undefined;
-
-		// Use a stream function that responds to abort
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [],
+	async function createStreamingSession() {
+		const target = await createDurableSession({ tools: [], codemode: false });
+		const gate = Promise.withResolvers<void>();
+		target.faux.setResponses([
+			async () => {
+				await gate.promise;
+				return fauxAssistantMessage("First answer");
 			},
-			streamFn: (_model, _context, options) => {
-				abortSignal = options?.signal;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					stream.push({ type: "start", partial: createAssistantMessage("") });
-					const checkAbort = () => {
-						if (abortSignal?.aborted) {
-							stream.push({ type: "error", reason: "aborted", error: createAssistantMessage("Aborted") });
-						} else {
-							setTimeout(checkAbort, 5);
-						}
-					};
-					checkAbort();
-				});
-				return stream;
-			},
-		});
-
-		const sessionManager = SessionManager.inMemory();
-		const settingsManager = SettingsManager.create(tempDir, tempDir);
-		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
-		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		// Set a runtime API key so validation passes
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
-
-		session = new AgentSession({
-			agent,
-			sessionManager,
-			settingsManager,
-			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
-			resourceLoader: createTestResourceLoader(),
-		});
-
-		return session;
+			fauxAssistantMessage("Queued answer"),
+		]);
+		return { ...target, release: gate.resolve };
 	}
 
 	// A fixed sleep is not enough under full-suite load; wait until the first prompt is streaming.
@@ -125,116 +91,143 @@ describe("AgentSession concurrent prompt guard", () => {
 		}
 	}
 
+	// Keep the original baseline name; the 2a ruling explicitly replaces its old assertion.
 	it("should throw when prompt() called while streaming", async () => {
-		await createSession();
-
-		// Start first prompt (don't await, it will block until abort)
-		const firstPrompt = session.prompt("First message");
-
-		await waitForStreaming();
-
-		// Verify we're streaming
-		expect(session.isStreaming).toBe(true);
-
-		// Second prompt should reject
-		await expect(session.prompt("Second message")).rejects.toThrow(
-			"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
-		);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {}); // Ignore abort error
+		const target = await createDurableSession({ tools: [], codemode: false });
+		const first = Promise.withResolvers<void>();
+		let turns = 0;
+		let turnsBeforeFollowUp: number | undefined;
+		target.session.subscribe((event) => {
+			if (event.type === "turn_end") turns++;
+		});
+		target.faux.setResponses([
+			async () => {
+				await first.promise;
+				return fauxAssistantMessage("First answer");
+			},
+			() => {
+				turnsBeforeFollowUp = turns;
+				return fauxAssistantMessage("Second answer");
+			},
+		]);
+		try {
+			expect(await target.session.prompt("First message")).toBe("started");
+			expect(target.session.isStreaming).toBe(true);
+			// A bare prompt during a run is a caller error: it must say so rather than leave the answer in the wrong turn.
+			await expect(target.session.prompt("Second message")).rejects.toThrow(
+				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+			);
+			expect(target.session.isStreaming).toBe(true);
+			expect(target.session.getFollowUpMessages()).toEqual([]);
+			expect(await target.session.prompt("Second message", { streamingBehavior: "followUp" })).toBe("queued");
+			expect(target.session.isStreaming).toBe(true);
+			expect(target.session.getSteeringMessages()).not.toContain("Second message");
+			expect(target.session.getFollowUpMessages()).toEqual(["Second message"]);
+			first.resolve();
+			await target.session.waitForIdle();
+			expect(turnsBeforeFollowUp).toBe(1);
+			expect(turns).toBe(turnsBeforeFollowUp! + 1);
+			expect(await target.session.getMessages()).toContainEqual(
+				expect.objectContaining({ role: "user", content: [{ type: "text", text: "Second message" }] }),
+			);
+		} finally {
+			first.resolve();
+			await target.dispose();
+		}
 	});
 
 	it("should allow steer() while streaming", async () => {
-		await createSession();
-
-		// Start first prompt
-		const firstPrompt = session.prompt("First message");
-		await waitForStreaming();
-
-		// steer should work while streaming
-		await expect(session.steer("Steering message")).resolves.toBe("queued");
-		expect(session.pendingMessageCount).toBe(1);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {});
+		const target = await createStreamingSession();
+		try {
+			await target.session.prompt("First message");
+			expect(target.session.isStreaming).toBe(true);
+			await expect(target.session.steer("Steering message")).resolves.toBe("queued");
+			expect(target.session.pendingMessageCount).toBe(1);
+		} finally {
+			target.release();
+			await target.session.abort();
+			await target.dispose();
+		}
 	});
 
 	it("should allow followUp() while streaming", async () => {
-		await createSession();
-
-		// Start first prompt
-		const firstPrompt = session.prompt("First message");
-		await waitForStreaming();
-
-		// followUp should work while streaming
-		await expect(session.followUp("Follow-up message")).resolves.toBe("queued");
-		expect(session.pendingMessageCount).toBe(1);
-
-		// Cleanup
-		await session.abort();
-		await firstPrompt.catch(() => {});
+		const target = await createStreamingSession();
+		try {
+			await target.session.prompt("First message");
+			expect(target.session.isStreaming).toBe(true);
+			await expect(target.session.followUp("Follow-up message")).resolves.toBe("queued");
+			expect(target.session.pendingMessageCount).toBe(1);
+		} finally {
+			target.release();
+			await target.session.abort();
+			await target.dispose();
+		}
 	});
 
 	it("should queue extension-origin steering messages while streaming", async () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		let abortSignal: AbortSignal | undefined;
+		const model = fauxModel;
 		let sawSteeringMessage = false;
 		let lastInputSource: string | undefined;
+		const initialResponse = Promise.withResolvers<void>();
+		const steeringDelivered = Promise.withResolvers<void>();
 		const queueEvents: Array<{ steering: readonly string[]; followUp: readonly string[] }> = [];
 
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [],
-			},
-			streamFn: (_model, context, options) => {
-				abortSignal = options?.signal;
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					const userTexts = context.messages
-						.filter((message) => message.role === "user")
-						.map((message) => {
-							if (typeof message.content === "string") {
-								return message.content;
-							}
-							return message.content
-								.filter((part): part is TextContent | ImageContent => typeof part === "object" && part !== null)
-								.filter((part): part is TextContent => part.type === "text")
-								.map((part) => part.text)
-								.join("\n");
-						});
-
-					if (userTexts.includes("Steer from extension")) {
-						sawSteeringMessage = true;
-						stream.push({ type: "start", partial: createAssistantMessage("") });
-						stream.push({ type: "done", reason: "stop", message: createAssistantMessage("Steered") });
-						return;
-					}
-
-					stream.push({ type: "start", partial: createAssistantMessage("") });
-					const checkAbort = () => {
-						if (abortSignal?.aborted) {
-							stream.push({ type: "error", reason: "aborted", error: createAssistantMessage("Aborted") });
-						} else {
-							setTimeout(checkAbort, 5);
+		const streamFn = (_model: unknown, context: { messages: Array<{ role: string; content: unknown }> }) => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				const userTexts = context.messages
+					.filter((message) => message.role === "user")
+					.map((message) => {
+						if (typeof message.content === "string") {
+							return message.content;
 						}
-					};
-					checkAbort();
+						return (message.content as unknown[])
+							.filter((part): part is TextContent | ImageContent => typeof part === "object" && part !== null)
+							.filter((part): part is TextContent => part.type === "text")
+							.map((part) => part.text)
+							.join("\n");
+					});
+
+				if (userTexts.includes("Steer from extension")) {
+					sawSteeringMessage = true;
+					steeringDelivered.resolve();
+					stream.push({ type: "start", partial: createAssistantMessage("") });
+					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("Steered") });
+					return;
+				}
+
+				stream.push({ type: "start", partial: createAssistantMessage("") });
+				initialResponse.promise.then(() => {
+					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("First answer") });
 				});
-				return stream;
-			},
-		});
+			});
+			return stream;
+		};
 
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 
 		const extensionsResult = await createTestExtensionsResult([
 			(pi) => {
@@ -247,13 +240,27 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		]);
 
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const extensionRunnerRef: { current?: ExtensionRunner } = {};
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: new MemoryStorage(),
+		});
+
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader({ extensionsResult }),
+			extensionRunnerRef,
+			durable,
 		});
 		session.subscribe((event) => {
 			if (event.type === "queue_update") {
@@ -261,7 +268,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			}
 		});
 
-		const firstPrompt = session.prompt("First message");
+		expect(await session.prompt("First message")).toBe("started");
 		await waitForStreaming();
 		expect(session.isStreaming).toBe(true);
 
@@ -282,59 +289,84 @@ describe("AgentSession concurrent prompt guard", () => {
 		expect(lastInputSource).toBe("extension");
 		expect(queueEvents.some((event) => event.steering.includes("Steer from extension"))).toBe(true);
 
-		await session.abort();
-		await firstPrompt.catch(() => {});
-
+		// Abort cancels queued input; let the current turn finish and await steering delivery first.
+		initialResponse.resolve();
+		await steeringDelivered.promise;
 		expect(sawSteeringMessage).toBe(true);
+		await session.waitForIdle();
+		await session.abort();
 	});
 
 	it("should allow prompt() after previous completes", async () => {
 		// Create session with a stream that completes immediately
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [],
-			},
-			streamFn: () => {
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					stream.push({ type: "start", partial: createAssistantMessage("") });
-					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("Done") });
-				});
-				return stream;
-			},
-		});
-
+		const model = fauxModel;
+		const streamFn = () => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				stream.push({ type: "start", partial: createAssistantMessage("") });
+				stream.push({ type: "done", reason: "stop", message: createAssistantMessage("Done") });
+			});
+			return stream;
+		};
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
+
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
+			modelRuntime,
 			resourceLoader: createTestResourceLoader(),
+			durable,
 		});
 
 		// First prompt completes
 		await session.prompt("First message");
+		await session.waitForIdle();
 
 		// Should not be streaming anymore
 		expect(session.isStreaming).toBe(false);
 
 		// Second prompt should work
-		await expect(session.prompt("Second message")).resolves.not.toThrow();
+		await expect(session.prompt("Second message")).resolves.toBe("started");
+		await session.waitForIdle();
 	});
 
 	it("should wait for queued agent events before emitting tool_call", async () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = fauxModel;
 		const tool = {
 			name: "dummy",
 			description: "Dummy tool",
@@ -352,49 +384,17 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		};
 
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [tool],
-			},
-			streamFn: async (_model, context) => {
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					const toolResultCount = context.messages.filter((message) => message.role === "toolResult").length;
-					if (toolResultCount > 0) {
-						const message: AssistantMessage = {
-							role: "assistant",
-							content: [{ type: "text", text: "done" }],
-							api: "anthropic-messages",
-							provider: "anthropic",
-							model: "mock",
-							usage: {
-								input: 1,
-								output: 1,
-								cacheRead: 0,
-								cacheWrite: 0,
-								totalTokens: 2,
-								cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-							},
-							stopReason: "stop",
-							timestamp: Date.now(),
-						};
-						stream.push({ type: "start", partial: { ...message, content: [] } });
-						stream.push({ type: "done", reason: "stop", message });
-						return;
-					}
-
+		const streamFn = (_model: unknown, context: { messages: Array<{ role: string }> }) => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				const toolResultCount = context.messages.filter((message) => message.role === "toolResult").length;
+				if (toolResultCount > 0) {
 					const message: AssistantMessage = {
 						role: "assistant",
-						content: [
-							{ type: "toolCall", id: "toolu_1", name: "dummy", arguments: { q: "x" } },
-							{ type: "toolCall", id: "toolu_2", name: "dummy", arguments: { q: "y" } },
-						],
-						api: "anthropic-messages",
-						provider: "anthropic",
-						model: "mock",
+						content: [{ type: "text", text: "done" }],
+						api: fauxModel.api,
+						provider: fauxModel.provider,
+						model: fauxModel.id,
 						usage: {
 							input: 1,
 							output: 1,
@@ -403,76 +403,97 @@ describe("AgentSession concurrent prompt guard", () => {
 							totalTokens: 2,
 							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 						},
-						stopReason: "toolUse",
+						stopReason: "stop",
 						timestamp: Date.now(),
 					};
-
 					stream.push({ type: "start", partial: { ...message, content: [] } });
-					stream.push({ type: "done", reason: "toolUse", message });
-				});
-				return stream;
-			},
-		});
+					stream.push({ type: "done", reason: "stop", message });
+					return;
+				}
+
+				const message: AssistantMessage = {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "toolu_1", name: "dummy", arguments: { q: "x" } },
+						{ type: "toolCall", id: "toolu_2", name: "dummy", arguments: { q: "y" } },
+					],
+					api: fauxModel.api,
+					provider: fauxModel.provider,
+					model: fauxModel.id,
+					usage: {
+						input: 1,
+						output: 1,
+						cacheRead: 0,
+						cacheWrite: 0,
+						totalTokens: 2,
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+					},
+					stopReason: "toolUse",
+					timestamp: Date.now(),
+				};
+
+				stream.push({ type: "start", partial: { ...message, content: [] } });
+				stream.push({ type: "done", reason: "toolUse", message });
+			});
+			return stream;
+		};
 
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 
-		session = new AgentSession({
-			agent,
-			sessionManager,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
 			settingsManager,
+			model,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
-			resourceLoader: createTestResourceLoader(),
-			baseToolsOverride: { dummy: tool },
+			toolDefinitions: [createToolDefinitionFromAgentTool(tool)],
+			codemode: false,
+			storage: new MemoryStorage(),
 		});
 
 		const snapshots: string[][] = [];
-		const sessionWithRunner = session as unknown as {
-			_extensionRunner?: {
-				hasHandlers: (eventType: string) => boolean;
-				emit: (event: { type: string; message?: { role?: string } }) => Promise<void>;
-				emitMessageEnd: (event: { type: string; message?: { role?: string } }) => Promise<undefined>;
-				emitToolCall: (event: { type: string; toolCallId: string }) => Promise<undefined>;
-				emitInput: (
-					text: string,
-					images: unknown,
-					source: "interactive" | "rpc" | "extension",
-					streamingBehavior?: "steer" | "followUp",
-				) => Promise<{ action: "continue" }>;
-				emitBeforeAgentStart: (
-					trigger: unknown,
-					systemPromptOptions: BuildSystemPromptOptions,
-				) => Promise<{ messages: []; systemPromptOptions: NormalizedBuildSystemPromptOptions }>;
-				invalidate: (message?: string) => void;
-			};
-		};
-		sessionWithRunner._extensionRunner = {
-			hasHandlers: (eventType) => eventType === "tool_call",
-			emit: async () => {},
-			emitMessageEnd: async () => undefined,
-			emitToolCall: async () => {
-				snapshots.push(
-					sessionManager
-						.getEntries()
-						.filter((entry) => entry.type === "message")
-						.map((entry) => entry.message.role),
-				);
-				return undefined;
+		const extensionsResult = await createTestExtensionsResult([
+			(pi) => {
+				pi.on("tool_call", async () => {
+					snapshots.push((await session.getMessages()).map((message) => message.role));
+				});
 			},
-			emitInput: async () => ({ action: "continue" }),
-			emitBeforeAgentStart: async (_trigger, systemPromptOptions) => ({
-				messages: [],
-				systemPromptOptions: normalizeBuildSystemPromptOptions(systemPromptOptions),
-			}),
-			invalidate: () => {},
-		};
+		]);
+		session = createDurableAgentSession({
+			sessionManager,
+			settingsManager,
+			cwd: tempDir,
+			modelRuntime,
+			resourceLoader: createTestResourceLoader({ extensionsResult }),
+			baseToolsOverride: { dummy: tool },
+			durable,
+		});
 
 		await session.prompt("hi");
-		await session.agent.waitForIdle();
+		await session.waitForIdle();
 
 		expect(snapshots).toEqual([
 			["system", "user", "assistant"],
@@ -481,7 +502,7 @@ describe("AgentSession concurrent prompt guard", () => {
 	});
 
 	it("should persist message_end events in order with slow extension handlers", async () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = fauxModel;
 		const tool = {
 			name: "dummy",
 			description: "Dummy tool",
@@ -499,50 +520,18 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		};
 
-		const agent = new Agent({
-			getApiKey: () => "test-key",
-			initialState: {
-				model,
-				systemPrompt: "Test",
-				tools: [tool],
-			},
-			streamFn: async (_model, context) => {
-				const stream = createAssistantMessageEventStream();
-				queueMicrotask(() => {
-					const hasToolResult = context.messages.some((message) => message.role === "toolResult");
+		const streamFn = (_model: unknown, context: { messages: Array<{ role: string }> }) => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				const hasToolResult = context.messages.some((message) => message.role === "toolResult");
 
-					if (hasToolResult) {
-						const message: AssistantMessage = {
-							role: "assistant",
-							content: [{ type: "text", text: "done" }],
-							api: "anthropic-messages",
-							provider: "anthropic",
-							model: "mock",
-							usage: {
-								input: 1,
-								output: 1,
-								cacheRead: 0,
-								cacheWrite: 0,
-								totalTokens: 2,
-								cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-							},
-							stopReason: "stop",
-							timestamp: Date.now(),
-						};
-						stream.push({ type: "start", partial: { ...message, content: [] } });
-						stream.push({ type: "done", reason: "stop", message });
-						return;
-					}
-
+				if (hasToolResult) {
 					const message: AssistantMessage = {
 						role: "assistant",
-						content: [
-							{ type: "text", text: "calling tool" },
-							{ type: "toolCall", id: "toolu_1", name: "dummy", arguments: { q: "x" } },
-						],
-						api: "anthropic-messages",
-						provider: "anthropic",
-						model: "mock",
+						content: [{ type: "text", text: "done" }],
+						api: fauxModel.api,
+						provider: fauxModel.provider,
+						model: fauxModel.id,
 						usage: {
 							input: 1,
 							output: 1,
@@ -551,79 +540,104 @@ describe("AgentSession concurrent prompt guard", () => {
 							totalTokens: 2,
 							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 						},
-						stopReason: "toolUse",
+						stopReason: "stop",
 						timestamp: Date.now(),
 					};
-
 					stream.push({ type: "start", partial: { ...message, content: [] } });
-					stream.push({ type: "done", reason: "toolUse", message });
-				});
-				return stream;
-			},
-		});
+					stream.push({ type: "done", reason: "stop", message });
+					return;
+				}
+
+				const message: AssistantMessage = {
+					role: "assistant",
+					content: [
+						{ type: "text", text: "calling tool" },
+						{ type: "toolCall", id: "toolu_1", name: "dummy", arguments: { q: "x" } },
+					],
+					api: fauxModel.api,
+					provider: fauxModel.provider,
+					model: fauxModel.id,
+					usage: {
+						input: 1,
+						output: 1,
+						cacheRead: 0,
+						cacheWrite: 0,
+						totalTokens: 2,
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+					},
+					stopReason: "toolUse",
+					timestamp: Date.now(),
+				};
+
+				stream.push({ type: "start", partial: { ...message, content: [] } });
+				stream.push({ type: "done", reason: "toolUse", message });
+			});
+			return stream;
+		};
 
 		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
+		modelRegistry.registerProvider(model.provider, {
+			baseUrl: model.baseUrl,
+			apiKey: "test-key",
+			api: model.api,
+			streamSimple: streamFn,
+			models: [
+				{
+					id: model.id,
+					name: model.name,
+					api: model.api,
+					reasoning: model.reasoning,
+					input: model.input,
+					cost: model.cost,
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					baseUrl: model.baseUrl,
+				},
+			],
+		});
 
-		session = new AgentSession({
-			agent,
+		const modelRuntime = getModelRuntime(modelRegistry);
+		const durable = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [createToolDefinitionFromAgentTool(tool)],
+			codemode: false,
+			storage: new MemoryStorage(),
+		});
+
+		const extensionsResult = await createTestExtensionsResult([
+			(pi) => {
+				pi.on("message_end", async (event) => {
+					if (event.message.role === "assistant") await new Promise((resolve) => setTimeout(resolve, 40));
+				});
+			},
+		]);
+		session = createDurableAgentSession({
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(modelRegistry),
-			resourceLoader: createTestResourceLoader(),
+			modelRuntime,
+			resourceLoader: createTestResourceLoader({ extensionsResult }),
 			baseToolsOverride: { dummy: tool },
+			durable,
 		});
 
-		const sessionWithRunner = session as unknown as {
-			_extensionRunner?: {
-				hasHandlers: (eventType: string) => boolean;
-				emit: (event: { type: string; message?: { role?: string } }) => Promise<void>;
-				emitMessageEnd: (event: { type: string; message?: { role?: string } }) => Promise<undefined>;
-				emitInput: (
-					text: string,
-					images: unknown,
-					source: "interactive" | "rpc" | "extension",
-					streamingBehavior?: "steer" | "followUp",
-				) => Promise<{ action: "continue" }>;
-				emitBeforeAgentStart: (
-					trigger: unknown,
-					systemPromptOptions: BuildSystemPromptOptions,
-				) => Promise<{ messages: []; systemPromptOptions: NormalizedBuildSystemPromptOptions }>;
-				invalidate: (message?: string) => void;
-			};
-		};
-		sessionWithRunner._extensionRunner = {
-			hasHandlers: () => false,
-			emit: async () => {},
-			emitMessageEnd: async (event) => {
-				if (event.type === "message_end" && event.message?.role === "assistant") {
-					await new Promise((resolve) => setTimeout(resolve, 40));
-				}
-				return undefined;
-			},
-			emitInput: async () => ({ action: "continue" }),
-			emitBeforeAgentStart: async (_trigger, systemPromptOptions) => ({
-				messages: [],
-				systemPromptOptions: normalizeBuildSystemPromptOptions(systemPromptOptions),
-			}),
-			invalidate: () => {},
-		};
-
 		await session.prompt("hi");
-		await session.agent.waitForIdle();
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await session.waitForIdle();
 
-		const messageEntries = sessionManager.getEntries().filter((entry) => entry.type === "message");
+		const messageEntries = (await session.getSessionEntries()).entries.filter((entry) => entry.type === "message");
+		// Durable persists the unchanged system prompt once; the legacy loop redeclared it on the second turn.
 		expect(messageEntries.map((entry) => entry.message.role)).toEqual([
 			"system",
 			"user",
 			"assistant",
 			"toolResult",
-			"system",
 			"assistant",
 		]);
 	});

@@ -37,7 +37,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { ownedSlice } from "@earendil-works/chord/delta";
 import { copyJson, type JsonValue } from "@earendil-works/chord/json";
-import type { TextContent } from "@earendil-works/pi-ai";
+import type { TextContent, Usage } from "@earendil-works/pi-ai";
 import { toCodemodeIdentifier } from "@earendil-works/pi-codemode/declarations";
 import type {
 	CodemodeHostCall,
@@ -61,6 +61,7 @@ import type {
 	ToolExecutionResult,
 	ToolRegistration,
 } from "../harness/types.ts";
+import { addUsage } from "../harness/usage.ts";
 import { rankDocuments } from "../search.ts";
 import type { JsonObject } from "../types.ts";
 import {
@@ -86,9 +87,12 @@ import { DEFAULT_MAX_OUTPUT_TOKENS, formatResult, type OutputFile } from "./outp
  * Version of everything in this module that turns stored results into what a script sees: result mapping, globals,
  * start data. Bump it when that changes, so a call started before an upgrade is not replayed by different code.
  */
-export const CODEMODE_MODULE_VERSION = 2;
+export const CODEMODE_MODULE_VERSION = 3;
 
 export const CODEMODE_TOOL_NAME = "codemode";
+
+/** Custom entry type holding one script's `store()` writes. */
+export const CODEMODE_STORE_ENTRY_TYPE = "codemode-store";
 
 /** One tool as the script sees it: `tools.<jsName>`. */
 /**
@@ -109,10 +113,16 @@ type Start = {
 	deadline?: number;
 	tools: DeclaredTool[];
 	/**
-	 * The namespaces the selected extensions declare (`Extension.namespace`), with their tools, as `describeNamespace()`
-	 * and `searchTools()` see them; a namespace without tools yet is listed too.
+	 * The namespaces the selected extensions declare (`Extension.namespace`), with their tools and any other names they
+	 * answer to, as `describeNamespace()` and `searchTools()` see them; a namespace without tools yet is listed too.
 	 */
-	namespaces: { name: string; description?: string; instructions?: string; tools: string[] }[];
+	namespaces: {
+		name: string;
+		description?: string;
+		instructions?: string;
+		aliases?: string[];
+		tools: string[];
+	}[];
 	globals: { name: string; spread: boolean }[];
 	/** `max_output_tokens` of the script's options line, or the default. */
 	maxOutputTokens: number;
@@ -178,8 +188,8 @@ export const CodemodeStoreDoc = defineDoc<{ values: Record<string, JsonValue> }>
 
 /** One tool call a script made, as the code mode call's details show it. */
 export type CodemodeNestedCall = {
-	/** The VM's number for the call; its nested call ID is `<callId>/c<id>`. */
-	id: number;
+	/** The VM call ID, or a parent-scoped ID when the host opts into the coding-agent details shape. */
+	id: number | string;
 	name: string;
 	/** Compact JSON of the arguments, cut for display. */
 	args: string;
@@ -187,6 +197,8 @@ export type CodemodeNestedCall = {
 	durationMs?: number;
 	/** Error text, cut for display. */
 	error?: string;
+	/** Cost in USD of a model call that reported usage. */
+	cost?: number;
 };
 
 /**
@@ -228,8 +240,18 @@ export type CodemodeToolOptions = {
 	readonly inlineBudget?: number;
 	/** Give scripts `models.*`: the model catalog, classifiers, and image generation. Default true. */
 	readonly models?: boolean;
+	/**
+	 * Other names a namespace answers to, such as an MCP server's own name next to its script identifier. `describeNamespace()`
+	 * and `searchTools({ namespace })` find the namespace by any of them. Read when a script starts, so namespaces that
+	 * connect later are found.
+	 */
+	readonly aliasesOf?: (namespace: string) => readonly string[] | undefined;
 	/** @internal Host functions scripts call as globals. */
 	readonly globals?: readonly CodemodeGlobal[];
+	/** Use the coding-agent's parent-scoped details IDs and model-call fields. */
+	readonly parentScopedDetails?: boolean;
+	/** Aggregate model-call usage onto the codemode result instead of the internal tool ledger. */
+	readonly aggregateModelUsage?: boolean;
 };
 
 /** Outputs bounded by the script's own token budget; the Harness's limits only stop a runaway. */
@@ -358,6 +380,12 @@ class CodemodeCall {
 	private readonly modelWaiters: (() => void)[] = [];
 	/** Images `models.generateImages()` returned, to notice a script that never shows them. */
 	private generatedImages = 0;
+	/**
+	 * Usage of the script's tool calls, passed on in its result. A nested tool call is made with `recordUsage: false`, so the
+	 * spend enters `pi.usage` once, on this call, as it did before the durable path where nested results never became
+	 * transcript entries. Model calls (`pi.codemode.*`) keep counting under their own tool, as the Harness records them.
+	 */
+	private usage: Usage | undefined;
 	/** The script's tool calls for `details`, by VM call ID. */
 	private readonly rows = new Map<number, CodemodeNestedCall>();
 	/** Only the first few truncated calls in call order, even if they finish (or replay) in another order. */
@@ -377,7 +405,13 @@ class CodemodeCall {
 	}
 
 	async execute(source: string): Promise<ToolExecutionResult> {
-		const { code, options: sourceOptions } = parseCodemodeSource(source);
+		let code: string;
+		let sourceOptions: ReturnType<typeof parseCodemodeSource>["options"];
+		try {
+			({ code, options: sourceOptions } = parseCodemodeSource(source));
+		} catch (error) {
+			return errorResult(errorMessage(error));
+		}
 		const { api, context } = this;
 		const agent = await api.agent(context);
 		const tools: DeclaredTool[] = agent.callable.map((tool) => ({
@@ -395,14 +429,18 @@ class CodemodeCall {
 			...(this.options.globals ?? []).map((global) => ({ name: global.name, spread: global.spread === true })),
 		];
 		const toolNamespaces = namespacesOf(agent.extensions);
-		const namespaces: Start["namespaces"] = declaredNamespaces(agent.extensions).map((namespace) => ({
-			name: namespace.name,
-			description: namespace.description,
-			...(namespace.instructions === undefined ? {} : { instructions: namespace.instructions }),
-			tools: callable
-				.filter((tool) => toolNamespaces.get(tool.name)?.name === namespace.name)
-				.map((tool) => tool.name),
-		}));
+		const namespaces: Start["namespaces"] = declaredNamespaces(agent.extensions).map((namespace) => {
+			const aliases = this.options.aliasesOf?.(namespace.name);
+			return {
+				name: namespace.name,
+				description: namespace.description,
+				...(namespace.instructions === undefined ? {} : { instructions: namespace.instructions }),
+				...(aliases === undefined || aliases.length === 0 ? {} : { aliases: [...aliases] }),
+				tools: callable
+					.filter((tool) => toolNamespaces.get(tool.name)?.name === namespace.name)
+					.map((tool) => tool.name),
+			};
+		});
 		const now = api.now();
 		const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
 		type Found =
@@ -521,7 +559,11 @@ class CodemodeCall {
 
 	/** Store an outcome the call decided, and end the VM if it runs; returns the outcome. */
 	private async decide(decided: ToolExecutionResult): Promise<ToolExecutionResult> {
-		const result = { ...decided, details: this.details() as unknown as JsonValue };
+		const result = {
+			...decided,
+			...(this.usage === undefined ? {} : { usage: this.usage }),
+			details: this.details() as unknown as JsonValue,
+		};
 		await this.api.commit(async (tx) => {
 			const run = await tx.doc(CodemodeRunDoc, this.api.taskId);
 			run.result ??= copyJson(result as unknown as JsonValue, { omitUndefinedProperties: true }) as JsonObject;
@@ -577,6 +619,7 @@ class CodemodeCall {
 		const tool: ToolExecutionResult = {
 			output: formatted.content,
 			isError: !result.ok,
+			...(this.usage === undefined ? {} : { usage: this.usage }),
 			...(diagnostics.length > 0 ? { diagnostics } : {}),
 			details: {
 				...details,
@@ -592,6 +635,10 @@ class CodemodeCall {
 				const store = await tx.doc(CodemodeStoreDoc, this.api.conversationId);
 				for (const key of writes.delete) delete store.values[key];
 				for (const [key, value] of Object.entries(writes.set)) store.values[key] = value as JsonValue;
+				await tx.appendEntry(this.api.conversationId, {
+					kind: CODEMODE_STORE_ENTRY_TYPE,
+					data: copyJson(writes as unknown as JsonValue),
+				});
 			}
 			return tool;
 		}, this.context);
@@ -662,7 +709,7 @@ class CodemodeCall {
 	private onCall(made: CodemodeHostCall): void {
 		if (this.stopped) return;
 		const call = asToolCall(made);
-		if (call.target === "tool") this.started(call);
+		if (call.target === "tool" && !call.name.startsWith(CODEMODE_INTERNAL_PREFIX)) this.started(call);
 		this.issued = Math.max(this.issued, call.id);
 		const index = this.replaying ? (this.replayIndex.get(call.id) ?? -1) : -1;
 		if (index === -1) {
@@ -851,17 +898,36 @@ class CodemodeCall {
 		}
 		let result: NestedToolExecutionResult;
 		try {
-			result = await this.api.executeTool(call.name, args, this.context, { key: `c${call.id}` });
+			result = await this.api.executeTool(call.name, args, this.context, {
+				key: `c${call.id}`,
+				recordUsage: model ? !this.options.aggregateModelUsage : false,
+			});
 		} finally {
 			if (model) this.releaseModelSlot();
 		}
+		if (!model || this.options.aggregateModelUsage) this.addNestedUsage(result.usage);
 		if (call.name === GENERATE_IMAGES_TOOL) this.generatedImages += countImages(result.structuredOutput);
 		const structured = this.start.tools.find((tool) => tool.name === call.name)?.structured === true;
 		// A structured tool's preview may be cut even though its value for scripts is complete.
 		if (!structured && result.diagnostics.length > 0 && !this.stopped) this.noteTruncation(call, result.diagnostics);
 		const outcome = outcomeOf(call.name, structured, result);
+		if (model && result.structuredOutput !== undefined) this.started(call);
 		this.finishRow(call.id, outcome, result);
 		return outcome;
+	}
+
+	/** Add a nested tool call's usage to the result's, so the script's spend is counted once. */
+	private addNestedUsage(usage: Usage | undefined): void {
+		if (usage === undefined) return;
+		this.usage ??= {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		};
+		addUsage(this.usage, usage);
 	}
 
 	/** The script made a tool call: its row appears, running, also while it waits to launch. */
@@ -871,7 +937,16 @@ class CodemodeCall {
 		const name = call.name.startsWith(CODEMODE_INTERNAL_PREFIX)
 			? call.name.slice(CODEMODE_INTERNAL_PREFIX.length)
 			: call.name;
-		this.rows.set(call.id, { id: call.id, name, args: cut(args, ARGS_PREVIEW_CHARS), status: "running" });
+		const rowArgs =
+			this.options.parentScopedDetails && call.name.startsWith(CODEMODE_INTERNAL_PREFIX)
+				? modelCallArgs(call.args)
+				: args;
+		this.rows.set(call.id, {
+			id: this.options.parentScopedDetails ? `${this.api.callId}/${call.id}` : call.id,
+			name,
+			args: cut(rowArgs, ARGS_PREVIEW_CHARS),
+			status: "running",
+		});
 	}
 
 	/** A tool call ended: its row gets its status, duration, and error. */
@@ -882,7 +957,18 @@ class CodemodeCall {
 		row.status = result.isError ? "error" : "ok";
 		if (result.durationMs !== undefined) row.durationMs = result.durationMs;
 		const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
-		const error = !outcome.ok ? outcome.message : errors.map((diagnostic) => diagnostic.message).join("\n");
+		const providerError =
+			typeof result.structuredOutput === "object" &&
+			result.structuredOutput !== null &&
+			!Array.isArray(result.structuredOutput) &&
+			typeof (result.structuredOutput as { errorMessage?: unknown }).errorMessage === "string"
+				? (result.structuredOutput as { errorMessage: string }).errorMessage
+				: "";
+		const error = !outcome.ok
+			? outcome.message
+			: errors.map((diagnostic) => diagnostic.message).join("\n") || providerError;
+		if (this.options.parentScopedDetails && result.usage?.cost.total !== undefined)
+			row.cost = result.usage.cost.total;
 		if (result.isError && error !== "") row.error = cut(error, ERROR_PREVIEW_CHARS);
 	}
 
@@ -904,9 +990,9 @@ class CodemodeCall {
 
 	/** The rows in call order; calls still running when the script ended were cancelled. */
 	private details(): CodemodeToolDetails {
-		const calls = [...this.rows.values()]
-			.sort((a, b) => a.id - b.id)
-			.map((row) => (row.status === "running" ? { ...row, status: "cancelled" as const } : row));
+		const calls = [...this.rows.entries()]
+			.sort(([a], [b]) => a - b)
+			.map(([, row]) => (row.status === "running" ? { ...row, status: "cancelled" as const } : row));
 		return { calls };
 	}
 
@@ -949,7 +1035,9 @@ class CodemodeCall {
 		const tools = this.start.tools.filter((tool) => tool.hidden !== true);
 		const namespaceOfTool = (name: string) => namespaces.find((namespace) => namespace.tools.includes(name));
 		const matchesNamespace = (namespace: Start["namespaces"][number], query: string) =>
-			namespace.name === query || toCodemodeIdentifier(namespace.name) === toCodemodeIdentifier(query);
+			[namespace.name, ...(namespace.aliases ?? [])].some(
+				(name) => name === query || toCodemodeIdentifier(name) === toCodemodeIdentifier(query),
+			);
 		if (call.name === "describeTool") {
 			const [name] = args;
 			if (typeof name !== "string") throw new Error("describeTool() expects a tool name");
@@ -1042,14 +1130,31 @@ class CodemodeCall {
 function asToolCall(call: CodemodeHostCall): CodemodeHostCall {
 	const tool = call.target === "global" ? MODEL_CALLS[call.name] : undefined;
 	if (tool === undefined) return call;
-	const [model, context] = Array.isArray(call.args) ? call.args : [];
-	return { id: call.id, target: "tool", name: tool, args: { model: model ?? null, context: context ?? null } };
+	const [model, context, options] = Array.isArray(call.args) ? call.args : [];
+	return {
+		id: call.id,
+		target: "tool",
+		name: tool,
+		args: {
+			model: model ?? null,
+			context: context ?? null,
+			...(options === undefined ? {} : { options }),
+		},
+	};
 }
 
 /** Image blocks in a `models.generateImages()` result. */
 function countImages(value: unknown): number {
 	const output = typeof value === "object" && value !== null ? (value as { output?: unknown }).output : undefined;
 	return Array.isArray(output) ? output.filter((item) => (item as { type?: unknown })?.type === "image").length : 0;
+}
+
+function modelCallArgs(args: unknown): string {
+	if (typeof args !== "object" || args === null || Array.isArray(args)) return "";
+	const model = (args as { model?: unknown }).model;
+	if (typeof model !== "object" || model === null || Array.isArray(model)) return "";
+	const { provider, id } = model as { provider?: unknown; id?: unknown };
+	return typeof provider === "string" && typeof id === "string" ? `${provider}/${id}` : "";
 }
 
 function describe(call: CodemodeHostCall): string {

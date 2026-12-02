@@ -6,6 +6,7 @@
 {
 	"extends": "../../../tsconfig.json",
 	"compilerOptions": {
+		"lib": ["ES2024", "DOM"],
 		"paths": {
 			"@earendil-works/chord": [
 				"../../../packages/chord/src/index.ts"

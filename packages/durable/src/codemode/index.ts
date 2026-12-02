@@ -1,5 +1,6 @@
 export {
 	CODEMODE_MODULE_VERSION,
+	CODEMODE_STORE_ENTRY_TYPE,
 	CODEMODE_TOOL_NAME,
 	type CodemodeGlobal,
 	type CodemodeNestedCall,

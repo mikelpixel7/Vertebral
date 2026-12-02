@@ -90,13 +90,16 @@ describe("strict built-in tools", () => {
 					for (const name of strictToolNames) {
 						expect(session.getToolDefinition(name)?.constrainedSampling).toBe(false);
 					}
-					for (const tool of session.agent.state.tools) {
+					for (const tool of session.state.tools) {
 						expect(tool.constrainedSampling).toBe(false);
 					}
 					if (activeTools.includes("read")) {
 						writeFileSync(join(cwd, "sample.txt"), "still works");
-						const read = session.agent.state.tools.find((tool) => tool.name === "read")!;
-						const result = await read.execute("read-test", { path: "sample.txt" });
+						const read = session.state.tools.find((tool) => tool.name === "read");
+						expect(read).toBeDefined();
+						const result = await wrapToolDefinition(session.getToolDefinition(read!.name)!).execute("read-test", {
+							path: "sample.txt",
+						});
 						expect(result.content).toEqual([{ type: "text", text: "still works" }]);
 					}
 				} finally {

@@ -6,7 +6,6 @@ import {
 	fauxToolCall,
 	getCurrentSystemPrompt,
 	getCurrentTools,
-	type Model,
 	type SimpleStreamOptions,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
@@ -97,6 +96,13 @@ function seedCompactableSession(harness: Harness): void {
 	harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
 }
 
+async function seedDurableCompactableSession(harness: Harness): Promise<void> {
+	harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
+	const assistant = createAssistant(harness, { stopReason: "stop", totalTokens: 100 });
+	assistant.content = [{ type: "text", text: "assistant response to compact" }];
+	await harness.seedMessages([{ role: "user", content: "message to compact", timestamp: Date.now() }, assistant]);
+}
+
 async function createAbortableCompactionHarness(): Promise<{
 	harness: Harness;
 	compactionStarted: Promise<void>;
@@ -118,7 +124,7 @@ async function createAbortableCompactionHarness(): Promise<{
 			},
 		],
 	});
-	seedCompactableSession(harness);
+	await seedDurableCompactableSession(harness);
 	return { harness, compactionStarted };
 }
 
@@ -161,11 +167,14 @@ describe("AgentSession compaction characterization", () => {
 		harnesses.push(harness);
 
 		await harness.session.prompt("one");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("two");
-		const statsBefore = harness.session.getSessionStats();
+		await harness.session.waitForIdle();
+		const statsBefore = await harness.session.getSessionStats();
 
 		const result = await harness.session.compact();
-		const compactionEntries = harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction");
+		const { entries } = await harness.session.getSessionEntries();
+		const compactionEntries = entries.filter((entry) => entry.type === "compaction");
 		const estimatedTokensAfter = harness.session.messages.reduce((sum, message) => sum + estimateTokens(message), 0);
 
 		expect(result.summary).toBe("summary from extension");
@@ -176,7 +185,7 @@ describe("AgentSession compaction characterization", () => {
 		if (compactionEntry?.type === "compaction") {
 			expect(compactionEntry.usage).toEqual(summaryUsage);
 		}
-		const statsAfter = harness.session.getSessionStats();
+		const statsAfter = await harness.session.getSessionStats();
 		expect(statsAfter.tokens.input).toBe(statsBefore.tokens.input + summaryUsage.input);
 		expect(statsAfter.tokens.output).toBe(statsBefore.tokens.output + summaryUsage.output);
 		expect(statsAfter.tokens.cacheRead).toBe(statsBefore.tokens.cacheRead + summaryUsage.cacheRead);
@@ -186,41 +195,83 @@ describe("AgentSession compaction characterization", () => {
 		expect(harness.session.messages[1]?.role).toBe("compactionSummary");
 	});
 
+	it("accounts for each committed extension compaction without a summarizer call", async () => {
+		const usage = createUsage(10);
+		const harness = await createHarness({
+			extensionFactories: [
+				(pi) => {
+					pi.on("session_before_compact", ({ preparation: { firstKeptEntryId, tokensBefore } }) => ({
+						compaction: { summary: "from hook", firstKeptEntryId, tokensBefore, usage },
+					}));
+				},
+			],
+		});
+		harnesses.push(harness);
+		for (let i = 0; i < 2; i++) {
+			await seedDurableCompactableSession(harness);
+			const before = harness.session.getUsageTotals();
+			await harness.session.compact();
+			expect(harness.session.getUsageTotals().input).toBe(before.input + usage.input);
+		}
+		const { entries } = await harness.session.getSessionEntries();
+		expect(entries.filter((entry) => entry.type === "compaction").map((entry) => entry.usage)).toEqual([
+			usage,
+			usage,
+		]);
+		expect(harness.faux.state.callCount).toBe(0);
+	});
+
 	it("checkpoints the replayed system state and folds summarized and retained system patches into it", async () => {
-		const harness = await createHarness();
+		let firstKeptEntryId = "";
+		const harness = await createHarness({
+			settings: { compaction: { keepRecentTokens: 1 } },
+			extensionFactories: [
+				(pi) => {
+					pi.on("session_before_compact", () => ({
+						compaction: { summary: "compacted", firstKeptEntryId, tokensBefore: 100 },
+					}));
+				},
+			],
+		});
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("declared")]);
 		await harness.session.prompt("declare the prompt");
+		await harness.session.waitForIdle();
 		const declared = harness.session.messages[0];
 		if (declared?.role !== "system") throw new Error("expected declared system message");
 
-		harness.sessionManager.appendMessage({
-			role: "system",
-			content: "summarized instruction",
-			sections: { early: "<early>1</early>" },
-			toolsRemoved: [{ name: "bash" }],
-			timestamp: Date.now(),
-		});
-		const firstKeptEntryId = harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: "kept before patch" }],
-			timestamp: Date.now(),
-		});
-		harness.sessionManager.appendMessage({
-			role: "system",
-			content: "retained instruction",
-			sections: { extra: "<extra>late</extra>" },
-			toolsRemoved: [{ name: "read" }],
-			timestamp: Date.now(),
-		});
-		harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: "kept after patch" }],
-			timestamp: Date.now(),
-		});
-		harness.sessionManager.appendCompaction("compacted", firstKeptEntryId, 100);
+		await harness.seedMessages([
+			{
+				role: "system",
+				content: "summarized instruction",
+				sections: { early: "<early>1</early>" },
+				toolsRemoved: [{ name: "bash" }],
+				timestamp: Date.now(),
+			},
+			{
+				role: "user",
+				content: [{ type: "text", text: "kept before patch" }],
+				timestamp: Date.now(),
+			},
+		]);
+		firstKeptEntryId = (await harness.session.getSessionLeafId())!;
+		await harness.seedMessages([
+			{
+				role: "system",
+				content: "retained instruction",
+				sections: { extra: "<extra>late</extra>" },
+				toolsRemoved: [{ name: "read" }],
+				timestamp: Date.now(),
+			},
+			{
+				role: "user",
+				content: [{ type: "text", text: "kept after patch" }],
+				timestamp: Date.now(),
+			},
+		]);
+		await harness.session.compact();
 
-		const messages = harness.sessionManager.buildSessionContext().messages;
+		const messages = harness.session.messages;
 		expect(messages.map((message) => message.role)).toEqual(["system", "compactionSummary", "user", "user"]);
 		const checkpoint = messages[0];
 		if (checkpoint?.role !== "system") throw new Error("expected checkpoint system message");
@@ -252,10 +303,10 @@ describe("AgentSession compaction characterization", () => {
 			],
 		});
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		harness.setResponses([fauxAssistantMessage("queued response")]);
 
-		let queuedPrompt: Promise<void> | undefined;
+		let queuedPrompt: ReturnType<typeof harness.session.prompt> | undefined;
 		harness.session.subscribe((event) => {
 			if (event.type === "compaction_end" && event.reason === "manual" && event.result) {
 				expect(harness.session.isCompacting).toBe(false);
@@ -266,15 +317,15 @@ describe("AgentSession compaction characterization", () => {
 		await harness.session.compact();
 		if (!queuedPrompt) throw new Error("compaction_end did not start the queued prompt");
 		await queuedPrompt;
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toContain("queued after compaction");
-		expect(harness.session.getLastAssistantText()).toBe("queued response");
+		expect(await harness.session.getLastAssistantText()).toBe("queued response");
 	});
 
 	it("throws when compacting without a model", async () => {
-		const harness = await createHarness();
+		const harness = await createHarness({ startWithoutModel: true });
 		harnesses.push(harness);
-		harness.session.agent.state.model = undefined as unknown as Model<any>;
 
 		await expect(harness.session.compact()).rejects.toThrow("No model selected");
 	});
@@ -283,7 +334,7 @@ describe("AgentSession compaction characterization", () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
 		// Auth is resolved only when Pi summarizes itself, after checking there is something to compact.
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 
 		await expect(harness.session.compact()).rejects.toThrow(`No API key found for ${harness.getModel().provider}.`);
 	});
@@ -291,7 +342,7 @@ describe("AgentSession compaction characterization", () => {
 	it("manually compacts with a custom streamFn when registry auth is absent", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		const getStreamCallCount = useSummaryStreamFn(harness, "summary from custom stream");
 
 		const result = await harness.session.compact();
@@ -320,7 +371,7 @@ describe("AgentSession compaction characterization", () => {
 			stream: () => createAssistantMessageEventStream(),
 			streamSimple: () => createAssistantMessageEventStream(),
 		});
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		const summaryResponse = (_context: TranscriptContext, options: SimpleStreamOptions | undefined) => {
 			expect(options?.apiKey).toBeUndefined();
 			expect(options?.headers).toEqual({ Authorization: "Bearer ambient-token" });
@@ -337,7 +388,7 @@ describe("AgentSession compaction characterization", () => {
 	it("uses the standalone compaction request context", async () => {
 		const harness = await createHarness({ settings: { compaction: { keepRecentTokens: 1 } } });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 
 		const transformContext = vi.fn(async (messages: AgentMessage[]) => messages);
 		harness.session.agent.transformContext = transformContext;
@@ -356,7 +407,7 @@ describe("AgentSession compaction characterization", () => {
 		expect(transformContext).not.toHaveBeenCalled();
 		expect(getCurrentSystemPrompt(requestContext?.messages ?? [])).not.toBe(harness.session.agent.state.systemPrompt);
 		expect(getCurrentTools(requestContext?.messages ?? [])).toEqual([]);
-		// Regression test for #9652: split-turn summaries use a clear Markdown conversation boundary.
+		// Regression test for #9652: the standalone summary uses a clear Markdown conversation heading.
 		expect(JSON.stringify(requestContext?.messages)).toContain("# Conversation\\n[User]: message to compact");
 		expect(requestOptions).toMatchObject({ cacheRetention: "none" });
 		expect(requestOptions?.sessionId).not.toBe("active-routing-session");
@@ -366,17 +417,20 @@ describe("AgentSession compaction characterization", () => {
 	it("persists usage from pi-generated manual compaction", async () => {
 		const harness = await createHarness({ withConfiguredAuth: false });
 		harnesses.push(harness);
-		seedCompactableSession(harness);
+		await seedDurableCompactableSession(harness);
 		useSummaryStreamFn(harness, "summary from custom stream");
+		const before = harness.session.getUsageTotals();
 
 		const result = await harness.session.compact();
 
-		const compactionEntries = harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction");
+		const { entries } = await harness.session.getSessionEntries();
+		const compactionEntries = entries.filter((entry) => entry.type === "compaction");
 		expect(result.usage).toEqual(createUsage(10));
 		expect(compactionEntries).toHaveLength(1);
 		expect(compactionEntries[0]?.type === "compaction" ? compactionEntries[0].usage : undefined).toEqual(
 			createUsage(10),
 		);
+		expect(harness.session.getUsageTotals().input).toBe(before.input + 10);
 	});
 
 	it("auto-compacts with a custom streamFn when registry auth is absent", async () => {
@@ -463,6 +517,7 @@ describe("AgentSession compaction characterization", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(harness.eventsOfType("compaction_end").at(-1)).toMatchObject({
@@ -470,7 +525,7 @@ describe("AgentSession compaction characterization", () => {
 			aborted: false,
 			willRetry: true,
 		});
-		expect(harness.session.getLastAssistantText()).toBe("completed response");
+		expect(await harness.session.getLastAssistantText()).toBe("completed response");
 	});
 
 	// Regression coverage for #8133: model overrides must also apply between assistant turns.
@@ -532,9 +587,12 @@ describe("AgentSession compaction characterization", () => {
 			]);
 
 			await harness.session.prompt("seed old history");
+			await harness.session.waitForIdle();
 			await harness.session.prompt("seed recent history");
+			await harness.session.waitForIdle();
 			const agentStartsBefore = harness.eventsOfType("agent_start").length;
 			await harness.session.prompt("run the large tool");
+			await harness.session.waitForIdle();
 
 			expect(order.slice(0, 2)).toEqual(["compaction", "provider"]);
 			expect(observedSettings[0]).toEqual({ enabled: true, reserveTokens: 400, keepRecentTokens: 1750 });
@@ -545,7 +603,7 @@ describe("AgentSession compaction characterization", () => {
 			});
 			expect(resumedRequest).toContain("compacted history");
 			expect(resumedRequest).toContain("large-tool-result");
-			expect(harness.session.getLastAssistantText()).toBe("finished after compaction");
+			expect(await harness.session.getLastAssistantText()).toBe("finished after compaction");
 		},
 	);
 
@@ -603,12 +661,14 @@ describe("AgentSession compaction characterization", () => {
 		]);
 
 		await harness.session.prompt("seed old history");
-		await harness.session.prompt("seed recent history");
+		await harness.session.prompt("seed recent history", { streamingBehavior: "followUp" });
+		await harness.session.waitForIdle();
 		const promptPromise = harness.session.prompt("run the large tool");
 		await compactionStarted;
 		await harness.session.steer("change direction");
 		releaseCompaction();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(resumedRequest).toContain("change direction");
 		expect(harness.faux.state.callCount).toBe(4);
@@ -651,8 +711,11 @@ describe("AgentSession compaction characterization", () => {
 		]);
 
 		await harness.session.prompt("seed old history");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("seed recent history");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("run the terminating tool");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toEqual([]);
 		expect(harness.sessionManager.getEntries().filter((entry) => entry.type === "compaction")).toEqual([]);
@@ -667,6 +730,7 @@ describe("AgentSession compaction characterization", () => {
 		harness.setResponses([fauxAssistantMessage("x".repeat(400), { stopReason: "length" })]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(1);
 		expect(harness.eventsOfType("compaction_start")).toHaveLength(0);
@@ -696,6 +760,7 @@ describe("AgentSession compaction characterization", () => {
 		]);
 
 		await harness.session.prompt("x".repeat(5000));
+		await harness.session.waitForIdle();
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(harness.eventsOfType("compaction_start").filter((event) => event.reason === "overflow")).toHaveLength(1);
@@ -738,7 +803,7 @@ describe("AgentSession compaction characterization", () => {
 
 		const compactPromise = harness.session.compact();
 		const compactExpectation = expect(compactPromise).rejects.toThrow("Compaction cancelled");
-		await compactionStarted;
+		await Promise.race([compactionStarted, compactPromise]);
 		harness.session.abortCompaction();
 
 		await compactExpectation;
@@ -763,14 +828,16 @@ describe("AgentSession compaction characterization", () => {
 		expect(harness.session.isCompacting).toBe(false);
 		expect(harness.session.isIdle).toBe(true);
 
-		await expect(harness.session.prompt("next prompt")).resolves.toBeUndefined();
-		expect(harness.session.getLastAssistantText()).toBe("continued");
+		await expect(harness.session.prompt("next prompt")).resolves.toBe("started");
+		await harness.session.waitForIdle();
+		expect(await harness.session.getLastAssistantText()).toBe("continued");
 	});
 
-	it("resumes after threshold compaction when only agent-level queued messages exist", async () => {
+	it("compacts at threshold through the public path while an agent-level follow-up is queued", async () => {
 		vi.useFakeTimers();
 		const harness = await createHarness({
-			settings: { compaction: { keepRecentTokens: 1 } },
+			models: [{ id: "faux-1", contextWindow: 1500, maxTokens: 100 }],
+			settings: { compaction: { enabled: true, keepRecentTokens: 1, reserveTokens: 0 } },
 			extensionFactories: [
 				(pi) => {
 					pi.on("session_before_compact", async (event) => ({
@@ -786,8 +853,8 @@ describe("AgentSession compaction characterization", () => {
 		});
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
-		await harness.session.prompt("first");
-		await harness.session.prompt("second");
+		await harness.session.prompt("first ".repeat(100));
+		await harness.session.prompt("second ".repeat(100), { streamingBehavior: "followUp" });
 
 		harness.session.agent.followUp({
 			role: "custom",
@@ -797,9 +864,13 @@ describe("AgentSession compaction characterization", () => {
 			timestamp: Date.now(),
 		});
 
-		const sessionInternals = harness.session as unknown as SessionWithCompactionInternals;
-
-		await expect(sessionInternals._runAutoCompaction("threshold", false)).resolves.toBe(true);
+		await harness.session.waitForIdle();
+		expect(harness.eventsOfType("compaction_start")).toEqual([{ type: "compaction_start", reason: "threshold" }]);
+		expect(harness.eventsOfType("compaction_end").at(-1)).toMatchObject({
+			reason: "threshold",
+			aborted: false,
+		});
+		expect(harness.faux.state.callCount).toBe(2);
 	});
 
 	it("does not retry overflow recovery more than once", async () => {
@@ -848,7 +919,8 @@ describe("AgentSession compaction characterization", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("completed answer")]);
 
-		await expect(harness.session.prompt("hello")).resolves.toBeUndefined();
+		await expect(harness.session.prompt("hello")).resolves.toBe("started");
+		await harness.session.waitForIdle();
 
 		const compactionEnd = harness.eventsOfType("compaction_end").at(-1);
 		expect(compactionEnd).toMatchObject({

@@ -144,7 +144,7 @@ describe("AgentSession codemode tool", () => {
 	it("presents callable tools per codemode.mode", async () => {
 		const harness = await setup();
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		const requestTools: string[][] = [];
 		const requestPrompts: string[] = [];
 		const record = (context: TranscriptContext) => {
@@ -160,6 +160,7 @@ describe("AgentSession codemode tool", () => {
 		expect(description("codemode")).not.toContain("### `echo`");
 		harness.setResponses([record]);
 		await harness.session.prompt("on");
+		await harness.session.waitForIdle();
 		expect(requestTools[0]).toEqual(expect.arrayContaining(["read", "echo", "codemode"]));
 		expect(requestPrompts[0]).toContain("\n- read: ");
 
@@ -171,6 +172,7 @@ describe("AgentSession codemode tool", () => {
 		expect(description("codemode")).not.toContain("### `stats`");
 		harness.setResponses([record]);
 		await harness.session.prompt("only");
+		await harness.session.waitForIdle();
 		expect(requestTools[1]).toContain("codemode");
 		expect(requestTools[1]).not.toContain("echo");
 		expect(requestTools[1]).not.toContain("read");
@@ -220,7 +222,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 		harness.session.setActiveToolsByName(["process", "entries", "count", "codemode"]);
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		expect(description("process")).toBe(
 			'process tool\n\nCodemode: `tools.process(args)` resolves to `{ action: "start", process } | { action: "list", processes, truncated? }`.',
 		);
@@ -265,7 +267,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 		harness.session.setActiveToolsByName(["report", "result", "codemode"]);
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		expect(description("report")).toBe(
 			'report tool\n\nCodemode: `tools.report(args)` resolves to `{ kind: "ledger", summary: { total } }`.',
 		);
@@ -279,7 +281,7 @@ describe("AgentSession codemode tool", () => {
 		const harness = await setup();
 		harness.settingsManager.applyOverrides({ codemode: { mode: "only", inlineBudget: 0 } });
 		harness.session.setActiveToolsByName(["read", "codemode"]);
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const codemode = harness.session.state.tools.find((tool) => tool.name === "codemode");
 		expect(codemode?.description).not.toContain("### `read`");
 		harness.setResponses([
 			fauxAssistantMessage([fauxToolCall("codemode", { code: 'text(await describeTool("read"))' })], {
@@ -289,6 +291,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		expect(resultText(codemodeResult(harness))).toContain("- Use read to examine files instead of cat or sed.");
 	});
@@ -317,6 +320,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.isError).toBe(false);
@@ -374,6 +378,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		// Replacing content without replacing structured content drops the structured result.
@@ -407,17 +412,19 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.usage).toMatchObject({ input: 200, totalTokens: 200, cost: { total: 0.5 } });
 		// The usage is persisted with the result, so session totals count it.
-		const persisted = harness.sessionManager
-			.getEntries()
-			.find((entry) => entry.type === "message" && entry.message.role === "toolResult");
+		const { entries: codemodeEntries } = await harness.session.getSessionEntries();
+		const persisted = codemodeEntries.find(
+			(entry) => entry.type === "message" && entry.message.role === "toolResult",
+		);
 		expect(
 			persisted?.type === "message" && persisted.message.role === "toolResult" && persisted.message.usage,
 		).toEqual(result.usage);
-		expect(harness.session.getSessionStats().cost).toBe(0.5);
+		expect((await harness.session.getSessionStats()).cost).toBe(0.5);
 	});
 
 	it("keeps structured content that tool_result handlers replace along with the content", async () => {
@@ -439,6 +446,7 @@ describe("AgentSession codemode tool", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		expect(JSON.parse(resultText(codemodeResult(harness)))).toEqual({ files: 0, names: [] });
 	});
 
@@ -465,6 +473,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		// The same image shown twice is saved once, so both labels name one file.
@@ -498,6 +507,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		// Providers join adjacent text blocks with nothing or a newline, so the output is one block.
 		const result = codemodeResult(harness);
@@ -522,6 +532,7 @@ describe("AgentSession codemode tool", () => {
 		]);
 
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 
 		const result = codemodeResult(harness);
 		expect(result.isError).toBe(true);
@@ -557,6 +568,7 @@ describe("codemode options and store", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		return codemodeResult(harness);
 	}
 
@@ -722,12 +734,13 @@ describe("codemode options and store", () => {
 	it("loads the values written on the current branch", async () => {
 		const harness = await setup();
 		await run(harness, increment);
-		const firstPrompt = harness.sessionManager.getBranch().find((entry) => entry.type === "message");
-		if (!firstPrompt) throw new Error("No first prompt entry");
+		const { entries } = await harness.session.getSessionEntries();
+		const firstPrompt = entries.find((entry) => entry.type === "message" && entry.message.role === "system");
+		if (!firstPrompt) throw new Error("No first system prompt entry");
 		expect(resultText(await run(harness, increment))).toBe("2");
 
-		// Branch from the first prompt: the store entries written after it are on another path.
-		harness.sessionManager.branch(firstPrompt.id);
+		// Fork the actual conversation from before the first script's writes.
+		expect(await harness.session.navigateTree(firstPrompt.id)).toMatchObject({ cancelled: false });
 		expect(resultText(await run(harness, increment))).toBe("1");
 	});
 
@@ -880,6 +893,7 @@ describe("codemode models", () => {
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
+		await harness.session.waitForIdle();
 		return codemodeResult(harness);
 	}
 
@@ -887,14 +901,14 @@ describe("codemode models", () => {
 
 	it("declares models only for the session's own codemode tool", async () => {
 		const { harness } = await setup();
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const codemode = harness.session.state.tools.find((tool) => tool.name === "codemode");
 		// The description names the models globals and points to the docs for the API.
 		expect(codemode?.description).toContain("`models`: classifiers and image generation");
 		expect(codemode?.description).toContain(CODEMODE_DOCS_PATH);
 
 		const overridden = await createHarness({ tools: [createCodemodeTool() as AgentTool] });
 		harnesses.push(overridden);
-		const plain = overridden.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const plain = overridden.session.state.tools.find((tool) => tool.name === "codemode");
 		expect(plain?.description).not.toContain("`models`");
 	});
 
@@ -944,7 +958,7 @@ describe("codemode models", () => {
 		// The classifications' usage becomes the codemode result's usage.
 		expect(result.usage?.input).toBe(1800);
 		expect(result.usage?.cost.total).toBeCloseTo(0.006, 10);
-		expect(harness.session.getSessionStats().cost).toBeCloseTo(0.006, 10);
+		expect((await harness.session.getSessionStats()).cost).toBeCloseTo(0.006, 10);
 	});
 
 	it("generates images with catalog auth and attaches them through image()", async () => {
@@ -1008,7 +1022,7 @@ describe("codemode models", () => {
 			["models.generateImages", "scorer/painter", "error", undefined, "painter exploded"],
 		]);
 		expect(result.usage?.cost.total).toBeCloseTo(0.04, 10);
-		expect(harness.session.getSessionStats().cost).toBeCloseTo(0.04, 10);
+		expect((await harness.session.getSessionStats()).cost).toBeCloseTo(0.04, 10);
 	});
 
 	it("notes generated images that the script did not show", async () => {

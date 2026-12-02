@@ -54,6 +54,7 @@ describe("AgentSession prompt characterization", () => {
 		harness.setResponses([fauxAssistantMessage("hello")]);
 
 		await harness.session.prompt("hi");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.messages.map((message) => message.role)).toEqual(["system", "user", "assistant"]);
 		expect(getMessageText(harness.session.messages[1]!)).toBe("hi");
@@ -85,6 +86,7 @@ describe("AgentSession prompt characterization", () => {
 		]);
 
 		await harness.session.prompt("start");
+		await harness.session.waitForIdle();
 
 		expect(toolRuns).toEqual(["hello"]);
 		expect(harness.session.messages.map((message) => message.role)).toEqual([
@@ -130,6 +132,7 @@ describe("AgentSession prompt characterization", () => {
 		]);
 
 		await harness.session.prompt("run tools");
+		await harness.session.waitForIdle();
 
 		expect(toolRuns.sort()).toEqual(["fast:b", "slow:a"]);
 		expect(harness.session.messages.filter((message) => message.role === "toolResult")).toHaveLength(2);
@@ -161,6 +164,7 @@ describe("AgentSession prompt characterization", () => {
 				},
 			],
 		});
+		await harness.session.waitForIdle();
 
 		expect(sawImage).toBe(true);
 	});
@@ -189,6 +193,7 @@ describe("AgentSession prompt characterization", () => {
 		await harness.session.prompt("inspect", {
 			images: [{ type: "image", data: TINY_PNG_BASE64, mimeType: "image/png" }],
 		});
+		await harness.session.waitForIdle();
 
 		expect(harness.session.model?.id).toBe("strict");
 		expect(processImage).toHaveBeenCalledWith(expect.any(Uint8Array), "image/png", {
@@ -244,6 +249,7 @@ describe("AgentSession prompt characterization", () => {
 		]);
 
 		await harness.session.prompt("/skill:test explain this");
+		await harness.session.waitForIdle();
 
 		expect(expandedPrompt).toContain('<skill name="test" location="');
 		expect(expandedPrompt).toContain("Use the skill body.");
@@ -279,6 +285,7 @@ describe("AgentSession prompt characterization", () => {
 		]);
 
 		await harness.session.prompt("/review src/index.ts");
+		await harness.session.waitForIdle();
 
 		expect(expandedPrompt).toBe("Review this code: src/index.ts");
 	});
@@ -312,6 +319,7 @@ describe("AgentSession prompt characterization", () => {
 		]);
 
 		await harness.session.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
+		await harness.session.waitForIdle();
 
 		expect(expandedPrompt).toBe("Review this code: src/index.ts");
 	});
@@ -376,6 +384,7 @@ describe("AgentSession prompt characterization", () => {
 		harness.setResponses([fauxAssistantMessage("response")]);
 
 		await harness.session.sendUserMessage("from extension");
+		await harness.session.waitForIdle();
 
 		expect(harness.session.messages.map((message) => message.role)).toEqual(["system", "user", "assistant"]);
 		expect(getMessageText(harness.session.messages[1]!)).toBe("from extension");
@@ -531,7 +540,9 @@ describe("AgentSession prompt characterization", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 
 		const compactPromise = harness.session.compact();
 		await compactionStarted;
@@ -547,9 +558,8 @@ describe("AgentSession prompt characterization", () => {
 	});
 
 	it("throws when prompting without a model", async () => {
-		const harness = await createHarness();
+		const harness = await createHarness({ startWithoutModel: true });
 		harnesses.push(harness);
-		harness.session.agent.state.model = undefined as unknown as Model<any>;
 
 		await expect(harness.session.prompt("hi")).rejects.toThrow("No model selected.");
 	});
@@ -599,10 +609,12 @@ describe("AgentSession prompt characterization", () => {
 			]);
 
 			await harness.session.prompt("hello");
+			await harness.session.waitForIdle();
 			await harness.session.sendCustomMessage(
 				{ customType: "task-done", content: "background task finished", display: true },
 				{ triggerTurn: true },
 			);
+			await harness.session.waitForIdle();
 
 			expect(prompts).toHaveLength(3);
 			expect(prompts[0]).toContain("Answer in one word.");
@@ -649,6 +661,7 @@ describe("AgentSession prompt characterization", () => {
 			);
 			releaseHandler();
 			await Promise.all([first, second]);
+			await harness.session.waitForIdle();
 
 			expect(requests).toHaveLength(1);
 			const texts = requests[0].messages.flatMap((message) =>
@@ -682,6 +695,7 @@ describe("AgentSession prompt characterization", () => {
 			]);
 
 			await harness.session.prompt("hello");
+			await harness.session.waitForIdle();
 
 			expect(requests).toHaveLength(1);
 			expect(JSON.stringify(requests[0].messages)).toContain("context from handler");

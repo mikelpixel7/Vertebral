@@ -211,7 +211,8 @@ function checkInputEntry(entry: InputEntry): void {
  * `data`) is appended and settled `done` at once, busy or not, as it changes nothing the model sees; only behind a
  * queued reset it queues, so it lands after the reset instead of before it in the context the reset ends. A busy
  * conversation queues anything else in `pi.inbox`, or rejects `whenBusy: "reject"` input and any continue with
- * `ConversationBusy`; an idle one rejects `whenIdle: "reject"` input with `ConversationIdle`. An idle continue places
+ * `ConversationBusy`; an idle one rejects `whenIdle: "reject"` input with `ConversationIdle` and queues
+ * `whenIdle: "queue"` input without a boundary, so nothing is placed and no run starts. An idle continue places
  * queued items and starts a run with them and itself, placing no entry of its own. An idle conversation with queued
  * items queues it behind them and runs a final boundary. Otherwise idle input places its entry (`pi.user`, or the
  * input's own) and starts a run, and an idle write appends its entry and settles `done`, or `stale` when its head
@@ -274,8 +275,12 @@ export async function admitSubmission(
 		await startRun(tx, conversationId, live, { inputs: [...users, id], first: live.runFailure?.first ?? first });
 		return { id, status: "placed" };
 	}
-	// A boundary reads the table, so it is prepared before the first table write; a busy one needs none.
-	const boundary = busy ? undefined : await prepareBoundary(tx, conversationId, queueModes);
+	// A boundary reads the table, so it is prepared before the first table write; a busy one needs none, and neither does
+	// `whenIdle: "queue"` input, which waits in the inbox for a boundary another submission runs.
+	const boundary =
+		busy || (draft.type === "input" && draft.whenIdle === "queue")
+			? undefined
+			: await prepareBoundary(tx, conversationId, queueModes);
 	if (boundary === undefined || boundary.inbox.items.length > 0) {
 		const { id } = await tx.createSubmission({
 			...fields,

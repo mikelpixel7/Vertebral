@@ -78,6 +78,8 @@ interface ActiveRun extends CacheWarmRequest {
 	nextWarmAt: number;
 	/** Set while a refresh that an extension forced is in flight. */
 	extensionOverride: boolean;
+	/** Prompt size of this request, estimated by the caller when no response has reported one yet. */
+	promptTokens?: number;
 	timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -94,6 +96,8 @@ export class CacheWarmer {
 	private readonly getMode: () => CacheWarmingMode;
 	/** Lets extensions override `event.action`; failures fall back to pi's decision. */
 	private readonly decide: (event: CacheWarmingDecisionEvent) => Promise<CacheWarmingAction>;
+	/** Prompt size of the last real request; the session index on a legacy host, the committed transcript on a durable one. */
+	private readonly lastRequestPromptTokens: () => number;
 	/** Called with the persisted usage entry after each successful refresh. */
 	onWarmed?: (entry: UsageEntry) => void;
 
@@ -102,11 +106,14 @@ export class CacheWarmer {
 		sessionManager: Pick<SessionManager, "appendUsage" | "getBranch">,
 		getMode: () => CacheWarmingMode,
 		decide: (event: CacheWarmingDecisionEvent) => Promise<CacheWarmingAction> = async (event) => event.action,
+		lastRequestPromptTokens?: () => number,
 	) {
 		this.models = models;
 		this.sessionManager = sessionManager;
 		this.getMode = getMode;
 		this.decide = decide;
+		this.lastRequestPromptTokens =
+			lastRequestPromptTokens ?? (() => lastPromptTokens(this.sessionManager.getBranch()));
 		this.inactive = { state: "inactive", reason: "waiting for first request" };
 	}
 
@@ -129,7 +136,7 @@ export class CacheWarmer {
 	}
 
 	/** Keep the prompt cache entry written by `request` warm while `isCurrent` holds. */
-	start(request: CacheWarmRequest, isCurrent: () => boolean): void {
+	start(request: CacheWarmRequest, isCurrent: () => boolean, promptTokens?: number): void {
 		this.clearRun();
 		const mode = this.getMode();
 		if (mode === "off") {
@@ -165,6 +172,7 @@ export class CacheWarmer {
 			phase: "streaming",
 			nextWarmAt: 0,
 			extensionOverride: false,
+			promptTokens,
 		};
 		this.schedule(this.run);
 	}
@@ -299,7 +307,10 @@ export class CacheWarmer {
 	}
 
 	private evaluate(run: ActiveRun): CacheWarmingDecision {
-		return evaluateCacheWarming(run.model, lastPromptTokens(this.sessionManager.getBranch()), run.phase);
+		// A host that records provider usage only after the response commits (durable) has no reported
+		// prompt size yet while the request it just sent is still in flight; use that request's estimate.
+		const reported = this.lastRequestPromptTokens();
+		return evaluateCacheWarming(run.model, reported > 0 ? reported : (run.promptTokens ?? 0), run.phase);
 	}
 }
 

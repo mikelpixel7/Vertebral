@@ -8,6 +8,7 @@
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { CodemodeOutputItem, CodemodeResult } from "@earendil-works/pi-codemode/portable";
 import { fromBase64 } from "../tools/image-processor.ts";
+import { formatSize } from "../truncate.ts";
 
 type Item = TextContent | ImageContent;
 
@@ -134,7 +135,7 @@ async function saveImages(items: readonly Item[], write: OutputFile): Promise<It
 	const labels = new Map<string, Promise<string>>();
 	const label = async ({ data, mimeType }: ImageContent, index: number): Promise<string> => {
 		const bytes = fromBase64(data);
-		const kind = `${mimeType}, ${bytes.length} bytes`;
+		const kind = `${mimeType}, ${formatSize(bytes.length)}`;
 		// A failed write must not discard the result of a script whose calls already ran: it becomes part of the label.
 		const saved = await write(`image-${index}${IMAGE_EXTENSIONS[mimeType] ?? ".bin"}`, bytes);
 		return saved.kind === "saved"

@@ -1,7 +1,15 @@
 import { join } from "node:path";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
-import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
+import {
+	type AssistantMessage,
+	clampThinkingLevel,
+	type Message,
+	type Model,
+	streamSimple,
+} from "@earendil-works/pi-ai/compat";
+import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
@@ -9,14 +17,17 @@ import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+import { entryIds, historyEntries, sessionMemoryStorage } from "./durable/history.ts";
+import { openDurableHost } from "./durable/host.ts";
+import { createDurableBuiltinTools } from "./durable/tools.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
-import { createToolNameMatcher } from "./mcp-servers.ts";
+import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { convertToLlm } from "./messages.ts";
 import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
-import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
+import { assertValidSessionId, getDefaultSessionDir, SessionManager } from "./session-manager.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
@@ -38,7 +49,7 @@ import {
 	createWriteTool,
 	withFileMutationQueue,
 } from "./tools/index.ts";
-import { getBranchSelection } from "./virtual-models.ts";
+import { getBranchSelection, isVirtualModel } from "./virtual-models.ts";
 
 // Preserve the pre-0.81 fallback for extensions that construct Agent instances
 // or invoke low-level agent loops without supplying streamFn. Agent core remains
@@ -153,6 +164,84 @@ function getDefaultAgentDir(): string {
 	return getAgentDir();
 }
 
+/** Prompt size of the latest committed assistant response, for cache-warming economics. */
+function lastRequestPromptTokens(messages: readonly AgentMessage[]): number {
+	for (let index = messages.length - 1; index >= 0; index--) {
+		const message = messages[index]!;
+		if (message.role !== "assistant") continue;
+		const usage = message.usage;
+		return usage.input + usage.cacheRead + usage.cacheWrite;
+	}
+	return 0;
+}
+
+async function readDurableResumeState(
+	sessionManager: SessionManager,
+	modelRuntime: ModelRuntime,
+	settingsManager: SettingsManager,
+	cwd: string,
+	agentDir: string,
+): Promise<
+	| {
+			model?: { provider: string; modelId: string };
+			thinkingLevel?: ThinkingLevel;
+	  }
+	| undefined
+> {
+	const location = sessionManager.getDurableLocation();
+	if (location === undefined && !sessionManager.hasDurableTranscript()) return undefined;
+	const storageId = location?.storageId ?? sessionManager.getSessionId();
+	assertValidSessionId(storageId);
+	const host = await openDurableHost({
+		modelRuntime,
+		settingsManager,
+		cwd,
+		storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
+		storageDirectory: join(agentDir, "durable", storageId),
+		transcript: { kind: "linked", conversationId: location?.active },
+	});
+	try {
+		const entries = historyEntries(entryIds(storageId), host.mirror.entries);
+		const selected = getBranchSelection(entries, (provider, modelId) => modelRuntime.getModel(provider, modelId));
+		const configured = host.mirror.agent?.model;
+		const configuredModel = configured && modelRuntime.getModel(configured.provider, configured.modelId);
+		const model = configuredModel && isVirtualModel(configuredModel) ? configured : (selected ?? configured);
+		const assistant = [...entries].findLast(
+			(entry): entry is Extract<(typeof entries)[number], { type: "message" }> =>
+				entry.type === "message" && entry.message.role === "assistant",
+		);
+		// Durable's projected assistant message carries the request level; the shared AgentMessage type predates it.
+		const recordedThinking =
+			assistant?.message.role === "assistant" ? (assistant.message as AssistantMessage).thinkingLevel : undefined;
+		return {
+			model,
+			thinkingLevel: (recordedThinking ?? host.mirror.agent?.thinkingLevel) as ThinkingLevel | undefined,
+		};
+	} finally {
+		await host.close();
+	}
+}
+
+function legacyTranscriptMessages(sessionManager: SessionManager): AgentMessage[] {
+	const { entries, messages } = sessionManager.buildSessionProjection();
+	const checkpoint = entries[0]?.sourceEntry;
+	const baseline = messages[0];
+	if (checkpoint?.type !== "compaction" || baseline?.role !== "system") return messages;
+
+	// The legacy checkpoint preserves active declarations, but replay also needs to distinguish tools
+	// removed before it from newly registered tools. Carry those names without importing compacted turns.
+	const active = new Set(baseline.toolsAdded?.map(({ name }) => name));
+	const removed = new Set(baseline.toolsRemoved?.map(({ name }) => name));
+	for (const entry of sessionManager.getBranch(checkpoint.id)) {
+		if (entry.type !== "message" || entry.message.role !== "system") continue;
+		for (const { name } of entry.message.toolsRemoved ?? []) {
+			if (!active.has(name)) removed.add(name);
+		}
+	}
+	if (removed.size === 0) return messages;
+	return [{ ...baseline, toolsRemoved: [...removed].map((name) => ({ name })) }, ...messages.slice(1)];
+}
+
 /**
  * Create an AgentSession with the specified options.
  *
@@ -206,19 +295,25 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		time("resourceLoader.reload");
 	}
 
-	// Check if session has existing data to restore
+	// Check if session has existing data to restore. Durable history is not in the index branch, so read its active
+	// record before resolving defaults; the probe is closed before the real host opens below.
 	const existingSession = sessionManager.buildSessionContext();
-	const hasExistingSession = existingSession.messages.length > 0;
-	const hasThinkingEntry = sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
+	const hasExistingSession = sessionManager.hasDurableTranscript() || existingSession.messages.length > 0;
+	const durableResume = hasExistingSession
+		? await readDurableResumeState(sessionManager, modelRuntime, settingsManager, cwd, agentDir)
+		: undefined;
+	const hasThinkingEntry =
+		sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change") ||
+		durableResume?.thinkingLevel !== undefined;
 
 	let model = options.model;
 	let modelFallbackMessage: string | undefined;
 
 	// Assistant messages name the physical model that answered, so a virtual selection is only in
-	// model_change entries.
-	const sessionModel = getBranchSelection(sessionManager.getBranch(), (provider, modelId) =>
-		modelRuntime.getModel(provider, modelId),
-	);
+	// model_change entries. Durable resume uses the same rule over its projected active entries.
+	const sessionModel =
+		durableResume?.model ??
+		getBranchSelection(sessionManager.getBranch(), (provider, modelId) => modelRuntime.getModel(provider, modelId));
 
 	// If session has data, try to restore model from it
 	if (!model && hasExistingSession && sessionModel) {
@@ -255,7 +350,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	// If session has data, restore thinking level from it
 	if (thinkingLevel === undefined && hasExistingSession) {
 		thinkingLevel = hasThinkingEntry
-			? (existingSession.thinkingLevel as ThinkingLevel)
+			? (durableResume?.thinkingLevel ?? (existingSession.thinkingLevel as ThinkingLevel))
 			: (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
 	}
 
@@ -331,11 +426,14 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	};
 
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
+	const sessionRef: { current?: AgentSession } = {};
 	const cacheWarmer = new CacheWarmer(
 		modelRuntime,
 		sessionManager,
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
+		// The session index carries no durable traffic, so read the committed transcript the request was built from.
+		() => lastRequestPromptTokens(sessionRef.current?.messages ?? []),
 	);
 	const buildRequestOptions = (options: ModelsSimpleStreamOptions = {}): ModelsSimpleStreamOptions => {
 		const providerRetrySettings = settingsManager.getProviderRetrySettings();
@@ -452,6 +550,94 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionManager.appendThinkingLevelChange(thinkingLevel);
 	}
 
+	const extensionsResult = resourceLoader.getExtensions();
+	// Built-ins and SDK custom tools form the host's static base (SDK overrides built-in); extension
+	// tools (initial and late, including MCP) are synced into `host.registry` by `AgentSession` so
+	// overwrites, removals, and reloads never leave stale definitions behind.
+	const toolDefinitions = new Map<string, ToolDefinition>();
+	for (const definition of options.customTools ?? []) toolDefinitions.set(definition.name, definition);
+	for (const definition of createDurableBuiltinTools(cwd, {
+		read: { autoResizeImages: settingsManager.getImageAutoResize() },
+		bash: { commandPrefix: settingsManager.getShellCommandPrefix(), shellPath: settingsManager.getShellPath() },
+	})) {
+		if (!toolDefinitions.has(definition.name)) toolDefinitions.set(definition.name, definition);
+	}
+	const isAllowedTool = allowedToolNames && createToolNameMatcher(allowedToolNames);
+	const keepUnmatchedMcp = allowedToolNames?.length && !allowedToolNames.some((name) => name.startsWith("mcp__"));
+
+	// Use the existing session identity to isolate durable roots and keep in-memory sessions off disk.
+	const openDurable = async (sessionId: string) => {
+		const location = sessionManager.getDurableLocation();
+		const storageId = location?.storageId ?? sessionId;
+		assertValidSessionId(storageId);
+		const linked = location !== undefined || sessionManager.hasDurableTranscript();
+		const messages = linked ? [] : legacyTranscriptMessages(sessionManager);
+		const host = await openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			// pi's `off` means "no reasoning", which durable expresses as an absent level rather than a seventh value.
+			thinkingLevel: thinkingLevel === "off" ? undefined : thinkingLevel,
+			cwd,
+			toolDefinitions: [...toolDefinitions.values()].filter(
+				({ name }) =>
+					!isExcludedTool?.(name) &&
+					(!isAllowedTool || isAllowedTool(name) || (keepUnmatchedMcp && isMcpToolName(name))),
+			),
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			onAfterToolExecute: () => sessionRef.current?.flushDurableConfig(),
+			prepareStreamOptions: (streamOptions) => ({
+				onResponse: handleProviderResponse,
+				onProviderStreamEvent: handleProviderStreamEvent,
+				...buildRequestOptions(streamOptions),
+			}),
+			onSessionRequest: (requestModel, requestContext, requestOptions) => {
+				cacheWarmer.start(
+					{ model: requestModel, context: requestContext, options: buildRequestOptions(requestOptions) },
+					cacheContextIsCurrent(requestModel),
+					estimateContextTokens(requestContext.messages).tokens,
+				);
+			},
+			storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
+			storageDirectory: join(agentDir, "durable", storageId),
+			transcript: linked ? { kind: "linked", conversationId: location?.active } : { kind: "legacy", messages },
+		});
+		try {
+			if (messages.length > 0) sessionManager.markDurableTranscript();
+			return host;
+		} catch (error) {
+			await host.close();
+			throw error;
+		}
+	};
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
+	if (durableResume) {
+		const restoredModel =
+			!options.model &&
+			sessionModel &&
+			model &&
+			model.provider === sessionModel.provider &&
+			model.id === sessionModel.modelId
+				? sessionModel
+				: undefined;
+		const selectedModel = options.model
+			? { provider: options.model.provider, modelId: options.model.id }
+			: restoredModel;
+		const restoredThinking = options.thinkingLevel === undefined ? durableResume.thinkingLevel : undefined;
+		if (selectedModel || restoredThinking !== undefined) {
+			await durable.conversation.configure(
+				{
+					...(selectedModel ? { model: selectedModel } : {}),
+					...(restoredThinking === undefined
+						? {}
+						: { thinkingLevel: restoredThinking === "off" ? null : restoredThinking }),
+				},
+				BACKGROUND_CONTEXT,
+			);
+		}
+	}
+
 	const session = new AgentSession({
 		agent,
 		sessionManager,
@@ -469,9 +655,11 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
-
-	const extensionsResult = resourceLoader.getExtensions();
+	sessionRef.current = session;
+	await session.flushDurableConfig();
 
 	return {
 		session,

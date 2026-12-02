@@ -43,7 +43,9 @@ async function compactSession(harness: Harness): Promise<void> {
 	harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
 	harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 	await harness.session.prompt("first");
+	await harness.session.waitForIdle();
 	await harness.session.prompt("second");
+	await harness.session.waitForIdle();
 	await harness.session.compact();
 	expect(harness.session.messages.map((message) => message.role).slice(0, 2)).toEqual(["system", "compactionSummary"]);
 }
@@ -75,6 +77,7 @@ describe("context handlers and system messages", () => {
 		const getRequest = captureRequest(harness, "after compaction");
 
 		await harness.session.prompt("third");
+		await harness.session.waitForIdle();
 
 		const request = getRequest();
 		expect(seen.at(-1)?.some((message) => message.role === "system")).toBe(false);
@@ -99,9 +102,11 @@ describe("context handlers and system messages", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one")]);
 		await harness.session.prompt("first");
+		await harness.session.waitForIdle();
 		const getRequest = captureRequest(harness, "two");
 
 		await harness.session.prompt("second");
+		await harness.session.waitForIdle();
 
 		const systemMessages = getRequest().messages.filter((message) => message.role === "system");
 		expect(systemMessages).toHaveLength(2);
@@ -126,6 +131,7 @@ describe("context handlers and system messages", () => {
 		const getRequest = captureRequest(harness, "done");
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		const request = getRequest();
 		expect(request.messages.map((message) => message.role)).toEqual(["system", "user", "user"]);
@@ -146,6 +152,7 @@ describe("context handlers and system messages", () => {
 		const getRequest = captureRequest(harness, "done");
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		const request = getRequest();
 		expect(request.messages.map((message) => message.role)).toEqual(["system", "system", "user"]);
@@ -191,6 +198,7 @@ describe("context_with_system handlers", () => {
 		const getRequest = captureRequest(harness, "after compaction");
 
 		await harness.session.prompt("third");
+		await harness.session.waitForIdle();
 
 		const input = seen.at(-1);
 		expect(input?.[0]?.role).toBe("system");
@@ -217,6 +225,7 @@ describe("context_with_system handlers", () => {
 		const getRequest = captureRequest(harness, "done");
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		expect(getRequest().messages.map((message) => message.role)).toEqual(["user"]);
 		expect(errors).toEqual([

@@ -70,7 +70,7 @@ describe("issue #7253: manual compaction during an active response", () => {
 
 		expect(harness.eventsOfType("compaction_start").map((event) => event.reason)).toEqual(["manual"]);
 		expect(harness.eventsOfType("compaction_end").map((event) => event.reason)).toEqual(["manual"]);
-		const entries = harness.sessionManager.getEntries();
+		const { entries } = await harness.session.getSessionEntries();
 		const abortedResponseIndex = entries.findIndex(
 			(entry) =>
 				entry.type === "message" && entry.message.role === "assistant" && entry.message.stopReason === "aborted",

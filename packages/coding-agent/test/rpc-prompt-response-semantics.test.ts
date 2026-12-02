@@ -1,24 +1,21 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent } from "@earendil-works/pi-agent-core";
-import {
-	type AssistantMessage,
-	createAssistantMessageEventStream,
-	getModel,
-	type Model,
-} from "@earendil-works/pi-ai/compat";
+import { type AssistantMessage, createAssistantMessageEventStream, type Model } from "@earendil-works/pi-ai/compat";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
 import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import type { LoadExtensionsResult } from "../src/core/extensions/index.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
+import type { ExtensionRunner, LoadExtensionsResult } from "../src/core/extensions/index.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
 import type * as Shell from "../src/utils/shell.ts";
 import { killTrackedDetachedChildren } from "../src/utils/shell.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
+import { fauxModel } from "./test-harness.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
 
 const rpcIo = vi.hoisted(() => ({
@@ -50,13 +47,13 @@ vi.mock("../src/modes/rpc/jsonl.js", () => ({
 	serializeJsonLine: (value: unknown) => `${JSON.stringify(value)}\n`,
 }));
 
-function createAssistantMessage(text: string): AssistantMessage {
+function createAssistantMessage(model: Model<AssistantMessage["api"]>, text: string): AssistantMessage {
 	return {
 		role: "assistant",
 		content: [{ type: "text", text }],
-		api: "anthropic-messages",
-		provider: "anthropic",
-		model: "claude-sonnet-4-5",
+		api: model.api,
+		provider: model.provider,
+		model: model.id,
 		usage: {
 			input: 0,
 			output: 0,
@@ -101,45 +98,71 @@ async function createRuntimeHost(options: {
 	const tempDir = join(tmpdir(), `pi-rpc-prompt-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 	mkdirSync(tempDir, { recursive: true });
 
-	const model = options.model ?? getModel("anthropic", "claude-sonnet-4-5");
-	if (!model) {
-		throw new Error("Test model not found");
-	}
+	const model = options.model ?? fauxModel;
 
-	const agent = new Agent({
-		getApiKey: () => "test-key",
-		initialState: {
-			model,
-			systemPrompt: "Test",
-			tools: [],
-		},
-		streamFn: (_model, _context, _options) => {
-			const stream = createAssistantMessageEventStream();
-			queueMicrotask(() => {
-				stream.push({ type: "start", partial: createAssistantMessage("") });
-				setTimeout(() => {
-					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("done") });
-				}, options.responseDelayMs);
-			});
-			return stream;
-		},
-	});
+	const streamFn = () => {
+		const stream = createAssistantMessageEventStream();
+		queueMicrotask(() => {
+			stream.push({ type: "start", partial: createAssistantMessage(model, "") });
+			setTimeout(() => {
+				stream.push({ type: "done", reason: "stop", message: createAssistantMessage(model, "done") });
+			}, options.responseDelayMs);
+		});
+		return stream;
+	};
 
 	const sessionManager = SessionManager.inMemory();
 	const settingsManager = SettingsManager.create(tempDir, tempDir);
 	const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 	const modelRegistry = await createInMemoryModelRegistry(authStorage);
 	if (options.withAuth) {
-		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-key" }));
 	}
+	modelRegistry.registerProvider(model.provider, {
+		baseUrl: model.baseUrl,
+		...(options.withAuth ? { apiKey: "test-key" } : {}),
+		api: model.api,
+		streamSimple: streamFn,
+		models: [
+			{
+				id: model.id,
+				name: model.name,
+				api: model.api,
+				reasoning: model.reasoning,
+				input: model.input,
+				cost: model.cost,
+				contextWindow: model.contextWindow,
+				maxTokens: model.maxTokens,
+				baseUrl: model.baseUrl,
+			},
+		],
+	});
 
-	const session = new AgentSession({
-		agent,
+	const modelRuntime = getModelRuntime(modelRegistry);
+	const extensionRunnerRef: { current?: ExtensionRunner } = {};
+	const openDurable = (_sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions: [],
+			codemode: false,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: new MemoryStorage(),
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
+
+	const session = createDurableAgentSession({
 		sessionManager,
 		settingsManager,
 		cwd: tempDir,
-		modelRuntime: getModelRuntime(modelRegistry),
+		modelRuntime,
 		resourceLoader: createTestResourceLoader({ extensionsResult: options.extensionsResult }),
+		extensionRunnerRef,
+		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
 
 	const runtimeHost = {
@@ -160,6 +183,7 @@ async function createRuntimeHost(options: {
 				// ignore test cleanup failures
 			}
 			session.dispose();
+			await session.waitForDisposed();
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
 			}
@@ -283,7 +307,7 @@ describe("RPC prompt response semantics", () => {
 	});
 
 	it("emits one success response when prompt is queued during streaming", async () => {
-		const { lineHandler, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 100 });
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 500 });
 
 		try {
 			lineHandler(JSON.stringify({ id: "b3-start", type: "prompt", message: "Start" }));
@@ -313,7 +337,7 @@ describe("RPC prompt response semantics", () => {
 				});
 			});
 
-			await sleep(150);
+			await runtimeHost.session.waitForIdle();
 		} finally {
 			await cleanup();
 		}
@@ -403,7 +427,7 @@ describe("RPC prompt response semantics", () => {
 	});
 
 	it("returns and clears queued steering and follow-up messages", async () => {
-		const { lineHandler, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 500 });
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 500 });
 
 		try {
 			lineHandler(JSON.stringify({ id: "clear-start", type: "prompt", message: "Start" }));
@@ -451,7 +475,7 @@ describe("RPC prompt response semantics", () => {
 				});
 			});
 
-			await sleep(600);
+			await runtimeHost.session.waitForIdle();
 			expect(parseOutputLines(rpcIo.outputLines).filter((record) => record.type === "agent_start")).toHaveLength(1);
 		} finally {
 			await cleanup();

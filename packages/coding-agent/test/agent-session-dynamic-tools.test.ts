@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AuthStorage } from "../src/core/auth-storage.ts";
+import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
@@ -61,22 +64,40 @@ describe("AgentSession dynamic tool registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		// A reasoning model keeps the requested thinking level, so PI_REASONING_LEVEL is not the default.
+		const faux = fauxProvider({ models: [{ id: "faux-reasoner", reasoning: true }] });
+		const modelRuntime = await ModelRuntime.create({
+			credentials: AuthStorage.inMemory(),
+			modelsPath: null,
+			allowModelNetwork: false,
+		});
+		modelRuntime.registerNativeProvider(faux.provider);
+		const model = faux.getModel();
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
 			model,
+			modelRuntime,
 			thinkingLevel: "high",
 			settingsManager,
 			sessionManager,
 			resourceLoader,
 		});
 
-		const bashTool = session.agent.state.tools.find((tool) => tool.name === "bash")!;
+		// The model calls both tools, so they run through the durable tool loadout as the session runs them.
+		expect(session.getActiveToolNames()).toEqual(expect.arrayContaining(["bash", "bash_without_session_env"]));
 		expect(session.systemPrompt).toContain(
 			"You can inspect PI_* environment variables for current model and session details.",
 		);
-		await bashTool.execute("bash-env", { command: "printf ok" });
+		faux.setResponses([
+			fauxAssistantMessage([fauxToolCall("bash", { command: "printf ok" })], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxToolCall("bash_without_session_env", { command: "printf ok" })], {
+				stopReason: "toolUse",
+			}),
+			fauxAssistantMessage("done"),
+		]);
+		await session.prompt("run both shells");
+		await session.waitForIdle();
 		expect(sessionEnv).toMatchObject({
 			PI_SESSION_ID: session.sessionId,
 			PI_SESSION_FILE: session.sessionFile,
@@ -85,8 +106,7 @@ describe("AgentSession dynamic tool registration", () => {
 			PI_REASONING_LEVEL: session.thinkingLevel,
 		});
 
-		const optedOutBashTool = session.agent.state.tools.find((tool) => tool.name === "bash_without_session_env")!;
-		await optedOutBashTool.execute("bash-no-env", { command: "printf ok" });
+		expect(optedOutEnv).toBeDefined();
 		expect(optedOutEnv).not.toHaveProperty("PI_SESSION_ID");
 		expect(optedOutEnv).not.toHaveProperty("PI_SESSION_FILE");
 		expect(optedOutEnv).not.toHaveProperty("PI_PROVIDER");

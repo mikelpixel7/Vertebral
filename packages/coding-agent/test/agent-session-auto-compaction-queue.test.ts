@@ -22,7 +22,7 @@ describe("AgentSession auto-compaction queue resume", () => {
 		tempDir = join(tmpdir(), `pi-auto-compaction-queue-${Date.now()}`);
 		mkdirSync(tempDir, { recursive: true });
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-5") ?? getModel("anthropic", "claude-sonnet-4-6")!;
 		const agent = new Agent({
 			streamFn: streamSimple,
 			initialState: {
@@ -130,6 +130,8 @@ describe("AgentSession auto-compaction queue resume", () => {
 		await expect(runAutoCompaction("threshold", false)).resolves.toBe(true);
 
 		expect(continueSpy).not.toHaveBeenCalled();
+		expect(sessionManager.getEntries().filter((entry) => entry.type === "compaction")).toHaveLength(1);
+		expect(session.agent.hasQueuedMessages()).toBe(true);
 	});
 
 	it("should not compact repeatedly after overflow recovery already attempted", async () => {

@@ -12,7 +12,6 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { Agent } from "@earendil-works/pi-agent-core";
 import type {
 	AssistantMessage,
 	AssistantMessageEvent,
@@ -28,12 +27,18 @@ import type {
 	Usage,
 } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { AgentSession, type AgentSessionEvent } from "../src/core/agent-session.ts";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import type { AgentSession, AgentSessionEvent } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { openDurableHost } from "../src/core/durable/host.ts";
+import { createDurableBuiltinTools } from "../src/core/durable/tools.ts";
+import type { ExtensionRunner, ToolDefinition } from "../src/core/extensions/index.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import type { Settings } from "../src/core/settings-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
+import { createToolDefinitionFromAgentTool } from "../src/core/tools/tool-definition-wrapper.ts";
 import type { InlineExtension, ResourceLoader } from "../src/index.ts";
+import { createDurableAgentSession } from "./utilities/durable-agent-session.ts";
 import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
@@ -352,7 +357,6 @@ export interface HarnessOptions {
 
 export interface Harness {
 	session: AgentSession;
-	agent: Agent;
 	sessionManager: SessionManager;
 	settingsManager: SettingsManager;
 	/** Faux stream function state (call count, captured contexts). */
@@ -383,16 +387,6 @@ async function createHarnessWithResourceLoader(
 
 	const { streamFn, state: fauxState } = createFauxStreamFn(options.responses ?? ["ok"]);
 
-	const agent = new Agent({
-		getApiKey: () => "faux-key",
-		initialState: {
-			model,
-			systemPrompt: options.systemPrompt ?? "You are a test assistant.",
-			tools: options.tools ?? [],
-		},
-		streamFn: streamFn,
-	});
-
 	const sessionManager = SessionManager.inMemory();
 	const settingsManager = SettingsManager.create(tempDir, tempDir);
 
@@ -406,7 +400,9 @@ async function createHarnessWithResourceLoader(
 	const modelRegistry = await createInMemoryModelRegistry(authStorage);
 	modelRegistry.registerProvider(model.provider, {
 		baseUrl: model.baseUrl,
+		apiKey: "faux-key",
 		api: model.api,
+		streamSimple: streamFn,
 		models: [
 			{
 				id: model.id,
@@ -422,14 +418,52 @@ async function createHarnessWithResourceLoader(
 		],
 	});
 
-	const session = new AgentSession({
-		agent,
+	const modelRuntime = getModelRuntime(modelRegistry);
+	await modelRuntime.refresh({ allowNetwork: false });
+	const extensionRunnerRef: { current?: ExtensionRunner } = {};
+	const baseToolMap = new Map<string, ToolDefinition>();
+	if (options.baseToolsOverride) {
+		for (const tool of Object.values(options.baseToolsOverride)) {
+			baseToolMap.set(tool.name, createToolDefinitionFromAgentTool(tool));
+		}
+	} else {
+		for (const definition of createDurableBuiltinTools(tempDir, {
+			read: { autoResizeImages: settingsManager.getImageAutoResize() },
+			bash: { commandPrefix: settingsManager.getShellCommandPrefix(), shellPath: settingsManager.getShellPath() },
+		})) {
+			baseToolMap.set(definition.name, definition);
+		}
+	}
+	for (const tool of options.tools ?? []) {
+		baseToolMap.set(tool.name, createToolDefinitionFromAgentTool(tool));
+	}
+	const toolDefinitions = [...baseToolMap.values()];
+	const openDurable = (_sessionId: string) =>
+		openDurableHost({
+			modelRuntime,
+			settingsManager,
+			model,
+			cwd: tempDir,
+			toolDefinitions,
+			createToolContext: () => extensionRunnerRef.current?.createContext(),
+			storage: new MemoryStorage(),
+		});
+	const initialId = sessionManager.getSessionId();
+	const durable = await openDurable(initialId);
+
+	const session = createDurableAgentSession({
 		sessionManager,
 		settingsManager,
 		cwd: tempDir,
-		modelRuntime: getModelRuntime(modelRegistry),
-		resourceLoader,
+		modelRuntime,
+		resourceLoader:
+			options.systemPrompt === undefined
+				? resourceLoader
+				: { ...resourceLoader, getSystemPrompt: () => options.systemPrompt },
 		baseToolsOverride: options.baseToolsOverride,
+		extensionRunnerRef,
+		durable,
+		durableReopen: { initialId, open: openDurable },
 	});
 
 	const events: AgentSessionEvent[] = [];
@@ -446,7 +480,6 @@ async function createHarnessWithResourceLoader(
 
 	return {
 		session,
-		agent,
 		sessionManager,
 		settingsManager,
 		faux: fauxState,

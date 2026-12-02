@@ -62,6 +62,7 @@ describe("extension active tools next-turn refresh", () => {
 			expect(harness.session.getActiveToolNames()).toEqual(["switch_tools"]);
 
 			await harness.session.prompt("start");
+			await harness.session.waitForIdle();
 
 			expect(harness.session.getActiveToolNames()).toEqual(["after_switch"]);
 			expect(providerToolNames).toEqual([["switch_tools"], ["after_switch"]]);
@@ -90,6 +91,7 @@ describe("extension active tools next-turn refresh", () => {
 			]);
 
 			await harness.session.prompt("start");
+			await harness.session.waitForIdle();
 
 			expect(providerPrompts).toHaveLength(2);
 			expect(providerPrompts[0]).not.toBe(providerPrompts[1]);
@@ -135,6 +137,7 @@ describe("extension active tools next-turn refresh", () => {
 			]);
 
 			await harness.session.prompt("start");
+			await harness.session.waitForIdle();
 
 			expect(providerToolNames).toEqual([["switch_tools"], ["after_switch"]]);
 			expect(providerSystemPrompts).toHaveLength(2);

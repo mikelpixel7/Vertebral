@@ -1,28 +1,28 @@
-import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, type Message } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionBeforeCompactEvent } from "../../src/core/extensions/index.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
-function seedHistory(harness: Harness, totalTokens = 650): string {
+async function seedDurableHistory(harness: Harness, totalTokens: number): Promise<string> {
 	const model = harness.session.model!;
-	let recentUserId = "";
-	for (const label of ["old", "recent"]) {
-		recentUserId = harness.sessionManager.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: label.padEnd(400, "x") }],
-			timestamp: Date.now() - 2000,
-		});
-		const assistant = fauxAssistantMessage(label.padEnd(400, "y"), { timestamp: Date.now() - 1000 });
-		harness.sessionManager.appendMessage({
-			...assistant,
-			api: model.api,
-			provider: model.provider,
-			model: model.id,
-			usage: { ...assistant.usage, input: totalTokens, totalTokens },
-		});
-	}
-	harness.session.agent.state.messages = harness.sessionManager.buildSessionContext().messages;
-	return recentUserId;
+	const messages = ["old", "recent"].flatMap((label): Message[] => {
+		const assistant = fauxAssistantMessage(label.padEnd(400, "y"));
+		return [
+			{ role: "user", content: label.padEnd(400, "x"), timestamp: Date.now() },
+			{
+				...assistant,
+				api: model.api,
+				provider: model.provider,
+				model: model.id,
+				usage: { ...assistant.usage, input: totalTokens, totalTokens },
+			},
+		];
+	});
+	await harness.seedMessages(messages);
+	const { entries } = await harness.session.getSessionEntries();
+	const recent = entries.findLast((entry) => entry.type === "message" && entry.message.role === "user");
+	if (!recent) throw new Error("Missing recent seed user entry");
+	return recent.id;
 }
 
 // Regression coverage for #8133.
@@ -38,7 +38,7 @@ describe("AgentSession compaction model overrides", () => {
 		async (path) => {
 			const preparations: SessionBeforeCompactEvent[] = [];
 			const harness = await createHarness({
-				models: [{ id: "faux-1", contextWindow: 4000 }],
+				models: [{ id: "faux-1", contextWindow: 40_000 }],
 				tools: [],
 				settings: {
 					compaction: {
@@ -64,7 +64,7 @@ describe("AgentSession compaction model overrides", () => {
 				],
 			});
 			harnesses.push(harness);
-			const recentUserId = seedHistory(harness, path === "pre-prompt" ? 2500 : 650);
+			const recentUserId = await seedDurableHistory(harness, path === "pre-prompt" ? 38_500 : 650);
 
 			if (path === "manual") {
 				await harness.session.compact();
@@ -75,9 +75,10 @@ describe("AgentSession compaction model overrides", () => {
 								fauxAssistantMessage("", { stopReason: "error", errorMessage: "prompt is too long" }),
 								fauxAssistantMessage("recovered"),
 							]
-						: [fauxAssistantMessage(path === "post-run" ? "z".repeat(8000) : "done")],
+						: [fauxAssistantMessage(path === "post-run" ? "z".repeat(152_000) : "done")],
 				);
 				await harness.session.prompt("continue");
+				await harness.session.waitForIdle();
 			}
 
 			expect(preparations).toHaveLength(1);
@@ -105,14 +106,14 @@ describe("AgentSession compaction model overrides", () => {
 	it("uses the newly selected model without changing ordinary settings", async () => {
 		const harness = await createHarness({
 			models: [
-				{ id: "small", contextWindow: 4000 },
-				{ id: "big", contextWindow: 10000 },
+				{ id: "small", contextWindow: 40_000 },
+				{ id: "big", contextWindow: 100_000 },
 			],
 			tools: [],
 			settings: {
 				compaction: {
 					reserveTokens: 10,
-					modelOverrides: { "faux/big": { reserveTokens: 8000, keepRecentTokens: 150 } },
+					modelOverrides: { "faux/big": { reserveTokens: 80_000, keepRecentTokens: 150 } },
 				},
 			},
 			extensionFactories: [
@@ -128,14 +129,16 @@ describe("AgentSession compaction model overrides", () => {
 			],
 		});
 		harnesses.push(harness);
-		seedHistory(harness, 2500);
+		await seedDurableHistory(harness, 25_000);
 		harness.setResponses([fauxAssistantMessage("small response"), fauxAssistantMessage("big response")]);
 		await harness.session.prompt("continue on small");
+		await harness.session.waitForIdle();
 		expect(harness.eventsOfType("compaction_start")).toHaveLength(0);
 		// Retain usage from the small model: the next check must use the active big model's policy.
-		seedHistory(harness, 2500);
+		await seedDurableHistory(harness, 25_000);
 		await harness.session.setModel(harness.getModel("big")!);
 		await harness.session.prompt("continue on big");
+		await harness.session.waitForIdle();
 		expect(harness.eventsOfType("compaction_end")).toHaveLength(1);
 		expect(harness.eventsOfType("compaction_end")[0]?.result?.summary).toBe("big model summary");
 		expect(harness.settingsManager.getCompactionReserveTokens()).toBe(10);
@@ -156,9 +159,9 @@ describe("AgentSession compaction model overrides", () => {
 			},
 		});
 		harnesses.push(harness);
-		seedHistory(harness);
+		await seedDurableHistory(harness, 650);
 		const getAuth = harness.session.modelRuntime.getAuth.bind(harness.session.modelRuntime);
-		vi.spyOn(harness.session.modelRuntime, "getAuth").mockImplementation(async (model, ...args) => {
+		const auth = vi.spyOn(harness.session.modelRuntime, "getAuth").mockImplementation(async (model, ...args) => {
 			harness.session.agent.state.model = harness.getModel("second")!;
 			return getAuth(model, ...args);
 		});
@@ -170,6 +173,7 @@ describe("AgentSession compaction model overrides", () => {
 			},
 		]);
 		await harness.session.compact();
+		expect(auth).toHaveBeenCalled();
 		expect(requests).toEqual(["first"]);
 	});
 });

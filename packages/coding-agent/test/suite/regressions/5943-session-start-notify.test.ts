@@ -292,6 +292,7 @@ describe("regression #5943: session_start transient UI", () => {
 			],
 		});
 
+		const customMessageEnded = Promise.withResolvers<void>();
 		try {
 			const context: RebindContext = {
 				applyRuntimeSettings: () => {},
@@ -311,6 +312,9 @@ describe("regression #5943: session_start transient UI", () => {
 							return;
 						}
 						events.push(`${event.type}:${event.message.role}:${getMessageText(event)}`);
+						if (event.type === "message_end" && event.message.role === "custom") {
+							customMessageEnded.resolve();
+						}
 					});
 				},
 				updateAvailableProviderCount: async () => {},
@@ -319,6 +323,7 @@ describe("regression #5943: session_start transient UI", () => {
 			};
 
 			await interactiveModePrototype.rebindCurrentSession.call(context, { renderBeforeBind: true });
+			await customMessageEnded.promise;
 
 			expect(events).toEqual([
 				"render",
@@ -345,6 +350,7 @@ describe("regression #5943: session_start transient UI", () => {
 		});
 		harness.setResponses([fauxAssistantMessage("assistant from start")]);
 
+		const settled = Promise.withResolvers<void>();
 		try {
 			const context: RebindContext = {
 				applyRuntimeSettings: () => {},
@@ -360,6 +366,10 @@ describe("regression #5943: session_start transient UI", () => {
 				subscribeToAgent: () => {
 					events.push("subscribe");
 					harness.session.subscribe((event) => {
+						if (event.type === "agent_settled") {
+							settled.resolve();
+							return;
+						}
 						if (event.type !== "message_start" && event.type !== "message_end") {
 							return;
 						}
@@ -372,7 +382,8 @@ describe("regression #5943: session_start transient UI", () => {
 			};
 
 			await interactiveModePrototype.rebindCurrentSession.call(context, { renderBeforeBind: true });
-			await harness.session.agent.waitForIdle();
+			await settled.promise;
+			await harness.session.waitForIdle();
 
 			expect(events.slice(0, 3)).toEqual(["render", "subscribe", "bind"]);
 			expect(events).toContain("message_start:user:user from start");

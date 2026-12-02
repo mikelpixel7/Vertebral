@@ -194,6 +194,7 @@ export class AgentSessionRuntime {
 		});
 		this.beforeSessionInvalidate?.();
 		this.session.dispose();
+		await this.session.waitForDisposed();
 	}
 
 	private apply(result: CreateAgentSessionRuntimeResult): void {
@@ -287,19 +288,38 @@ export class AgentSessionRuntime {
 		if (beforeResult.cancelled) {
 			return { cancelled: true };
 		}
+		if (this.session.hasDurableHistory) {
+			const previousSessionFile = this.session.sessionFile;
+			const current = this.session.sessionManager;
+			const sessionManager = current.isPersisted()
+				? SessionManager.create(this.cwd, current.getSessionDir(), { parentSession: previousSessionFile })
+				: SessionManager.inMemory(this.cwd);
+			const selectedText = await this.session.forkDurableHistory(entryId, position, sessionManager);
+			await this.teardownCurrent("fork", sessionManager.getSessionFile());
+			this.apply(
+				await this.createRuntime({
+					cwd: this.cwd,
+					agentDir: this.services.agentDir,
+					sessionManager,
+					sessionStartEvent: { type: "session_start", reason: "fork", previousSessionFile },
+				}),
+			);
+			await this.finishSessionReplacement(options?.withSession);
+			return { cancelled: false, selectedText };
+		}
 		let targetLeafId: string | null;
 		let selectedText: string | undefined;
 
 		const selectedEntry = this.session.sessionManager.getEntry(entryId);
 		if (!selectedEntry) {
-			throw new Error("Invalid entry ID for forking");
+			throw new Error(`Invalid entry ID for forking: ${entryId}`);
 		}
 
 		if (position === "at") {
 			targetLeafId = selectedEntry.id;
 		} else {
 			if (selectedEntry.type !== "message" || selectedEntry.message.role !== "user") {
-				throw new Error("Invalid entry ID for forking");
+				throw new Error(`Invalid entry ID for forking: ${entryId}`);
 			}
 			targetLeafId = selectedEntry.parentId;
 			selectedText = extractUserMessageText(selectedEntry.message.content);
@@ -439,6 +459,7 @@ export class AgentSessionRuntime {
 		});
 		this.beforeSessionInvalidate?.();
 		this.session.dispose();
+		await this.session.waitForDisposed();
 		await this.services.modelRuntime.settleCredentialWrites();
 	}
 }

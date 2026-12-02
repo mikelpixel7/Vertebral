@@ -72,6 +72,7 @@ describe("issue #2023 queued slash-command follow-up", () => {
 		extensionApi?.sendUserMessage("/testcmd queued", { deliverAs: "followUp" });
 		releaseToolExecution?.();
 		await promptPromise;
+		await harness.session.waitForIdle();
 
 		expect(commandRuns).toEqual([]);
 		expect(getUserTexts(harness)).toEqual(["start", "/testcmd queued"]);

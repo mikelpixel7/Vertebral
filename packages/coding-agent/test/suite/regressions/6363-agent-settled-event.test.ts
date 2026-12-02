@@ -54,6 +54,7 @@ describe("regression #6363: agent settled event and idle waiting", () => {
 		]);
 
 		await harness.session.prompt("test");
+		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("agent_end").map((event) => event.willRetry)).toEqual([true, false]);
 		expect(harness.eventsOfType("agent_settled")).toEqual([{ type: "agent_settled", aborted: false }]);
@@ -82,6 +83,7 @@ describe("regression #6363: agent settled event and idle waiting", () => {
 		harness.setResponses([fauxAssistantMessage("first"), fauxAssistantMessage("second")]);
 
 		await harness.session.prompt("hello");
+		await harness.session.waitForIdle();
 
 		expect(getUserTexts(harness)).toEqual(["hello", "status follow-up"]);
 		expect(harness.eventsOfType("agent_end")).toHaveLength(2);

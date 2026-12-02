@@ -377,24 +377,42 @@ describe("createAgentSession with virtual models", () => {
 			const sessionManager = SessionManager.inMemory(tempDir);
 			const session = await open(sessionManager, before);
 			await session.prompt("one");
-			const firstAnswer = sessionManager.getLeafId()!;
+			await session.waitForIdle();
+			const firstAnswer = (await session.getSessionEntries()).entries.find(
+				(entry) => entry.type === "message" && entry.message.role === "assistant",
+			);
+			if (!firstAnswer) throw new Error("No assistant entry");
 			await session.setModel(after);
 			await session.prompt("two");
+			await session.waitForIdle();
 			// Navigating back to before the switch keeps `after` selected, but its model_change is on the old branch.
-			await session.navigateTree(firstAnswer);
+			await session.navigateTree(firstAnswer.id);
+			expect(session.model).toMatchObject({ provider: after.provider, id: after.id });
 			await session.prompt("three");
+			await session.waitForIdle();
 			session.dispose();
+			await session.waitForDisposed();
 
 			const resumed = await open(sessionManager);
 			onTestFinished(() => resumed.dispose());
 			expect(resumed.model).toMatchObject({ provider: after.provider, id: after.id });
+			const { messages } = resumed;
+			expect(messages.filter((message) => message.role === "user").map(({ content }) => content)).toEqual([
+				[{ type: "text", text: "one" }],
+				[{ type: "text", text: "three" }],
+			]);
 		}
 	});
 
 	it("does not record a physical selection on every prompt while requests are redirected", async () => {
 		const { runtime, faux } = await createRuntime();
-		faux.setResponses([fauxAssistantMessage("ok"), fauxAssistantMessage("ok")]);
-		const small = runtime.getModel("faux", "small")!;
+		const routedResponse = (_context: unknown, _options: unknown, _state: unknown, model: Model<string>) => ({
+			...fauxAssistantMessage("ok"),
+			provider: model.provider,
+			model: model.id,
+		});
+		faux.setResponses([routedResponse, routedResponse]);
+		const virtual = runtime.getModel("router", "auto")!;
 		const sessionManager = SessionManager.inMemory(tempDir);
 		const { session } = await createAgentSession({
 			cwd: tempDir,
@@ -405,17 +423,16 @@ describe("createAgentSession with virtual models", () => {
 			model: runtime.getModel("faux", "large"),
 		});
 		onTestFinished(() => session.dispose());
-		const prepareRequest = session.agent.prepareRequest!;
-		session.agent.prepareRequest = async (request, signal) => ({
-			...(await prepareRequest(request, signal)),
-			model: small,
-		});
+		await session.setModel(virtual);
+		await session.setThinkingLevel("low");
 
 		const modelChanges = () => sessionManager.getBranch().filter((entry) => entry.type === "model_change").length;
 		const initial = modelChanges();
 
 		await session.prompt("one");
+		await session.waitForIdle();
 		await session.prompt("two");
+		await session.waitForIdle();
 
 		expect(session.messages.filter((message) => message.role === "assistant")).toMatchObject([
 			{ model: "small" },
@@ -438,6 +455,7 @@ describe("createAgentSession with virtual models", () => {
 		expect(lastModelChange()).toMatchObject({ provider: "router", modelId: "auto" });
 
 		await session.prompt("again");
+		await session.waitForIdle();
 		expect(lastModelChange()).toMatchObject({ provider: "faux", modelId: "small" });
 	});
 });
