@@ -10,6 +10,7 @@ import type {
 	Model,
 	Models,
 	ModelThinkingLevel,
+	NestedToolCalls,
 	SystemMessage,
 	ThinkingBudgets,
 	Tool,
@@ -232,6 +233,8 @@ export type ToolExecutionResult<TDetails extends JsonValue = JsonValue> = {
 	readonly diagnostics?: readonly ToolDiagnostic[];
 	/** Spend of the execution itself, such as a model call; stored on the result and in `pi.usage.tools`. */
 	readonly usage?: Usage;
+	/** Calls this tool made to other tools; kept on the persisted tool-result message. */
+	readonly nestedCalls?: NestedToolCalls;
 	readonly control?: ToolControl;
 	/** A result is no park (`ToolPark`): only parks have a `kind`. */
 	readonly kind?: never;

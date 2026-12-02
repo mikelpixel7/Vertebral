@@ -2,10 +2,18 @@
 import { type Context, withAbortSignal } from "@earendil-works/chord/context";
 import { overlap } from "@earendil-works/chord/delta";
 import { copyJson, type JsonValue } from "@earendil-works/chord/json";
-import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
+import { contentText, type ImageContent, type TextContent } from "@earendil-works/pi-ai";
 import { defineTool, type JsonObject, type ToolExecutionApi, type ToolRegistration } from "@earendil-works/pi-durable";
 import type { ExtensionContext, ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
+import { NestedCallRecorder } from "../nested-tool-calls.ts";
 import { allToolNames, createToolDefinition, type ToolsOptions } from "../tools/index.ts";
+import { combineUsage } from "../usage-totals.ts";
+
+const durableNestedRecorders = new Map<string, NestedCallRecorder>();
+
+function rootCallId(callId: string): string {
+	return callId.split("/", 1)[0]!;
+}
 
 /** Use pi's implementations and only offer PowerShell on the platform that ships it. */
 export function createDurableBuiltinTools(cwd: string, options?: ToolsOptions): ToolDefinition[] {
@@ -37,6 +45,7 @@ export function adaptToolDefinition(
 		outputLimits: name === "bash" || name === "powershell" ? { retain: "tail" } : undefined,
 		async execute(args, api, context) {
 			const base = createContext?.();
+			const root = rootCallId(api.callId);
 			// Like the plain pi tool factories, a standalone host runs built-ins without a legacy session context.
 			const toolContext = base ? await createToolContext(base, api, context) : undefined;
 			let previousText = "";
@@ -63,19 +72,30 @@ export function adaptToolDefinition(
 					toolContext as ExtensionToolContext,
 				);
 				await onAfterExecute?.();
+				const recorder = durableNestedRecorders.get(root);
+				const nestedCalls = recorder?.snapshot();
+				const nestedUsage = !api.callId.includes("/") ? recorder?.totalUsage : undefined;
+				const usage =
+					nestedUsage === undefined
+						? result.usage
+						: result.usage === undefined
+							? nestedUsage
+							: combineUsage(result.usage, nestedUsage);
 				return {
 					output: result.content,
+					...(nestedCalls === undefined ? {} : { nestedCalls }),
 					structuredOutput:
 						outputSchema !== undefined && result.structuredContent !== undefined
 							? copyJson(result.structuredContent, { omitUndefinedProperties: true })
 							: undefined,
 					details: durableDetails(result.details),
 					isError: result.isError,
-					usage: result.usage,
+					usage,
 					control: result.terminate ? { terminate: true } : undefined,
 				};
 			} finally {
 				running = false;
+				if (base && !api.callId.includes("/")) durableNestedRecorders.delete(root);
 			}
 		},
 	});
@@ -98,6 +118,9 @@ async function createToolContext(
 	context: Context,
 ): Promise<ExtensionToolContext> {
 	const agent = await api.agent(context);
+	const root = rootCallId(api.callId);
+	const recorder = durableNestedRecorders.get(root) ?? new NestedCallRecorder();
+	durableNestedRecorders.set(root, recorder);
 	const registrations = new Map(
 		agent.extensions.flatMap((extension) => (extension.tools ?? []).map((tool) => [tool.name, tool] as const)),
 	);
@@ -105,6 +128,7 @@ async function createToolContext(
 	const executeTool: ExtensionToolContext["executeTool"] = async (name, input, options) => {
 		let args: JsonObject = {};
 		let id = `${api.callId}/0`;
+		let record: ReturnType<NestedCallRecorder["start"]>;
 		try {
 			const json = copyJson(input, { omitUndefinedProperties: true });
 			if (json === null || typeof json !== "object" || Array.isArray(json)) {
@@ -112,12 +136,16 @@ async function createToolContext(
 			}
 			args = json;
 			id = `${api.callId}/${++sequence}`;
+			const toolCall = { type: "toolCall" as const, id, name, arguments: args };
+			record = recorder.start(toolCall);
 			const callContext = options?.signal ? withAbortSignal(options.signal, context) : context;
 			const nested = await api.executeTool(name, args, callContext);
 			// Durable returns program data, not a second copy of the model output, for nested calls.
 			const value = nested.structuredOutput;
 			const hasSchema = registrations.get(name)?.structuredOutputSchema !== undefined;
-			const diagnostics = nested.diagnostics.map(({ message }) => message).join("\n");
+			const diagnostics = nested.diagnostics
+				.map(({ message }) => (message === `Tool ${name} is not available` ? `Tool ${name} not found` : message))
+				.join("\n");
 			const content = (hasSchema ? undefined : nestedContent(value)) ?? [
 				{
 					type: "text" as const,
@@ -125,8 +153,10 @@ async function createToolContext(
 						typeof value === "string" ? value : diagnostics || (value === undefined ? "" : JSON.stringify(value)),
 				},
 			];
+			recorder.finish(record, nested.isError, contentText(content, ""));
+			if (nested.usage) recorder.addUsage(nested.usage);
 			return {
-				toolCall: { type: "toolCall", id, name, arguments: args },
+				toolCall,
 				result: {
 					content,
 					details: nested.details,
@@ -138,6 +168,8 @@ async function createToolContext(
 				durationMs: nested.durationMs,
 			};
 		} catch (error) {
+			if (record !== undefined)
+				recorder.finish(record, true, error instanceof Error ? error.message : String(error));
 			return {
 				toolCall: { type: "toolCall", id, name, arguments: args },
 				result: {

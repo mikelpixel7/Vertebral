@@ -1464,6 +1464,7 @@ export async function appendToolResult(
 		content,
 		...(result.details === undefined ? {} : { details: result.details }),
 		...(result.usage === undefined ? {} : { usage: result.usage }),
+		...(result.nestedCalls === undefined ? {} : { nestedCalls: result.nestedCalls }),
 		isError: result.isError ?? false,
 		...(durationMs === undefined ? {} : { durationMs }),
 		timestamp,
