@@ -827,7 +827,8 @@ describe("AgentSession compaction characterization", () => {
 		expect(harness.session.isCompacting).toBe(false);
 		expect(harness.session.isIdle).toBe(true);
 
-		await expect(harness.session.prompt("next prompt")).resolves.toBeUndefined();
+		await expect(harness.session.prompt("next prompt")).resolves.toBe("started");
+		await harness.session.waitForIdle();
 		expect(await harness.session.getLastAssistantText()).toBe("continued");
 	});
 
@@ -912,7 +913,8 @@ describe("AgentSession compaction characterization", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("completed answer")]);
 
-		await expect(harness.session.prompt("hello")).resolves.toBeUndefined();
+		await expect(harness.session.prompt("hello")).resolves.toBe("started");
+		await harness.session.waitForIdle();
 
 		const compactionEnd = harness.eventsOfType("compaction_end").at(-1);
 		expect(compactionEnd).toMatchObject({
