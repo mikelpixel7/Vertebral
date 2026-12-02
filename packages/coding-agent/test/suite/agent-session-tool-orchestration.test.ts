@@ -77,7 +77,7 @@ describe("AgentSession tool orchestration", () => {
 
 		expect(harness.session.getActiveToolNames()).toEqual(["echo", "run_tools"]);
 		expect(harness.session.getCallableToolNames()).toEqual(["echo", "helper"]);
-		const find = (name: string) => harness.session.agent.state.tools.find((tool) => tool.name === name);
+		const find = (name: string) => harness.session.state.tools.find((tool) => tool.name === name);
 		expect(find("run_tools")?.description).toBe("Runs tools: echo, helper");
 		expect(find("echo")?.description).toBe("Echo text (also callable from run_tools).");
 
@@ -107,9 +107,10 @@ describe("AgentSession tool orchestration", () => {
 			[`${parent}/3`, "run_tools", "error"],
 		]);
 		// The record is persisted with the session.
-		const persisted = harness.sessionManager
-			.getBranch()
-			.find((entry) => entry.type === "message" && entry.message.role === "toolResult");
+		const { entries: persistedEntries } = await harness.session.getSessionEntries();
+		const persisted = persistedEntries.find(
+			(entry) => entry.type === "message" && entry.message.role === "toolResult",
+		);
 		expect(persisted?.type === "message" && persisted.message).toMatchObject({ nestedCalls: result.nestedCalls });
 	});
 

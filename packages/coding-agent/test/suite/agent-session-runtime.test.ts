@@ -203,9 +203,11 @@ describe("AgentSessionRuntime characterization", () => {
 		expect(runtime.session.sessionFile).toBe(firstSessionFile);
 		// The outgoing session settled before replacement: the interrupted tool
 		// call has a persisted tool result instead of dangling forever.
-		const outgoingEntries = SessionManager.open(outgoingSession.sessionFile!)
-			.getEntries()
-			.filter((entry) => entry.type === "message");
+		// The disposed outgoing session cannot be read; reopen its durable conversation.
+		await runtime.switchSession(outgoingSession.sessionFile!);
+		const outgoingEntries = (await runtime.session.getSessionEntries()).entries.filter(
+			(entry) => entry.type === "message",
+		);
 		expect(outgoingEntries.map((entry) => entry.message.role)).toEqual([
 			"system",
 			"user",

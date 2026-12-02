@@ -381,7 +381,7 @@ describe("AgentSession MCP integration", () => {
 		expect(declaredToolNames(harness)).toEqual(["codemode"]);
 		expect(nestedToolNames(harness)).toEqual([searchName, "mcp__docs__fail", "mcp__docs__shot"]);
 		// The description lists neither the server nor its tools; scripts search for them.
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+		const codemode = harness.session.state.tools.find((tool) => tool.name === "codemode");
 		expect(codemode?.description).not.toContain("mcp__docs");
 		expect(codemode?.description).not.toContain("Shared MCP Types:");
 
@@ -637,7 +637,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 
 		// The instructions stay out of every tool description.
 		const description = (name: string) =>
-			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
+			harness.session.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		expect(description("codemode")).not.toContain("mcp__docs");
 		expect(description("tool_search")).toBe(TOOL_SEARCH_DESCRIPTION);
 		for (const name of ["codemode", "tool_search"]) expect(description(name)).not.toContain("Always search");
