@@ -91,6 +91,7 @@ import {
 	type LiveState,
 	type CompactionResult as NativeCompactionResult,
 	type RunFailure,
+	type SettledSubmissionRecord,
 	SystemEntry,
 	type TaskId,
 	type ToolExecutionResult,
@@ -2189,6 +2190,13 @@ export class AgentSession {
 		return this.sessionManager.getBranch();
 	}
 
+	/** Notify listeners with the entry from the host mirror after its commit is observable. */
+	private _emitDurableBoundaryEntry(host: DurableHost, id: string): void {
+		if (this._durable !== host || host.mirror.ended) return;
+		const entry = historyEntries(this._historyIds(), host.mirror.entries).find((candidate) => candidate.id === id);
+		if (entry) this._emit({ type: "entry_appended", entry });
+	}
+
 	/** Commit durable boundary drafts (custom, custom_message, context_edit, compaction) and notify listeners after canonical context updates. */
 	private async _commitDurableBoundaryDrafts(drafts: SessionBoundaryDraft[]): Promise<void> {
 		const host = this._durable;
@@ -2270,21 +2278,33 @@ export class AgentSession {
 		if (prepared.length === 0) return;
 
 		const committedIds: string[] = [];
+		const pending: Promise<SettledSubmissionRecord>[] = [];
 		for (const entry of prepared) {
 			const submission = await host.conversation.submit({ type: "write", entry }, BACKGROUND_CONTEXT);
-			if (!this.isStreaming) {
-				const record = await submission.status(BACKGROUND_CONTEXT);
-				if (record.type === "write" && record.status === "done") {
-					committedIds.push(ids.format(record.entry));
-				}
+			if (this.isStreaming) {
+				pending.push(submission.wait(BACKGROUND_CONTEXT));
+				continue;
+			}
+			const record = await submission.status(BACKGROUND_CONTEXT);
+			if (record.type === "write" && record.status === "done") {
+				committedIds.push(ids.format(record.entry));
 			}
 		}
-		if (committedIds.length === 0) return;
-		const byId = new Map(this._durableBranchEntries().map((entry) => [entry.id, entry] as const));
-		for (const id of committedIds) {
-			const entry = byId.get(id);
-			if (entry) this._emit({ type: "entry_appended", entry });
+		if (pending.length > 0) {
+			void Promise.all(pending).then(
+				(records) => {
+					const pendingIds = records.flatMap((record) =>
+						record.type === "write" && record.status === "done" ? [ids.format(record.entry)] : [],
+					);
+					for (const id of [...committedIds, ...pendingIds]) this._emitDurableBoundaryEntry(host, id);
+				},
+				(error: unknown) => {
+					console.error("Could not observe durable boundary entries", error);
+				},
+			);
+			return;
 		}
+		for (const id of committedIds) this._emitDurableBoundaryEntry(host, id);
 	}
 
 	private async _flushPendingPreSettleWrites(): Promise<void> {
