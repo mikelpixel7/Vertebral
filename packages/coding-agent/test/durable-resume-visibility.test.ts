@@ -97,6 +97,16 @@ it("reads durable resume metadata from the record without attributing it to a fo
 		allMessagesText: "legacy prompt legacy reply",
 	});
 
+	// This fork is genuinely empty, not a second occurrence of the bug this file exists to catch. `forkFrom`
+	// writes a fresh header with NO `durableLocation` and copies the source's entries verbatim, so the only
+	// link in the fork's file names the PARENT's session id; `hasDurableTranscript()` refuses a link that is
+	// not the session's own, so the fork takes the legacy path and reports what it actually holds: nothing.
+	// The moment this fork runs, `openDurable` resolves `storageId = location?.storageId ?? sessionId` with no
+	// inherited location, so it gets its OWN durable directory and its own link, and this row stops being empty.
+	// The case where a fork shares the parent's directory is an in-session conversation branch
+	// (`agent-session.ts` `setDurableLocation({ storageId: previous?.storageId ?? ..., active: child.id })`),
+	// which writes no new session file: its row is the session's row and reads `location.active`, so it is
+	// covered by the record read rather than frozen here.
 	expect(forkInfo).toBeDefined();
 	expect(forkInfo?.messageCount).not.toBe(durableInfo?.messageCount);
 	expect(forkInfo?.firstMessage).toBe("(no messages)");
