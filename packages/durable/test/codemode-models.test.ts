@@ -14,9 +14,10 @@ import {
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import { MemoryStorage, ToolResultEntry, UsageDoc } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vitest";
-import { createCodemodeExtension } from "../src/codemode/codemode.ts";
+import { createCodemodeExtension, decidedResult } from "../src/codemode/codemode.ts";
 import type { ExecutionEnv } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
+import { recordUsage } from "../src/harness/usage.ts";
 import { allEntries, chatSetup, openChat } from "./chat-support.ts";
 import { context } from "./session-support.ts";
 import { deferred } from "./task-support.ts";
@@ -172,6 +173,16 @@ describe("code mode models.*", () => {
 		]);
 		// Counted once, under the internal tool, by the Harness.
 		expect(usage?.tools["pi.codemode.models.classify"]?.cost.total).toBeCloseTo(0.0012);
+	});
+
+	it("carries aggregate usage onto a decided result before the ledger records it", async () => {
+		const decided = decidedResult({ output: [{ type: "text", text: "sandbox changed" }], isError: true }, USAGE, {
+			calls: [],
+		});
+		const { harness, root } = await openChat(new MemoryStorage(), chatSetup());
+		await root.commit((tx) => recordUsage(tx, root.id, "tools", "codemode", decided.usage!), context);
+		expect((await harness.snapshot(UsageDoc, root.id, context))?.tools.codemode).toEqual(USAGE);
+		await harness.close(context);
 	});
 
 	it("resolves a model call that failed with its result, as the coding agent does", async () => {

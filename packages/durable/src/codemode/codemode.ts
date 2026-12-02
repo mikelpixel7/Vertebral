@@ -334,6 +334,19 @@ function errorResult(message: string): ToolExecutionResult {
 	return { output: [{ type: "text", text: message }], isError: true };
 }
 
+/** Carry aggregate usage onto an outcome decided outside the script, preserving the decided result shape. */
+export function decidedResult(
+	decided: ToolExecutionResult,
+	usage: Usage | undefined,
+	details: JsonValue,
+): ToolExecutionResult {
+	return {
+		...decided,
+		...(usage === undefined ? {} : { usage }),
+		details,
+	};
+}
+
 /** One execution of the code mode tool: a first run, or a rerun after a restart that replays the journal. */
 class CodemodeCall {
 	private readonly options: CodemodeToolOptions;
@@ -559,7 +572,7 @@ class CodemodeCall {
 
 	/** Store an outcome the call decided, and end the VM if it runs; returns the outcome. */
 	private async decide(decided: ToolExecutionResult): Promise<ToolExecutionResult> {
-		const result = { ...decided, details: this.details() as unknown as JsonValue };
+		const result = decidedResult(decided, this.usage, this.details() as unknown as JsonValue);
 		await this.api.commit(async (tx) => {
 			const run = await tx.doc(CodemodeRunDoc, this.api.taskId);
 			run.result ??= copyJson(result as unknown as JsonValue, { omitUndefinedProperties: true }) as JsonObject;
