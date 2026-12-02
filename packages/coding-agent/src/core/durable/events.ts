@@ -244,6 +244,7 @@ export function publishMirrorAdvance(
 	queues: Pick<Extract<AgentSessionEvent, { type: "queue_update" }>, "steering" | "followUp">,
 	retry?: DurableRetryControl,
 	liveAssistantStarted = false,
+	suppressEntryPresentation = false,
 ) {
 	const { previous, current } = update;
 	const before = live(previous);
@@ -287,7 +288,11 @@ export function publishMirrorAdvance(
 		}
 	};
 	publish(
-		nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst),
+		suppressEntryPresentation
+			? []
+			: nextFirst === undefined
+				? added
+				: added.filter(({ id }) => id < nextFirst),
 		previousPartial,
 		liveAssistantStarted,
 	);

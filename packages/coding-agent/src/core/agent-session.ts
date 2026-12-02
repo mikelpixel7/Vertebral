@@ -635,6 +635,8 @@ export class AgentSession {
 	private _durableEventPending = 0;
 	/** Starting input events wait for any system entries committed by request preparation. */
 	private _durableStartingMessages?: AgentSessionEvent[];
+	/** Suppresses presentation of the next durable write whose intent is a pre-generation abort record. */
+	private _suppressNextDurableEntryPresentation = false;
 	private _emittingAgentSettled = false;
 	/** Set while the run-end events (an `agent_end` extension handler) are emitted. */
 	private _emittingRunEnd = false;
@@ -880,6 +882,8 @@ export class AgentSession {
 					entry.id > previousId && projectEntryMessages(entry).some((message) => message.role === "assistant"),
 			);
 			const liveAssistantStarted = this._durableLiveAssistantActive;
+			const suppressEntryPresentation = this._suppressNextDurableEntryPresentation;
+			this._suppressNextDurableEntryPresentation = false;
 			if (!ended) this._syncLegacyTranscript(host);
 			publishMirrorAdvance(
 				update,
@@ -911,6 +915,7 @@ export class AgentSession {
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 				retryControl,
 				liveAssistantStarted,
+				suppressEntryPresentation,
 			);
 			if (committedAssistant || ended || host.mirror.live?.generation?.deferred !== undefined) {
 				this._durableLiveAssistantActive = false;
@@ -3825,13 +3830,18 @@ export class AgentSession {
 				for (const pending of this._pendingPreStartWrites.splice(0)) pending.done.resolve();
 				const message = this._emptyAbortedAssistant();
 				if (message) {
-					// No generation owns this run yet. Record the outcome as an ordinary durable entry.
-					await this._withCurrentDurable(async ({ conversation }) => {
-						await conversation.submit(
-							{ type: "write", entry: { kind: AssistantEntry.kind, model: [message] } },
-							BACKGROUND_CONTEXT,
-						);
-					});
+					// No generation owns this run yet. Record the outcome as an ordinary durable entry, but do not present it as a turn.
+					this._suppressNextDurableEntryPresentation = true;
+					try {
+						await this._withCurrentDurable(async ({ conversation }) => {
+							await conversation.submit(
+								{ type: "write", entry: { kind: AssistantEntry.kind, model: [message] } },
+								BACKGROUND_CONTEXT,
+							);
+						});
+					} finally {
+						this._suppressNextDurableEntryPresentation = false;
+					}
 				}
 				return { aborted: true };
 			}
