@@ -514,6 +514,16 @@ interface DurableCompactionPlan {
 	usage?: Usage;
 }
 
+type PendingBoundaryInput = {
+	text: string;
+	images: ImageContent[] | undefined;
+	behavior: "steer" | "followUp";
+	expand: boolean;
+	source: InputSource;
+	preflightResult?: (disposition: PromptDisposition) => void;
+	done: PromiseWithResolvers<PromptDisposition>;
+};
+
 export class AgentSession {
 	readonly agent: Agent;
 	readonly sessionManager: SessionManager;
@@ -645,6 +655,10 @@ export class AgentSession {
 	/** Resolvers waiting for every prompt intake in flight to finish admitting. */
 	private readonly _preflightWaiters: Array<() => void> = [];
 	private _deferredSettledActions: Array<() => Promise<void>> = [];
+	/** A durable turn_end continuation waiting for the run's final boundary to release it. */
+	private _durableTurnEndContinue = false;
+	private _durableTurnEndRunId?: TaskId;
+	private _durableTurnEndFollowUps: PendingBoundaryInput[] = [];
 	/** Transient callback-scoped state while durable `turn_end` or `agent_before_settle` boundary hooks execute. */
 	private _turnEndBoundaryActive = false;
 	private _isBeforeSettle = false;
@@ -654,15 +668,7 @@ export class AgentSession {
 	private _suppressTurnEndAgentStart = 0;
 	private _pendingPreSettleWrites: Array<{ appMessage: CustomMessage<unknown>; done: PromiseWithResolvers<void> }> =
 		[];
-	private _pendingBoundaryInputs: Array<{
-		text: string;
-		images: ImageContent[] | undefined;
-		behavior: "steer" | "followUp";
-		expand: boolean;
-		source: InputSource;
-		preflightResult?: (disposition: PromptDisposition) => void;
-		done: PromiseWithResolvers<PromptDisposition>;
-	}> = [];
+	private _pendingBoundaryInputs: PendingBoundaryInput[] = [];
 	/** Guard state while `before_agent_start` runs before durable admission. */
 	private _beforeAgentStartActive = false;
 	private _beforeAgentStartAborted = false;
@@ -2378,7 +2384,20 @@ export class AgentSession {
 		}
 		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
 		if (this.isStreaming) {
-			for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+			const steers = boundaryInputs.filter((item) => item.behavior === "steer");
+			const followUps = boundaryInputs.filter((item) => item.behavior === "followUp");
+			for (const item of steers) await this._submitBoundaryInput(item);
+			if (followUps.length > 0) {
+				if (steers.length > 0) {
+					this._durableTurnEndRunId = this._durable?.mirror.live?.run?.taskId;
+					this._durableTurnEndFollowUps.push(...followUps);
+				} else {
+					for (const item of followUps) await this._submitBoundaryInput(item);
+				}
+			} else if (boundary.valid && boundary.continue && boundaryInputs.length === 0) {
+				this._durableTurnEndContinue = true;
+				this._durableTurnEndRunId = this._durable?.mirror.live?.run?.taskId;
+			}
 			return boundary.entries;
 		}
 		const steers = boundaryInputs.filter((item) => item.behavior === "steer");
@@ -2419,7 +2438,7 @@ export class AgentSession {
 		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
 			this._holdingPreSettleCustomMessages = false;
 			await this._flushPendingPreSettleWrites();
-			return { continued: await this._continueQueuedInputs(runAborted), aborted: runAborted };
+			return { continued: await this._continueDurableTurnEnd(runAborted), aborted: runAborted };
 		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
@@ -2497,11 +2516,26 @@ export class AgentSession {
 	 * not launch a run of its own. Without this, steering and then aborting submits a fresh `continue` after the abort
 	 * and the session runs the work the user just stopped.
 	 */
-	private async _continueQueuedInputs(runAborted: boolean): Promise<boolean> {
+	private async _continueDurableTurnEnd(runAborted: boolean): Promise<boolean> {
+		const force = this._durableTurnEndContinue;
+		this._durableTurnEndContinue = false;
+		const continued = await this._continueQueuedInputs(runAborted, force);
+		const host = this._durable;
+		const activeRunId = host?.mirror.live?.run?.taskId;
+		const originalRunEnded = runAborted || activeRunId !== this._durableTurnEndRunId;
+		if (originalRunEnded && this._durableTurnEndFollowUps.length > 0) {
+			const followUps = this._durableTurnEndFollowUps.splice(0);
+			for (const item of followUps) await this._submitBoundaryInput(item, runAborted ? "queue" : undefined);
+		}
+		if (originalRunEnded) this._durableTurnEndRunId = undefined;
+		return continued;
+	}
+
+	private async _continueQueuedInputs(runAborted: boolean, force = false): Promise<boolean> {
 		if (runAborted) return false;
 		const host = this._durable;
 		if (!host || host.mirror.ended || this.isStreaming) return false;
-		if (this.getSteeringMessages().length === 0 && this.getFollowUpMessages().length === 0) return false;
+		if (!force && this.getSteeringMessages().length === 0 && this.getFollowUpMessages().length === 0) return false;
 		try {
 			await host.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
 			return true;
@@ -3745,7 +3779,7 @@ export class AgentSession {
 			});
 			return deferred.promise;
 		}
-		if ((this._turnEndBoundaryActive || this._isBeforeSettle) && !this.isStreaming && options?.streamingBehavior) {
+		if ((this._turnEndBoundaryActive || this._isBeforeSettle) && options?.streamingBehavior) {
 			const done = Promise.withResolvers<PromptDisposition>();
 			this._pendingBoundaryInputs.push({
 				text,
