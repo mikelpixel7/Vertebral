@@ -1244,7 +1244,13 @@ export class AgentSession {
 			}
 			return undefined;
 		}
-		if (isContextOverflow(message, model.contextWindow)) return { tasks: [], compaction: "overflow" };
+		// Durable providers may report prompt tokens in cacheWrite; those tokens still consume the context window.
+		if (
+			calculateContextTokens(message.usage) > model.contextWindow ||
+			isContextOverflow(message, model.contextWindow)
+		) {
+			return { tasks: [], compaction: "overflow" };
+		}
 		if (shouldCompact(calculateContextTokens(message.usage), model.contextWindow, settings)) {
 			return { tasks: [], compaction: "threshold" };
 		}
