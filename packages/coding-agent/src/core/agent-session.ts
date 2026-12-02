@@ -878,6 +878,7 @@ export class AgentSession {
 			if (this._durableId !== undefined && this._durableId !== this.sessionManager.getSessionId()) return;
 			const { started, ended, replaced } = runTransition(update);
 			if (ended) {
+				this._cacheWarmer?.onAgentSettled();
 				if (this.runFailure?.reason === "aborted") this._runCancellation?.cancel();
 				this._runCancellation = undefined;
 				if (!replaced) {
@@ -2768,6 +2769,7 @@ export class AgentSession {
 
 	/** Internal handler for agent events - shared by subscribe and reconnect */
 	private _handleAgentEvent = async (event: AgentEvent): Promise<void> => {
+		if (event.type === "agent_end") this._cacheWarmer?.onAgentSettled();
 		// Record the calls a tool made through ctx.executeTool() and their usage on its result message.
 		if (this._nestedToolCalls) {
 			if (event.type === "message_start" && event.message.role === "toolResult") {
