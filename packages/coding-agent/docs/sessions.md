@@ -14,9 +14,16 @@ The configuration root is `.vertebral-cli`. Inside it, `agent\` holds `auth.json
 under `durable\`, keyed by its session id: the conversation itself — every message, the structure it
 sits in and the tool state beside it — is committed there, turn by turn, and resuming reads it.
 
-The `.jsonl` under `sessions\` is a transcript of that same session, written for tools that read
-transcripts. It is not the record: nothing resumes from it, and losing it loses no conversation. If you
-are looking for what was said, read the durable record under `durable\`.
+That directory can hold **more than one conversation**, and normally does. Branching inside a running
+session keeps the branch where it is: same directory, an extra conversation beside the first. A session
+started with `--fork` is the exception — it is a new session id, so it gets its own directory.
+
+The `.jsonl` under `sessions\` is an **index**. It holds a header carrying the session's durable location
+and a single link entry naming the session — it contains no messages. It is not the record, and it is
+**not safe to delete**: the conversation survives, but this file is how the CLI finds a session at all, so
+deleting it leaves the record on disk with nothing listing or resuming it. If you are looking for what was
+said, read the durable record under `durable\`; the picker does exactly that, which is where its message
+count, preview and search text come from.
 
 ## Resuming
 
@@ -24,8 +31,8 @@ are looking for what was said, read the durable record under `durable\`.
 & C:\vertebral-test\vertebral.cmd --session C:\Users\<you>\.vertebral-cli\agent\sessions\--C--work--\<timestamp>_<id>.jsonl
 ```
 
-The transcript carries the provider and model it used, so resuming does not ask you to choose them
-again. Print mode reports the path it wrote on stderr as `Session: <path>`, which is how a script finds
+The index points at the record, and the conversation is restored from there, so a session opens where it
+left off. Print mode reports the path it wrote on stderr as `Session: <path>`, which is how a script finds
 the file it just created.
 
 ### Resuming from a different directory: the fork prompt

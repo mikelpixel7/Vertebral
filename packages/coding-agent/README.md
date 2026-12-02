@@ -53,11 +53,14 @@ Run the command from the prefix above with no arguments.
 
 The conversation is the `durable\` record. Each session's history, the structure it sits in and its tool
 state are committed there under one directory per session, and resuming reads that record. The `.jsonl`
-under `sessions\` is a transcript written for tools that read transcripts: it mirrors the conversation,
-it does not replace it, and nothing reads it back to resume. Relocation therefore has two subjects, the
-record and the transcript — both live inside the agent directory, so moving that directory moves the
-session. Set `VERTEBRAL_CODING_AGENT_DIR` to the new location and open the moved transcript by its **new**
-path with `--session <path>`: the conversation and its model come back without flags.
+under `sessions\` is an **index**, not a copy: a header carrying the session's durable location and one link
+entry naming the session, and no messages at all. Everything that lists or resumes a session goes through
+it — the picker's message count and preview are read from the `durable\` record, not from this file.
+**Do not delete it.** The conversation survives deletion, but the CLI finds a session through that file, so
+deleting it strands the session: the record is still on disk and nothing lists or resumes it any more.
+Relocation therefore has two subjects, the record and the index — both live inside the agent directory, so
+moving that directory moves the session. Set `VERTEBRAL_CODING_AGENT_DIR` to the new location and open the
+moved index by its **new** path with `--session <path>`.
 
 ## Remove it
 
