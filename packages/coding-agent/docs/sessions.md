@@ -65,6 +65,13 @@ See [Compaction Reference](compaction.md) for thresholds, retained boundaries, b
 
 By default, Pi stores sessions under `~/.pi/agent/sessions/`, grouped by working directory. Use `--session-dir`, `PI_CODING_AGENT_SESSION_DIR`, or the `sessionDir` setting to choose another location. The CLI option has highest precedence.
 
+What is stored in each of those two places is not the same thing, and the difference matters:
+
+- The **conversation** is the durable record under `~/.pi/agent/durable/<session-id>/`. Every message, the structure it sits in and its tool state are committed there as the session runs, and resuming reads that record.
+- The `.jsonl` file under `~/.pi/agent/sessions/` is an **index, not a copy**. It holds a header naming that session's durable location and a link, and it holds no messages. The session picker's message count and preview are read from the durable record, not from this file.
+
+The index is the only discovery surface, so **deleting the `.jsonl` strands the session** — the conversation survives and nothing can locate it. Do not treat that file as safe to delete.
+
 Use `--no-session` for an ephemeral run. An ephemeral session cannot be resumed after Pi exits.
 
 ## Export or share a session

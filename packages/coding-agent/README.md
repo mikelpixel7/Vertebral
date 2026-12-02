@@ -55,6 +55,14 @@ For a built-in AI provider, run `/login` inside Pi to connect a subscription or 
 
 See the [documentation](docs/index.md) for full setup and usage instructions.
 
+## Where a session's conversation lives
+
+A session's conversation is the **durable record** under `~/.pi/agent/durable/<session-id>/`. Every message, the structure it sits in and its tool state are committed there as the session runs, and resuming reads that record.
+
+The `.jsonl` file under `~/.pi/agent/sessions/` is an **index, not a copy**. It holds a header naming that session's durable location and a link, and it holds no messages. The session picker's message count and preview are read from the durable record, not from this file.
+
+The index is the only discovery surface, so **deleting the `.jsonl` strands the session** — the conversation survives and nothing can locate it. Do not treat that file as safe to delete.
+
 ## Share your OSS coding agent sessions
 
 If you use Pi for open source work, please share your coding agent sessions.
