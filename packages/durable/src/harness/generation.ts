@@ -960,7 +960,7 @@ async function classify(
 		const view = await runtime.context(conversationId, context, { at: cutoff });
 		const hasCut = selectCut(view, compaction.keepRecentTokens) !== undefined;
 		const foldTail =
-			!hasCut && hookOverflow && canFoldOverflowTail(view, compaction.keepRecentTokens, allowAfterCompaction);
+			!hasCut && overflow && canFoldOverflowTail(view, compaction.keepRecentTokens, allowAfterCompaction);
 		if (hasCut || foldTail) {
 			const text = overflowDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
 			await runtime.commit(async (tx): Promise<Next> => {

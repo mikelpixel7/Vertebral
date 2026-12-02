@@ -998,7 +998,9 @@ describe("durable length recovery", () => {
 		await harness.session.prompt("next prompt");
 		await harness.session.waitForIdle();
 
-		const edits = harness.sessionManager.getEntries().filter((entry) => entry.type === "context_edit");
+		const edits = (await harness.session.getSessionEntries()).entries.filter(
+			(entry) => entry.type === "context_edit",
+		);
 		expect(edits.filter((entry) => entry.targetId === partialId).at(-1)?.replacement).toBeNull();
 		expect(
 			harness.sessionManager
@@ -1050,7 +1052,9 @@ describe("durable length recovery", () => {
 
 		expect(harness.faux.state.callCount).toBe(2);
 		expect(overflowId).toBeDefined();
-		const edits = harness.sessionManager.getEntries().filter((entry) => entry.type === "context_edit");
+		const edits = (await harness.session.getSessionEntries()).entries.filter(
+			(entry) => entry.type === "context_edit",
+		);
 		expect(edits.filter((entry) => entry.targetId === overflowId).at(-1)?.replacement).toBeNull();
 	});
 
