@@ -406,8 +406,13 @@ describe("createAgentSession with virtual models", () => {
 
 	it("does not record a physical selection on every prompt while requests are redirected", async () => {
 		const { runtime, faux } = await createRuntime();
-		faux.setResponses([fauxAssistantMessage("ok"), fauxAssistantMessage("ok")]);
-		const small = runtime.getModel("faux", "small")!;
+		const routedResponse = (_context: unknown, _options: unknown, _state: unknown, model: Model<string>) => ({
+			...fauxAssistantMessage("ok"),
+			provider: model.provider,
+			model: model.id,
+		});
+		faux.setResponses([routedResponse, routedResponse]);
+		const virtual = runtime.getModel("router", "auto")!;
 		const sessionManager = SessionManager.inMemory(tempDir);
 		const { session } = await createAgentSession({
 			cwd: tempDir,
@@ -418,11 +423,8 @@ describe("createAgentSession with virtual models", () => {
 			model: runtime.getModel("faux", "large"),
 		});
 		onTestFinished(() => session.dispose());
-		const prepareRequest = session.agent.prepareRequest!;
-		session.agent.prepareRequest = async (request, signal) => ({
-			...(await prepareRequest(request, signal)),
-			model: small,
-		});
+		await session.setModel(virtual);
+		await session.setThinkingLevel("low");
 
 		const modelChanges = () => sessionManager.getBranch().filter((entry) => entry.type === "model_change").length;
 		const initial = modelChanges();
