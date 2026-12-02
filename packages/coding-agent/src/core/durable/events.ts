@@ -318,7 +318,10 @@ export function publishMirrorAdvance(
 			toolName: slot.name,
 			...(slot.parentToolCallId ? { parentToolCallId: slot.parentToolCallId } : {}),
 		};
-		if (slot.status === "running" && (old === undefined || old.status === "pending" || old.status === "sleeping")) {
+		const unstarted = old === undefined || old.status === "pending" || old.status === "sleeping";
+		// A call that ends without running (rejected at preflight, aborted while pending or parked) gets its start too:
+		// the pre-flip loop emitted a start for every call of the round before preparing it (agent-loop.ts:603).
+		if ((slot.status === "running" || slot.status === "done") && unstarted) {
 			emit({ type: "tool_execution_start", ...fields, args: slot.args ?? {} });
 		}
 		if (slot.status === "running" && (slot.output !== old?.output || slot.details !== old?.details)) {
