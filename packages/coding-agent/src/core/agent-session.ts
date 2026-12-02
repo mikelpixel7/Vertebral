@@ -633,6 +633,8 @@ export class AgentSession {
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
+	/** Boundary drafts keyed by answer entry while durable post-run decisions are pending. */
+	private readonly _durableTurnEndDrafts = new Map<string, SessionBoundaryDraft[]>();
 	/** Starting input events wait for any system entries committed by request preparation. */
 	private _durableStartingMessages?: AgentSessionEvent[];
 	/** Suppresses presentation of the next durable write whose intent is a pre-generation abort record. */
@@ -1177,7 +1179,7 @@ export class AgentSession {
 		api: HookApi,
 		context: Context,
 	): Promise<Awaited<ReturnType<GenerationHooks["afterRun"]>>> {
-		if (run.reason !== "answer" || this._manualCompactionPending) return undefined;
+		if (run.reason !== "answer" || this._manualCompactionPending || run.compacted !== undefined) return undefined;
 		const entry = await api.entry(AssistantEntry, run.answer, context);
 		const message = entry?.model?.find((item) => item.role === "assistant");
 		if (
@@ -1190,6 +1192,21 @@ export class AgentSession {
 		const model = this._modelForMessage(message);
 		const settings = this.settingsManager.getCompactionSettings(this.model);
 		if (!settings.enabled || !model || model.contextWindow <= 0) return undefined;
+		const answerId = this._historyIds().format(run.answer);
+		const boundaryDrafts = this._durableTurnEndDrafts.get(answerId);
+		if (
+			boundaryDrafts?.length === 1 &&
+			boundaryDrafts[0]?.type === "context_edit" &&
+			boundaryDrafts[0].replacement === null
+		) {
+			const preview = this._createBoundaryPreviewManager(boundaryDrafts);
+			const projected = estimateProjectedContextTokens(preview.buildSessionProjection(), preview.getBranch());
+			if (projected.tokens > model.contextWindow) return { tasks: [], compaction: "overflow" };
+			if (shouldCompact(projected.tokens, model.contextWindow, settings)) {
+				return { tasks: [], compaction: "threshold" };
+			}
+			return undefined;
+		}
 		if (isContextOverflow(message, model.contextWindow)) return { tasks: [], compaction: "overflow" };
 		if (shouldCompact(calculateContextTokens(message.usage), model.contextWindow, settings)) {
 			return { tasks: [], compaction: "threshold" };
@@ -2309,7 +2326,7 @@ export class AgentSession {
 	private async _runDurableTurnEndBoundary(
 		message: AssistantMessage,
 		toolResults: ToolResultMessage[],
-	): Promise<void> {
+	): Promise<SessionBoundaryDraft[]> {
 		const outcome: AgentActivityOutcome =
 			message.stopReason === "aborted" ? "aborted" : message.stopReason === "error" ? "error" : "completed";
 		this._lastActivityOutcome = outcome;
@@ -2333,6 +2350,7 @@ export class AgentSession {
 				},
 				(entries) => this._buildBoundaryContext(entries, "turn_end"),
 			);
+			if (messageEntryId !== "") this._durableTurnEndDrafts.set(messageEntryId, boundary.entries);
 		} finally {
 			this._turnEndBoundaryActive = false;
 		}
@@ -2342,7 +2360,7 @@ export class AgentSession {
 		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
 		if (this.isStreaming) {
 			for (const item of boundaryInputs) await this._submitBoundaryInput(item);
-			return;
+			return boundary.entries;
 		}
 		const steers = boundaryInputs.filter((item) => item.behavior === "steer");
 		const followUps = boundaryInputs.filter((item) => item.behavior === "followUp");
@@ -2350,7 +2368,7 @@ export class AgentSession {
 			const finalPreview = this._buildBoundaryContext([], "turn_end");
 			if (!finalPreview.canContinue && boundaryInputs.length === 0) {
 				this._reportInvalidBoundaryContinuation("turn_end");
-				return;
+				return boundary.entries;
 			}
 			this._suppressTurnEndRunEnd++;
 			this._suppressTurnEndAgentStart++;
@@ -2364,7 +2382,7 @@ export class AgentSession {
 			} else if (this._durable) {
 				await this._durable.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
 			}
-			return;
+			return boundary.entries;
 		}
 		if (boundaryInputs.length > 0) {
 			this._suppressTurnEndRunEnd++;
@@ -2372,6 +2390,7 @@ export class AgentSession {
 			for (const item of steers) await this._submitBoundaryInput(item);
 			for (const item of followUps) await this._submitBoundaryInput(item);
 		}
+		return boundary.entries;
 	}
 
 	private async _runDurableBeforeSettle(runAborted: boolean): Promise<{ continued: boolean; aborted: boolean }> {

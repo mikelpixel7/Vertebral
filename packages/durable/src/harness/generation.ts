@@ -294,6 +294,8 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				// Compact first and prepare again; the transcript is unchanged until the compaction appends.
 				await runtime.commit(async (tx): Promise<Next> => {
 					const child = await createCompaction(tx, conversationId, { reason: "threshold" }, runtime.taskId);
+					const live = await tx.doc(LiveDoc, conversationId);
+					if (live.run?.taskId === runtime.taskId) live.run.compacted = child;
 					const checkpoint = {
 						phase: "prepare",
 						attempt,
@@ -316,6 +318,8 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				if (threshold === "background" && (await tx.doc(LiveDoc, conversationId)).compactions === undefined) {
 					await createCompaction(tx, conversationId, { reason: "threshold" });
 				}
+				const live = await tx.doc(LiveDoc, conversationId);
+				if (compacted !== undefined && live.run?.taskId === runtime.taskId) live.run.compacted = compacted;
 				const request = {
 					attempt,
 					...(compacted === undefined ? {} : { compacted }),
@@ -979,6 +983,7 @@ async function classify(
 					},
 					runtime.taskId,
 				);
+				if (live.run?.taskId === runtime.taskId) live.run.compacted = child;
 				const checkpoint = { phase: "prepare", attempt, compacted: child, overflow: text } as const;
 				return { status: "waiting", checkpoint, on: [child], policy: "allSettled" };
 			}, context);
@@ -1183,7 +1188,11 @@ function holdRun(tx: Tx, live: Draft<LiveState>, runtime: Runtime, end: Omit<Run
 	delete live.tools;
 	delete live.nestedTools;
 	// A run started before `first` was recorded has its answer as its first entry.
-	const summary: RunSummary = { ...end, first: run.first ?? end.answer };
+	const summary: RunSummary = {
+		...end,
+		first: run.first ?? end.answer,
+		...(run.compacted === undefined ? {} : { compacted: run.compacted }),
+	};
 	return { status: "running", checkpoint: { phase: "finish", run: summary } };
 }
 

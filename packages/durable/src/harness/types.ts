@@ -1222,6 +1222,8 @@ export interface GenerationHooks {
 export type RunSummary = {
 	/** A final answer, or a tool round whose every call asked to `terminate`. */
 	readonly reason: "answer" | "terminate";
+	/** A compaction task this run waited for before its answer, if any. */
+	readonly compacted?: TaskId<CompactionResult>;
 	/**
 	 * The run's first entry (`LiveRun.first`): the first one the boundary that started it placed, for a continue the failed
 	 * run's it continues, otherwise its first tool-calling answer; the answer itself for a run that has none of these.

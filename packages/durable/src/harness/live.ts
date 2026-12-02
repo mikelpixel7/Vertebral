@@ -144,6 +144,8 @@ export type LiveRun = {
 	inputs: SubmissionId[];
 	/** Tool rounds so far, which `AgentState.maxTurns` bounds; an `onYield` continuation starts the count over. */
 	turns: number;
+	/** A compaction task this run waited for before its answer, if any. */
+	compacted?: TaskId<CompactionResult>;
 	/**
 	 * The run's first entry: the first one the boundary that started it placed, a continue's the failed run's it
 	 * continues; otherwise its first tool-calling answer. A run started before it was recorded may lack it; `afterRun`
