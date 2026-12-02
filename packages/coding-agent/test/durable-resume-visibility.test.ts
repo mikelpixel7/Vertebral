@@ -1,0 +1,104 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
+import { ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import { afterEach, expect, it } from "vitest";
+import { AuthStorage } from "../src/core/auth-storage.ts";
+import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { createAgentSession } from "../src/core/sdk.ts";
+import { SessionManager } from "../src/core/session-manager.ts";
+import { SettingsManager } from "../src/core/settings-manager.ts";
+import { createTestResourceLoader } from "./utilities.ts";
+
+const cleanups: Array<() => void | Promise<void>> = [];
+
+afterEach(async () => {
+	while (cleanups.length > 0) await cleanups.pop()?.();
+});
+
+async function closeSession(session: { dispose(): void; waitForDisposed(): Promise<void> }): Promise<void> {
+	session.dispose();
+	await session.waitForDisposed();
+}
+
+it("reads durable resume metadata from the record without attributing it to a fork", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-resume-reader-"));
+	const sessionsDir = join(cwd, "sessions");
+	cleanups.push(() => rmSync(cwd, { recursive: true, force: true }));
+
+	const faux = fauxProvider();
+	const modelRuntime = await ModelRuntime.create({
+		credentials: AuthStorage.inMemory(),
+		modelsPath: null,
+		allowModelNetwork: false,
+	});
+	modelRuntime.registerNativeProvider(faux.provider);
+	await modelRuntime.refresh({ allowNetwork: false });
+
+	const manager = SessionManager.create(cwd, sessionsDir);
+	const sessionFile = manager.getSessionFile()!;
+	const session = (
+		await createAgentSession({
+			cwd,
+			agentDir: cwd,
+			model: faux.getModel(),
+			modelRuntime,
+			resourceLoader: createTestResourceLoader(),
+			sessionManager: manager,
+			settingsManager: SettingsManager.inMemory({ compaction: { enabled: false } }),
+		})
+	).session;
+	cleanups.push(() => closeSession(session));
+
+	const marker = "P33_RECORD_ONLY_MARKER_7f3c9a";
+	const prompt = `user prompt ${marker}`;
+	faux.setResponses([fauxAssistantMessage(`assistant reply ${marker}`)]);
+	await session.prompt(prompt);
+	await session.waitForIdle();
+	const durableMessages = await session.getMessages();
+	manager.setDurableLocation({
+		storageId: manager.getSessionId(),
+		active: ROOT_CONVERSATION_ID,
+		branches: [ROOT_CONVERSATION_ID],
+	});
+	await closeSession(session);
+	cleanups.pop();
+
+	const jsonl = readFileSync(sessionFile, "utf8");
+	expect(jsonl).toContain("durableLocation");
+	expect(jsonl).toContain("coding-agent.durable-transcript");
+	expect(jsonl).not.toContain(marker);
+	expect(existsSync(join(cwd, "durable", manager.getSessionId()))).toBe(true);
+
+	const legacy = SessionManager.create(cwd, sessionsDir);
+	legacy.appendMessage({ role: "user", content: "legacy prompt", timestamp: 1 });
+	legacy.appendMessage(fauxAssistantMessage("legacy reply"));
+	const legacyFile = legacy.getSessionFile()!;
+
+	const fork = SessionManager.forkFrom(sessionFile, cwd, sessionsDir, { id: "p33-fork" });
+	const forkFile = fork.getSessionFile()!;
+
+	const sessions = await SessionManager.list(cwd, sessionsDir);
+	const durableInfo = sessions.find(({ path }) => path === sessionFile);
+	const legacyInfo = sessions.find(({ path }) => path === legacyFile);
+	const forkInfo = sessions.find(({ path }) => path === forkFile);
+
+	expect(durableInfo).toBeDefined();
+	expect(durableInfo?.messageCount).toBe(durableMessages.length);
+	expect(durableInfo?.messageCount).toBeGreaterThan(0);
+	expect(durableInfo?.firstMessage).toBe(prompt);
+	expect(durableInfo?.firstMessage).not.toBe("(no messages)");
+	expect(durableInfo?.allMessagesText).toContain(marker);
+
+	expect(legacyInfo).toMatchObject({
+		messageCount: 2,
+		firstMessage: "legacy prompt",
+		allMessagesText: "legacy prompt legacy reply",
+	});
+
+	expect(forkInfo).toBeDefined();
+	expect(forkInfo?.messageCount).not.toBe(durableInfo?.messageCount);
+	expect(forkInfo?.firstMessage).toBe("(no messages)");
+	expect(forkInfo?.allMessagesText).not.toContain(marker);
+});

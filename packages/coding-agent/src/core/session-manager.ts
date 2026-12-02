@@ -34,6 +34,7 @@ import { createInterface } from "readline";
 import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
+import { readDurableResumeInfo } from "./durable/resume-reader.ts";
 import {
 	type BashExecutionMessage,
 	type CustomMessage,
@@ -826,6 +827,7 @@ async function buildSessionInfo(
 		const allMessages: string[] = [];
 		let name: string | undefined;
 		let lastActivityTime: number | undefined;
+		let durableTranscriptLinked = false;
 
 		// No signal for the stream: leaving the loop early stops readline from listening for the stream's
 		// errors, so a later abort would destroy it with an 'error' no listener handles (#11956). The loop
@@ -847,6 +849,14 @@ async function buildSessionInfo(
 				// Extract session name (use latest, including explicit clears)
 				if (entry.type === "session_info") {
 					name = entry.name?.trim() || undefined;
+				}
+				if (
+					header.durableLocation &&
+					entry.type === "custom" &&
+					entry.customType === DURABLE_TRANSCRIPT_LINK &&
+					entry.data === header.id
+				) {
+					durableTranscriptLinked = true;
 				}
 
 				if (entry.type !== "message") continue;
@@ -876,6 +886,17 @@ async function buildSessionInfo(
 		signal?.throwIfAborted();
 
 		if (!header) return null;
+
+		if (header.durableLocation && durableTranscriptLinked) {
+			const durableInfo = await readDurableResumeInfo(filePath, header.durableLocation, signal);
+			if (durableInfo) {
+				messageCount = durableInfo.messageCount;
+				firstMessage = durableInfo.firstMessage === "(no messages)" ? "" : durableInfo.firstMessage;
+				allMessages.length = 0;
+				if (durableInfo.allMessagesText) allMessages.push(durableInfo.allMessagesText);
+				lastActivityTime = durableInfo.lastActivityTime;
+			}
+		}
 
 		const cwd = typeof header.cwd === "string" ? header.cwd : "";
 		const parentSessionPath = header.parentSession;
