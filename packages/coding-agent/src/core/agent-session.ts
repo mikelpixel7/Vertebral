@@ -1282,6 +1282,16 @@ export class AgentSession {
 			};
 		}
 
+		// The product's result for an aborted call is the text "Operation aborted" (the agent loop's, agent-loop.ts:626),
+		// not the harness diagnostic. A nested call keeps the diagnostic: its script reads the error from it.
+		if (!call.parent && diagnostics.some((diagnostic) => diagnostic.code === "aborted")) {
+			return {
+				...result,
+				output: [{ type: "text", text: "Operation aborted" }],
+				diagnostics: diagnostics.filter((diagnostic) => diagnostic.code !== "aborted"),
+			};
+		}
+
 		// Harness rejections (unoffered/invalid/aborted/interrupted) never executed the tool and skip tool_result hooks.
 		if (
 			diagnostics.some(
