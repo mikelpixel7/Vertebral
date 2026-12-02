@@ -644,6 +644,17 @@ export class AgentSession {
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
+	/** Parallel model-tool preflights wait here before any call can execute. */
+	private _durableToolPreflight?: {
+		readonly callIds: ReadonlySet<string>;
+		readonly completed: Set<string>;
+		readonly done: PromiseWithResolvers<void>;
+	};
+	/** The conversation abort mark, exposed to the preflight barrier without waiting for task idle. */
+	private _durableAbortMark?: Promise<unknown>;
+	/** Initial prompt callers with tool_call handlers wait until the first response either preflights or settles. */
+	private _durablePromptToolGate?: PromiseWithResolvers<void>;
+	private _durablePromptToolRoundStarted = false;
 	/** Boundary drafts keyed by answer entry while durable post-run decisions are pending. */
 	private readonly _durableTurnEndDrafts = new Map<string, SessionBoundaryDraft[]>();
 	/** Starting input events wait for any system entries committed by request preparation. */
@@ -1303,13 +1314,14 @@ export class AgentSession {
 
 	private async _durableBeforeTool(
 		call: ToolHookCall,
-		_context: Context,
+		context: Context,
 	): Promise<{ arguments?: JsonObject; block?: string; sleep?: { readonly until?: number } } | undefined> {
-		// Wait for any in-flight lifecycle extension events (e.g., assistant message_end) before firing tool_call.
-		await this._durableEventQueue;
 		if (this._toolCallGatePassed.delete(call.id)) return undefined;
 		const runner = this._extensionRunner;
 		if (!runner.hasHandlers("tool_call")) return undefined;
+		const preflight = this._durableToolPreflightFor(call, context);
+		// Wait for any in-flight lifecycle extension events (e.g., assistant message_end) before firing tool_call.
+		await this._durableEventQueue;
 
 		const snapshotBefore = this._durable?.registry.snapshot();
 		let result: BeforeToolCallResult | undefined;
@@ -1329,8 +1341,14 @@ export class AgentSession {
 		if (result?.block) {
 			const reason = result.reason || "Tool execution was blocked";
 			this._blockedToolDecisions.set(call.id, { reason, terminate: result.terminate });
+			await this._durableToolPreflightDone(preflight, call.id, context);
 			return { block: reason };
 		}
+
+		// A parallel round must finish every tool_call preflight before one task can commit intent and execute. This keeps
+		// later preflight aborts from allowing an earlier prepared call to run and keeps tool_call observers before results.
+		await this._durableToolPreflightDone(preflight, call.id, context);
+		if (this._durableAbortMark !== undefined) return { block: "Operation aborted" };
 
 		// Commit any loadout or server tool registrations triggered inside tool_call (e.g. MCP waitForServers).
 		await this.flushDurableConfig();
@@ -1342,6 +1360,55 @@ export class AgentSession {
 			return { sleep: { until: 0 } };
 		}
 		return undefined;
+	}
+
+	private _durableToolPreflightFor(call: ToolHookCall, _context: Context): typeof this._durableToolPreflight {
+		if (call.parent !== undefined) return undefined;
+		const liveTools = this._durable?.mirror.live?.tools ?? [];
+		const callIds = new Set(
+			liveTools.filter((slot) => slot.taskId !== undefined && slot.unoffered !== true).map((slot) => slot.callId),
+		);
+		if (!callIds.has(call.id) || callIds.size < 2) return undefined;
+		this._durablePromptToolRoundStarted = true;
+		const current = this._durableToolPreflight;
+		if (
+			current !== undefined &&
+			current.callIds.size === callIds.size &&
+			[...callIds].every((id) => current.callIds.has(id))
+		) {
+			return current;
+		}
+		const created = {
+			callIds,
+			completed: new Set<string>(),
+			done: Promise.withResolvers<void>(),
+		};
+		this._durableToolPreflight = created;
+		return created;
+	}
+
+	private async _durableToolPreflightDone(
+		barrier: typeof this._durableToolPreflight,
+		callId: string,
+		context: Context,
+	): Promise<void> {
+		if (barrier === undefined || context.abortSignal?.aborted) return;
+		barrier.completed.add(callId);
+		if (barrier.completed.size === barrier.callIds.size || context.abortSignal?.aborted) barrier.done.resolve();
+		await barrier.done.promise;
+		if (this._durableToolPreflight === barrier) {
+			this._durableToolPreflight = undefined;
+			const gate = this._durablePromptToolGate;
+			const abort = this._durableAbortMark;
+			if (gate !== undefined) {
+				if (abort === undefined) gate.resolve();
+				else
+					void abort.then(
+						() => gate.resolve(),
+						() => gate.resolve(),
+					);
+			}
+		}
 	}
 
 	private async _durableAfterTool(
@@ -1500,6 +1567,14 @@ export class AgentSession {
 
 	/** Emit durable-sourced events to extensions before public subscribers, preserving strict order. */
 	private _dispatchDurableEvent(event: AgentSessionEvent): void {
+		if (
+			(event.type === "message_end" &&
+				event.message.role === "assistant" &&
+				event.message.stopReason !== "toolUse") ||
+			(event.type === "agent_settled" && !this._durablePromptToolRoundStarted)
+		) {
+			this._durablePromptToolGate?.resolve();
+		}
 		if (this._durablePreEmittedAssistantStart) {
 			if (event.type === "turn_start") return;
 			if (event.type === "message_start" && event.message.role === "assistant") {
@@ -3369,7 +3444,11 @@ export class AgentSession {
 	/** Full model context, never the synchronous entries window. */
 	async getMessages(): Promise<readonly AgentMessage[]> {
 		const host = this._durable;
-		return host ? (await host.conversation.context(BACKGROUND_CONTEXT)).messages : this.messages;
+		if (!host) return this.messages;
+		// A tool_call preflight may await a session read while the durable line holds the round's pending tool tasks. Read the
+		// synchronous mirror in that narrow window so observers see the settled assistant before any tool results.
+		if (this._durableToolPreflight !== undefined) return projectEntriesToMessages(host.mirror.entries);
+		return (await host.conversation.context(BACKGROUND_CONTEXT)).messages;
 	}
 
 	/** Render system sections against the current resolved durable agent and context. */
@@ -4060,12 +4139,24 @@ export class AgentSession {
 			whenIdle,
 			...(onAbort === undefined ? {} : { onAbort }),
 		};
-		return this._withCurrentDurable(async (host) => {
-			const started = await host.submitStartingInput(draft);
-			if (started !== undefined) return false;
-			const submission = await host.conversation.submit(draft, BACKGROUND_CONTEXT);
-			return host.mirror.inbox?.items.some((item) => item.id === submission.id) ?? false;
-		});
+		const toolGate = this._extensionRunner.hasHandlers("tool_call") ? Promise.withResolvers<void>() : undefined;
+		this._durablePromptToolRoundStarted = false;
+		this._durablePromptToolGate = toolGate;
+		try {
+			return await this._withCurrentDurable(async (host) => {
+				const started = await host.submitStartingInput(draft);
+				if (started !== undefined) {
+					if (toolGate !== undefined) await toolGate.promise;
+					return false;
+				}
+				const submission = await host.conversation.submit(draft, BACKGROUND_CONTEXT);
+				if (toolGate !== undefined) await toolGate.promise;
+				return host.mirror.inbox?.items.some((item) => item.id === submission.id) ?? false;
+			});
+		} finally {
+			if (this._durablePromptToolGate === toolGate) this._durablePromptToolGate = undefined;
+			this._durablePromptToolRoundStarted = false;
+		}
 	}
 
 	private async _startDurableWithWrites(
@@ -4497,8 +4588,14 @@ export class AgentSession {
 		if (this._beforeAgentStartDone) {
 			await this._beforeAgentStartDone;
 		}
-		await this._durable?.conversation.abort(BACKGROUND_CONTEXT);
-		await this.waitForIdle();
+		const mark = this._durable?.conversation.abort(BACKGROUND_CONTEXT);
+		this._durableAbortMark = mark;
+		try {
+			await mark;
+			await this.waitForIdle();
+		} finally {
+			if (this._durableAbortMark === mark) this._durableAbortMark = undefined;
+		}
 	}
 
 	async waitForIdle(): Promise<void> {
@@ -5858,7 +5955,7 @@ export class AgentSession {
 						this._extensionAbortHandler();
 						return;
 					}
-					void this.abort();
+					void this.abort().catch(() => {});
 				},
 				hasPendingMessages: () => this.pendingMessageCount > 0,
 				shutdown: () => {
