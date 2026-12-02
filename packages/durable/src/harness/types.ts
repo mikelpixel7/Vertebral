@@ -1148,17 +1148,25 @@ export interface GenerationHooks {
 		api: HookApi,
 		context: Context,
 	): HookResult<{ readonly payload: unknown }>;
-	/** Every terminal provider message, before classification. May optionally classify a response as overflow recovery. */
+	/**
+	 * Every terminal provider message, before classification. May optionally classify a response as overflow recovery,
+	 * or reject its tool calls (`rejectCalls`): the response's calls then form a tool round in which none runs, each
+	 * settling an error result that says it was not executed and why, and the run continues like after any round.
+	 */
 	afterResponse(
 		message: AssistantMessage,
 		api: HookApi,
 		context: Context,
-	): HookResult<{
-		readonly kind: "overflow";
-		readonly omit?: { readonly kind: string };
-		readonly errorMessage?: string;
+	): HookResult<
+		| {
+				readonly kind: "overflow";
+				readonly omit?: { readonly kind: string };
+				readonly errorMessage?: string;
+		  }
+		| { readonly kind: "rejectCalls"; readonly reason: string }
 		// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing
-	} | void>;
+		| void
+	>;
 	/** Fallback assistant response for an aborted, unanswered turn that has no committed partial. The first result wins. */
 	abortResponse?(api: HookApi, context: Context): HookResult<AssistantMessage>;
 	/**

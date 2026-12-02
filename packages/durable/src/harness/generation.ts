@@ -164,6 +164,8 @@ export type GenerationResult = { entryId: EntryId };
 
 type Runtime = TaskRuntime<GenerationInput, GenerationCheckpoint, GenerationResult, GenerationHooks>;
 type Next = NextTaskState<GenerationCheckpoint, GenerationResult>;
+/** What an `afterResponse` hook decided about a terminal message. */
+type ResponseDecision = Extract<Awaited<ReturnType<GenerationHooks["afterResponse"]>>, { readonly kind: string }>;
 type RequestResolution = NonNullable<Awaited<ReturnType<NonNullable<GenerationHooks["resolveRequestModel"]>>>>;
 type RoutedRequest = Extract<RequestResolution, { kind: "route" }>;
 
@@ -917,18 +919,20 @@ async function classify(
 		}, context);
 		return;
 	}
-	let responseDecision:
-		| { readonly kind: "overflow"; readonly omit?: { readonly kind: string }; readonly errorMessage?: string }
-		| undefined;
+	let responseDecision: ResponseDecision | undefined;
 	await runtime.hooks.each("afterResponse", async (hook) => {
 		const decision = await hook(message, runtime, context);
 		if (responseDecision === undefined && decision !== undefined) responseDecision = decision;
 	});
 	const calls = message.content.filter((content): content is ToolCall => content.type === "toolCall");
+	if (responseDecision?.kind === "rejectCalls" && calls.length > 0) {
+		return rejectToolRound(runtime, message, calls, responseDecision.reason, context);
+	}
 	if (message.stopReason === "toolUse" && calls.length > 0) {
 		return startToolRound(runtime, request, message, calls, context);
 	}
-	const hookOverflow = responseDecision?.kind === "overflow";
+	const overflowDecision = responseDecision?.kind === "overflow" ? responseDecision : undefined;
+	const hookOverflow = overflowDecision !== undefined;
 	if (
 		!hookOverflow &&
 		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
@@ -947,13 +951,13 @@ async function classify(
 		const hasCut = selectCut(view, compaction.keepRecentTokens) !== undefined;
 		const foldTail = !hasCut && hookOverflow && canFoldOverflowTail(view, compaction.keepRecentTokens);
 		if (hasCut || foldTail) {
-			const text = responseDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
+			const text = overflowDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
 			await runtime.commit(async (tx): Promise<Next> => {
 				const live = await tx.doc(LiveDoc, conversationId);
 				const entry = await appendAssistant(tx, conversationId, message);
-				if (responseDecision?.omit !== undefined) {
+				if (overflowDecision?.omit !== undefined) {
 					await tx.appendEntry(conversationId, {
-						kind: responseDecision.omit.kind,
+						kind: overflowDecision.omit.kind,
 						edits: [{ target: entry.id, action: "omit" }],
 					});
 				}
@@ -974,7 +978,7 @@ async function classify(
 		hookOverflow &&
 		(message.stopReason === "stop" || message.stopReason === "length" || message.stopReason === "toolUse")
 	) {
-		return answer(runtime, message, context, responseDecision?.omit);
+		return answer(runtime, message, context, overflowDecision?.omit);
 	}
 	const policy = settings.retry;
 	// An overflow is never retried: only a compaction can make the next request fit.
@@ -1317,6 +1321,39 @@ async function startToolRound(
 		}
 		const checkpoint = { phase: "tools", assistant: entry.id, tools, pending } as const;
 		return { status: "waiting", checkpoint, on: tools, policy: "allSettled" };
+	}, context);
+}
+
+/**
+ * A response whose calls an `afterResponse` hook rejected (`rejectCalls`): a tool round in which no call runs. One commit
+ * appends the assistant entry and, in call order, an error result per call without resolving, checking, or hooking it,
+ * and records the round's slots as done; the `tools` phase then ends the round like any other, so the run goes on at the
+ * `postTools` boundary.
+ */
+async function rejectToolRound(
+	runtime: Runtime,
+	message: AssistantMessage,
+	calls: readonly ToolCall[],
+	reason: string,
+	context: Context,
+): Promise<void> {
+	const conversationId = runtime.conversationId;
+	await runtime.commit(async (tx): Promise<Next> => {
+		const live = await tx.doc(LiveDoc, conversationId);
+		const entry = await appendAssistant(tx, conversationId, message);
+		const slots: ToolSlot[] = [];
+		for (const call of calls) {
+			const result = harnessError("rejected", `Tool call "${call.name}" was not executed: ${reason}`);
+			const settled = await appendToolResult(tx, conversationId, call, result, { timestamp: runtime.now() });
+			slots.push({ callId: call.id, name: call.name, status: "done", entry: settled.id });
+		}
+		delete live.generation;
+		live.tools = slots;
+		if (live.run?.taskId === runtime.taskId) {
+			live.run.turns += 1;
+			live.run.first ??= entry.id;
+		}
+		return { status: "running", checkpoint: { phase: "tools", assistant: entry.id, tools: [], pending: [] } };
 	}, context);
 }
 

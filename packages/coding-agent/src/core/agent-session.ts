@@ -133,10 +133,12 @@ import {
 import {
 	CUSTOM_ENTRY_KIND,
 	type DurableRetryControl,
+	isTruncatedToolRound,
 	projectEntriesToMessages,
 	projectEntryMessages,
 	publishMirrorAdvance,
 	runTransition,
+	TRUNCATED_TOOL_CALL_REASON,
 } from "./durable/events.ts";
 import {
 	CONTEXT_EDIT_ENTRY_KIND,
@@ -1020,12 +1022,16 @@ export class AgentSession {
 		return route;
 	}
 
-	private async _durableAfterResponse(message: AssistantMessage): Promise<{
-		readonly kind: "overflow";
-		readonly omit?: { readonly kind: string };
-		readonly errorMessage?: string;
+	private async _durableAfterResponse(message: AssistantMessage): Promise<
+		| {
+				readonly kind: "overflow";
+				readonly omit?: { readonly kind: string };
+				readonly errorMessage?: string;
+		  }
+		| { readonly kind: "rejectCalls"; readonly reason: string }
 		// biome-ignore lint/suspicious/noConfusingVoidType: hook may return nothing at all; `undefined` would reject void-returning callbacks
-	} | void> {
+		| void
+	> {
 		const routedThinking = this._pendingRoutedThinkingLevel;
 		this._pendingRoutedThinkingLevel = undefined;
 		// Durable stamps the conversation's selected thinkingLevel before `afterResponse`; restore the
@@ -1062,6 +1068,12 @@ export class AgentSession {
 					Object.assign(target, normalized);
 				}
 			}
+		}
+		// As the pre-flip agent loop did: a truncated response's tool calls fail without running and the run takes its
+		// natural next turn, a continuation rather than a retry. Recovery is judged on the run's later responses.
+		if (isTruncatedToolRound(message)) {
+			this._durableFailedResponse = undefined;
+			return { kind: "rejectCalls", reason: TRUNCATED_TOOL_CALL_REASON };
 		}
 		this._durableFailedResponse =
 			message.stopReason === "error" || message.stopReason === "length" ? message : undefined;

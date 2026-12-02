@@ -33,6 +33,15 @@ import type { MirrorUpdate } from "./mirror.ts";
 
 export const CUSTOM_ENTRY_KIND = "coding-agent.custom";
 
+/** Why a truncated response's tool calls do not run; durable prefixes `Tool call "<name>" was not executed: `. */
+export const TRUNCATED_TOOL_CALL_REASON =
+	"the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.";
+
+/** A response cut off by the output token limit whose tool calls form a round in which none runs (`rejectCalls`). */
+export function isTruncatedToolRound(message: AssistantMessage): boolean {
+	return message.stopReason === "length" && message.content.some((block) => block.type === "toolCall");
+}
+
 /** Project one committed durable entry into pi AgentMessages. */
 export function projectEntryMessages(entry: EntryRecord): readonly AgentMessage[] {
 	if (entry.kind === CUSTOM_ENTRY_KIND && entry.data !== undefined) {
@@ -271,7 +280,7 @@ export function publishMirrorAdvance(
 					retry.onRetryEnd();
 					emit({ type: "auto_retry_end", success: true, attempt });
 				}
-				if (message.role === "assistant" && message.stopReason !== "toolUse") {
+				if (message.role === "assistant" && message.stopReason !== "toolUse" && !isTruncatedToolRound(message)) {
 					emit({ type: "turn_end", message, toolResults: [] });
 				}
 			}
@@ -329,8 +338,13 @@ export function publishMirrorAdvance(
 	}
 	if (before?.tools?.length && !after?.tools?.length) {
 		const messages = current.entries.flatMap((entry) => entry.model ?? []);
-		const message = messages.findLast((message) => message.role === "assistant" && message.stopReason === "toolUse");
 		const ids = new Set(before.tools.map((slot) => slot.callId));
+		// The round's assistant: a `toolUse` response, or a truncated one whose calls were rejected.
+		const message = messages.findLast(
+			(message) =>
+				message.role === "assistant" &&
+				message.content.some((block) => block.type === "toolCall" && ids.has(block.id)),
+		);
 		if (message)
 			emit({
 				type: "turn_end",
