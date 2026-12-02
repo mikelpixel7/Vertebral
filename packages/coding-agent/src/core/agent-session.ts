@@ -654,6 +654,8 @@ export class AgentSession {
 	};
 	/** The conversation abort mark, exposed to the preflight barrier without waiting for task idle. */
 	private _durableAbortMark?: Promise<unknown>;
+	/** Caller intent consumed by the next settlement; separate from `_durableAbortMark`, which only spans `abort()`. */
+	private _durableAbortIntent = false;
 	/** Initial prompt callers with tool_call handlers wait until the first response either preflights or settles. */
 	private _durablePromptToolGate?: PromiseWithResolvers<void>;
 	private _durablePromptToolRoundStarted = false;
@@ -887,7 +889,11 @@ export class AgentSession {
 					});
 				}
 			}
-			if (started) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
+			if (started) {
+				// An idle abort must not poison the run that starts afterward; an active run's intent is consumed at settle.
+				this._durableAbortIntent = false;
+				this._runCancellation = withCancel(BACKGROUND_CONTEXT);
+			}
 			const previous = update.previous?.docs[LiveDoc.definition.kind] as LiveState | undefined;
 			this._publishManualCompactionRetries(previous?.compactions, host.mirror.live?.compactions);
 			const previousId = update.previous?.entries.at(-1)?.id ?? update.previous?.before ?? -1;
@@ -2535,73 +2541,79 @@ export class AgentSession {
 	}
 
 	private async _runDurableBeforeSettle(runAborted: boolean): Promise<{ continued: boolean; aborted: boolean }> {
-		// A message an `agent_end` handler submitted is still being admitted when this settlement runs. Wait for it, so the
-		// continuation below sees the input the handler queued and the run settles only after it has run.
-		await this._awaitPromptPreflights();
-		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
-			this._holdingPreSettleCustomMessages = false;
-			await this._flushPendingPreSettleWrites();
-			return { continued: await this._continueDurableTurnEnd(runAborted), aborted: runAborted };
-		}
-		this._isBeforeSettle = true;
-		this._abortDuringBeforeSettle = false;
-		this._holdingPreSettleCustomMessages = true;
-		let boundary: Awaited<ReturnType<ExtensionRunner["emitBoundary"]>>;
+		const aborted = runAborted || this._durableAbortIntent;
 		try {
-			boundary = await this._extensionRunner.emitBoundary(
-				{
-					type: "agent_before_settle",
-					outcome: runAborted ? "aborted" : this._lastActivityOutcome,
-				},
-				(entries) => this._buildBoundaryContext(entries, "agent_before_settle"),
-			);
+			// A message an `agent_end` handler submitted is still being admitted when this settlement runs. Wait for it, so the
+			// continuation below sees the input the handler queued and the run settles only after it has run.
+			await this._awaitPromptPreflights();
+			if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
+				this._holdingPreSettleCustomMessages = false;
+				await this._flushPendingPreSettleWrites();
+				return { continued: await this._continueDurableTurnEnd(aborted), aborted };
+			}
+			this._isBeforeSettle = true;
+			this._abortDuringBeforeSettle = false;
+			this._holdingPreSettleCustomMessages = true;
+			let boundary: Awaited<ReturnType<ExtensionRunner["emitBoundary"]>>;
+			try {
+				boundary = await this._extensionRunner.emitBoundary(
+					{
+						type: "agent_before_settle",
+						outcome: aborted ? "aborted" : this._lastActivityOutcome,
+					},
+					(entries) => this._buildBoundaryContext(entries, "agent_before_settle"),
+				);
+			} finally {
+				this._isBeforeSettle = false;
+				this._holdingPreSettleCustomMessages = false;
+			}
+			if (boundary.valid && boundary.entries.length > 0) {
+				await this._commitDurableBoundaryDrafts(boundary.entries);
+			}
+			await this._flushPendingPreSettleWrites();
+			const boundaryInputs = this._pendingBoundaryInputs.splice(0);
+			if (this._abortDuringBeforeSettle) {
+				for (const item of boundaryInputs) item.done.resolve("handled");
+				return { continued: false, aborted: true };
+			}
+			if (this.isStreaming) {
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+				return { continued: false, aborted };
+			}
+			const finalPreview = this._buildBoundaryContext([], "agent_before_settle");
+			const llmMessages = finalPreview.llmMessages;
+			const finalRole = llmMessages[llmMessages.length - 1]?.role;
+			const hasNonSystemContext = llmMessages.some((message) => message.role !== "system");
+			const contextCanContinue = hasNonSystemContext && finalRole !== "assistant";
+			const host = this._durable;
+			if (boundary.valid && boundary.continue) {
+				if (contextCanContinue && host) {
+					await host.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+					for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+					return { continued: true, aborted: false };
+				}
+				if (finalRole === "assistant" && boundaryInputs.length > 0) {
+					for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+					return { continued: true, aborted: false };
+				}
+				this._reportInvalidBoundaryContinuation("agent_before_settle");
+				// The queued input cannot run now: keep it queued for the next prompt instead of dropping it.
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
+				return { continued: false, aborted };
+			}
+			if (boundaryInputs.length > 0) {
+				if (contextCanContinue || finalRole === "assistant") {
+					for (const item of boundaryInputs) await this._submitBoundaryInput(item);
+					return { continued: true, aborted: false };
+				}
+				for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
+				return { continued: false, aborted };
+			}
+			return { continued: await this._continueQueuedInputs(aborted), aborted };
 		} finally {
-			this._isBeforeSettle = false;
-			this._holdingPreSettleCustomMessages = false;
+			// The intent belongs to this settlement only; a later run starts with a clean flag as well.
+			this._durableAbortIntent = false;
 		}
-		if (boundary.valid && boundary.entries.length > 0) {
-			await this._commitDurableBoundaryDrafts(boundary.entries);
-		}
-		await this._flushPendingPreSettleWrites();
-		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
-		if (this._abortDuringBeforeSettle) {
-			for (const item of boundaryInputs) item.done.resolve("handled");
-			return { continued: false, aborted: true };
-		}
-		if (this.isStreaming) {
-			for (const item of boundaryInputs) await this._submitBoundaryInput(item);
-			return { continued: false, aborted: runAborted };
-		}
-		const finalPreview = this._buildBoundaryContext([], "agent_before_settle");
-		const llmMessages = finalPreview.llmMessages;
-		const finalRole = llmMessages[llmMessages.length - 1]?.role;
-		const hasNonSystemContext = llmMessages.some((message) => message.role !== "system");
-		const contextCanContinue = hasNonSystemContext && finalRole !== "assistant";
-		const host = this._durable;
-		if (boundary.valid && boundary.continue) {
-			if (contextCanContinue && host) {
-				await host.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
-				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
-				return { continued: true, aborted: false };
-			}
-			if (finalRole === "assistant" && boundaryInputs.length > 0) {
-				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
-				return { continued: true, aborted: false };
-			}
-			this._reportInvalidBoundaryContinuation("agent_before_settle");
-			// The queued input cannot run now: keep it queued for the next prompt instead of dropping it.
-			for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
-			return { continued: false, aborted: runAborted };
-		}
-		if (boundaryInputs.length > 0) {
-			if (contextCanContinue || finalRole === "assistant") {
-				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
-				return { continued: true, aborted: false };
-			}
-			for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
-			return { continued: false, aborted: runAborted };
-		}
-		return { continued: await this._continueQueuedInputs(runAborted), aborted: runAborted };
 	}
 
 	/** Wait for every prompt intake in flight to finish admitting its input. */
@@ -4591,6 +4603,8 @@ export class AgentSession {
 	 * Abort current operation and wait for agent to become idle.
 	 */
 	async abort(): Promise<void> {
+		// Record caller intent for settlement; `_durableAbortMark` is only the short-lived preflight gate.
+		this._durableAbortIntent = true;
 		if (this._beforeAgentStartActive) {
 			this._beforeAgentStartAborted = true;
 		}

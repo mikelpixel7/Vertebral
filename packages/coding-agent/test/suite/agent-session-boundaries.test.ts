@@ -790,9 +790,13 @@ describe("AgentSession actionable boundaries", () => {
 		};
 		const harness = await createHarness({ tools: [waitTool] });
 		harnesses.push(harness);
+		let nextRequest = "";
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("wait", {}), { stopReason: "toolUse" }),
-			fauxAssistantMessage("must not run"),
+			(context) => {
+				nextRequest = JSON.stringify(context.messages);
+				return fauxAssistantMessage("next answer");
+			},
 		]);
 
 		const sawToolStart = new Promise<void>((resolve) => {
@@ -815,8 +819,14 @@ describe("AgentSession actionable boundaries", () => {
 		expect(harness.faux.state.callCount).toBe(1);
 		expect(harness.session.isStreaming).toBe(false);
 		expect(harness.session.getSteeringMessages()).toEqual(["steer"]);
-		// The queued steering input never reached the model, so the second scripted response was never consumed.
-		expect(JSON.stringify(harness.session.messages)).not.toContain("must not run");
+		// The queued steering input never reached the model during the aborted run.
+		expect(harness.faux.state.callCount).toBe(1);
+		await harness.session.prompt("next user turn");
+		await harness.session.waitForIdle();
+
+		// The kept input arrives in the next request rather than merely remaining in the queue.
+		expect(nextRequest).toContain("steer");
+		expect(harness.faux.state.callCount).toBe(2);
 	});
 });
 
