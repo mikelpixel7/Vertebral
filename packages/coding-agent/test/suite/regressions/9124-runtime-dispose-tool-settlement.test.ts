@@ -64,8 +64,11 @@ describe("regression #9124: runtime disposal during tool execution", () => {
 		try {
 			await runtime.dispose();
 			// #9124: disposal itself must settle persistence; awaiting the prompt must not be necessary.
-			const messages = harness.sessionManager
-				.getEntries()
+			// The disposed session cannot read; the persisted record is read by resuming it.
+			const resumed = await createHarness({ tools: [tool], sessionManager: harness.sessionManager });
+			harnesses.push(resumed);
+			const { entries } = await resumed.session.getSessionEntries();
+			const messages = entries
 				.filter((entry) => entry.type === "message")
 				.map((entry) => entry.message)
 				.filter((message) => message.role !== "system");

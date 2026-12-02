@@ -21,7 +21,7 @@ describe("issue #11451 thinking level after tree navigation", () => {
 		session.setThinkingLevel("high");
 		await session.prompt("one");
 		await session.waitForIdle();
-		const firstAnswer = sessionManager.getLeafId()!;
+		const firstAnswer = (await session.getSessionLeafId())!;
 		session.setThinkingLevel("low");
 		await session.prompt("two");
 		await session.waitForIdle();

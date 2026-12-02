@@ -88,11 +88,10 @@ describe("#8537 custom messages injected during tool execution", () => {
 		await harness.session.prompt("hi");
 		await harness.session.waitForIdle();
 
-		const entryKinds = harness.sessionManager
-			.getBranch()
-			.flatMap((entry) =>
-				entry.type === "message" ? [entry.message.role] : entry.type === "custom_message" ? ["custom"] : [],
-			);
+		const { entries } = await harness.session.getSessionEntries();
+		const entryKinds = entries.flatMap((entry) =>
+			entry.type === "message" ? [entry.message.role] : entry.type === "custom_message" ? ["custom"] : [],
+		);
 		expect(entryKinds).toEqual(["system", "user", "assistant", "toolResult", "custom", "assistant"]);
 
 		// message events must never describe a message the session tree does not contain yet
