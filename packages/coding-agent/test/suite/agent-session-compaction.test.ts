@@ -661,7 +661,8 @@ describe("AgentSession compaction characterization", () => {
 		]);
 
 		await harness.session.prompt("seed old history");
-		await harness.session.prompt("seed recent history");
+		await harness.session.prompt("seed recent history", { streamingBehavior: "followUp" });
+		await harness.session.waitForIdle();
 		const promptPromise = harness.session.prompt("run the large tool");
 		await compactionStarted;
 		await harness.session.steer("change direction");
@@ -853,7 +854,7 @@ describe("AgentSession compaction characterization", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await harness.session.prompt("first ".repeat(100));
-		await harness.session.prompt("second ".repeat(100));
+		await harness.session.prompt("second ".repeat(100), { streamingBehavior: "followUp" });
 
 		harness.session.agent.followUp({
 			role: "custom",

@@ -113,7 +113,13 @@ describe("AgentSession concurrent prompt guard", () => {
 		try {
 			expect(await target.session.prompt("First message")).toBe("started");
 			expect(target.session.isStreaming).toBe(true);
-			expect(await target.session.prompt("Second message")).toBe("started");
+			// A bare prompt during a run is a caller error: it must say so rather than leave the answer in the wrong turn.
+			await expect(target.session.prompt("Second message")).rejects.toThrow(
+				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+			);
+			expect(target.session.isStreaming).toBe(true);
+			expect(target.session.getFollowUpMessages()).toEqual([]);
+			expect(await target.session.prompt("Second message", { streamingBehavior: "followUp" })).toBe("queued");
 			expect(target.session.isStreaming).toBe(true);
 			expect(target.session.getSteeringMessages()).not.toContain("Second message");
 			expect(target.session.getFollowUpMessages()).toEqual(["Second message"]);
