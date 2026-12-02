@@ -637,6 +637,8 @@ export class AgentSession {
 	private _durableLiveAssistantPartial?: AssistantMessage;
 	/** Whether turn 0 `turn_start` extension handlers already ran before durable request preparation. */
 	private _durableTurnStartPreEmitted = false;
+	/** Whether the durable presentation currently has an open turn. */
+	private _durableTurnActive = false;
 	/** Entry window the compatibility transcript (`agent.state.messages`) was last projected from. */
 	private _legacyTranscriptKey = "";
 	/** Usage commits this session started and the stats reader must join before it reports totals. */
@@ -929,13 +931,15 @@ export class AgentSession {
 						this._durableStartingMessages.push(event);
 						return;
 					}
-					if (event.type === "turn_start" || event.type === "agent_end") this._flushDurableStartingMessages();
+					if (event.type === "agent_end" || (event.type === "message_start" && event.message.role === "assistant"))
+						this._flushDurableStartingMessages();
 					this._dispatchDurableEvent(event);
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 				retryControl,
 				liveAssistantStarted,
 				suppressEntryPresentation,
+				this._durableTurnActive,
 			);
 			if (committedAssistant || ended || host.mirror.live?.generation?.deferred !== undefined) {
 				this._durableLiveAssistantActive = false;
@@ -949,6 +953,7 @@ export class AgentSession {
 				this._durableAssistantMessageEndHandled = 0;
 				this._durablePreEmittedAssistantStart = false;
 				this._durableTurnStartPreEmitted = false;
+				this._durableTurnActive = false;
 			}
 		});
 		if (host.mirror.live?.run) this._runCancellation = withCancel(BACKGROUND_CONTEXT);
@@ -965,7 +970,7 @@ export class AgentSession {
 				this._durableLiveAssistantPartial = event.partial;
 				if (!this._durableLiveAssistantActive) {
 					this._durableLiveAssistantActive = true;
-					this._dispatchDurableEvent({ type: "turn_start" });
+					if (!this._durableTurnActive) this._dispatchDurableEvent({ type: "turn_start" });
 					this._dispatchDurableEvent({ type: "message_start", message: { ...event.partial } });
 				}
 				return;
@@ -981,7 +986,7 @@ export class AgentSession {
 				this._durableLiveAssistantPartial = event.partial;
 				if (!this._durableLiveAssistantActive) {
 					this._durableLiveAssistantActive = true;
-					this._dispatchDurableEvent({ type: "turn_start" });
+					if (!this._durableTurnActive) this._dispatchDurableEvent({ type: "turn_start" });
 					this._dispatchDurableEvent({ type: "message_start", message: { ...event.partial } });
 				}
 				this._dispatchDurableEvent({
@@ -1119,7 +1124,8 @@ export class AgentSession {
 			// Fast responses can finish before durable flushes a partial; emit turn_start/message_start first
 			// so extension handlers and public subscribers observe assistant start before assistant end.
 			if (!this._durableLiveAssistantActive && this._durable?.mirror.live?.generation?.message === undefined) {
-				this._dispatchDurableEvent({ type: "turn_start" });
+				this._flushDurableStartingMessages();
+				if (!this._durableTurnActive) this._dispatchDurableEvent({ type: "turn_start" });
 				this._dispatchDurableEvent({ type: "message_start", message });
 				await this._durableEventQueue;
 				this._durablePreEmittedAssistantStart = true;
@@ -1567,6 +1573,8 @@ export class AgentSession {
 
 	/** Emit durable-sourced events to extensions before public subscribers, preserving strict order. */
 	private _dispatchDurableEvent(event: AgentSessionEvent): void {
+		if (event.type === "turn_start") this._durableTurnActive = true;
+		else if (event.type === "turn_end") this._durableTurnActive = false;
 		if (
 			(event.type === "message_end" &&
 				event.message.role === "assistant" &&
@@ -3025,6 +3033,7 @@ export class AgentSession {
 		this._durablePreEmittedAssistantStart = false;
 		this._durableLiveAssistantActive = false;
 		this._durableLiveAssistantPartial = undefined;
+		this._durableTurnActive = false;
 		this._durableTurnStartPreEmitted = false;
 		this._durableStartingMessages = undefined;
 		this._turnEndBoundaryActive = false;

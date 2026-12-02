@@ -245,54 +245,28 @@ export function publishMirrorAdvance(
 	retry?: DurableRetryControl,
 	liveAssistantStarted = false,
 	suppressEntryPresentation = false,
+	turnActive = false,
 ) {
 	const { previous, current } = update;
 	const before = live(previous);
 	const after = live(current);
 	const { started, ended, replaced } = runTransition(update);
+	let turnOpen = turnActive;
 	const taskId = after?.run?.taskId ?? before?.run?.taskId;
 	const previousInbox = previous?.docs[InboxDoc.definition.kind] as InboxState | undefined;
 	const nextInbox = current.docs[InboxDoc.definition.kind] as InboxState | undefined;
 	if (previousInbox !== nextInbox) emit({ type: "queue_update", ...queues });
-	if (started && !replaced) emit({ type: "agent_start" });
+	if (started && !replaced) {
+		emit({ type: "agent_start" });
+		emit({ type: "turn_start" });
+		turnOpen = true;
+	}
 
 	const previousId = previous?.entries.at(-1)?.id ?? previous?.before ?? -1;
 	const previousPartial = before?.generation?.message;
 	const partial = after?.generation?.message;
 	const added = current.entries.filter(({ id }) => id > previousId);
 	const nextFirst = replaced ? after?.run?.first : undefined;
-	const publish = (
-		entries: typeof added,
-		activePartial: AssistantMessage | undefined,
-		preStartedAssistant: boolean,
-	) => {
-		let consumedPreStart = false;
-		for (const entry of entries) {
-			for (const message of projectEntryMessages(entry)) {
-				// User bash results never emit message events; the caller of executeBash presents them.
-				if (message.role === "bashExecution") continue;
-				const assistantAlreadyStarted = activePartial !== undefined || (preStartedAssistant && !consumedPreStart);
-				if (message.role === "assistant") consumedPreStart = true;
-				if (message.role === "assistant" && !assistantAlreadyStarted) emit({ type: "turn_start" });
-				if (message.role !== "assistant" || !assistantAlreadyStarted) emit({ type: "message_start", message });
-				emit({ type: "message_end", message });
-				if (message.role === "assistant" && message.stopReason !== "error" && retry && retry.activeAttempt > 0) {
-					const attempt = retry.activeAttempt;
-					retry.onRetryEnd();
-					emit({ type: "auto_retry_end", success: true, attempt });
-				}
-				if (message.role === "assistant" && message.stopReason !== "toolUse" && !isTruncatedToolRound(message)) {
-					emit({ type: "turn_end", message, toolResults: [] });
-				}
-			}
-		}
-	};
-	publish(
-		suppressEntryPresentation ? [] : nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst),
-		previousPartial,
-		liveAssistantStarted,
-	);
-
 	const calls = current.entries
 		.flatMap((entry) => entry.model ?? [])
 		.flatMap((message) =>
@@ -312,34 +286,86 @@ export function publishMirrorAdvance(
 			entry: undefined,
 		})),
 	];
-	for (const slot of slots) {
-		const old = previousSlots.find((previous) => previous.callId === slot.callId && previous.taskId === slot.taskId);
-		const fields = {
-			toolCallId: slot.callId,
-			toolName: slot.name,
-			...(slot.parentToolCallId ? { parentToolCallId: slot.parentToolCallId } : {}),
-		};
-		const unstarted = old === undefined || old.status === "pending" || old.status === "sleeping";
-		// A call that ends without running (rejected at preflight, aborted while pending or parked) gets its start too:
-		// the pre-flip loop emitted a start for every call of the round before preparing it (agent-loop.ts:603).
-		if ((slot.status === "running" || slot.status === "done") && unstarted) {
-			emit({ type: "tool_execution_start", ...fields, args: slot.args ?? {} });
+	let toolSlotsEmitted = false;
+	const emitToolSlots = () => {
+		if (toolSlotsEmitted) return;
+		toolSlotsEmitted = true;
+		for (const slot of slots) {
+			const old = previousSlots.find(
+				(previous) => previous.callId === slot.callId && previous.taskId === slot.taskId,
+			);
+			const fields = {
+				toolCallId: slot.callId,
+				toolName: slot.name,
+				...(slot.parentToolCallId ? { parentToolCallId: slot.parentToolCallId } : {}),
+			};
+			const unstarted = old === undefined || old.status === "pending" || old.status === "sleeping";
+			// A call that ends without running (rejected at preflight, aborted while pending or parked) gets its start too:
+			// the pre-flip loop emitted a start for every call of the round before preparing it (agent-loop.ts:603).
+			if ((slot.status === "running" || slot.status === "done") && unstarted) {
+				emit({ type: "tool_execution_start", ...fields, args: slot.args ?? {} });
+			}
+			if (slot.status === "running" && (slot.output !== old?.output || slot.details !== old?.details)) {
+				emit({
+					type: "tool_execution_update",
+					...fields,
+					args: slot.args ?? {},
+					partialResult: { content: [{ type: "text", text: slot.output ?? "" }], details: slot.details },
+				});
+			}
+			if (slot.status === "done" && old?.status !== "done") {
+				const result = current.entries
+					.find((entry) => entry.id === slot.entry)
+					?.model?.find((message): message is ToolResultMessage => message.role === "toolResult");
+				emit({
+					type: "tool_execution_end",
+					...fields,
+					result,
+					isError: result?.isError ?? slot.entry === undefined,
+				});
+			}
 		}
-		if (slot.status === "running" && (slot.output !== old?.output || slot.details !== old?.details)) {
-			emit({
-				type: "tool_execution_update",
-				...fields,
-				args: slot.args ?? {},
-				partialResult: { content: [{ type: "text", text: slot.output ?? "" }], details: slot.details },
-			});
+	};
+	const publish = (
+		entries: typeof added,
+		activePartial: AssistantMessage | undefined,
+		preStartedAssistant: boolean,
+	) => {
+		let consumedPreStart = false;
+		for (const entry of entries) {
+			for (const message of projectEntryMessages(entry)) {
+				// User bash results never emit message events; the caller of executeBash presents them.
+				if (message.role === "bashExecution") continue;
+				if (message.role === "toolResult") emitToolSlots();
+				const assistantAlreadyStarted = activePartial !== undefined || (preStartedAssistant && !consumedPreStart);
+				if (message.role === "assistant") consumedPreStart = true;
+				if (message.role === "assistant" && !assistantAlreadyStarted) {
+					if (!turnOpen) {
+						emit({ type: "turn_start" });
+						turnOpen = true;
+					}
+				}
+				if (message.role !== "assistant" || !assistantAlreadyStarted) emit({ type: "message_start", message });
+				emit({ type: "message_end", message });
+				if (message.role === "assistant" && message.stopReason !== "error" && retry && retry.activeAttempt > 0) {
+					const attempt = retry.activeAttempt;
+					retry.onRetryEnd();
+					emit({ type: "auto_retry_end", success: true, attempt });
+				}
+				if (message.role === "assistant" && message.stopReason !== "toolUse" && !isTruncatedToolRound(message)) {
+					emit({ type: "turn_end", message, toolResults: [] });
+					turnOpen = false;
+				}
+			}
 		}
-		if (slot.status === "done" && old?.status !== "done") {
-			const result = current.entries
-				.find((entry) => entry.id === slot.entry)
-				?.model?.find((message): message is ToolResultMessage => message.role === "toolResult");
-			emit({ type: "tool_execution_end", ...fields, result, isError: result?.isError ?? slot.entry === undefined });
-		}
-	}
+	};
+	publish(
+		suppressEntryPresentation ? [] : nextFirst === undefined ? added : added.filter(({ id }) => id < nextFirst),
+		previousPartial,
+		liveAssistantStarted,
+	);
+	// Tool calls may settle in a commit without a tool-result entry in the same view.
+	emitToolSlots();
 	if (before?.tools?.length && !after?.tools?.length) {
 		const messages = current.entries.flatMap((entry) => entry.model ?? []);
 		const ids = new Set(before.tools.map((slot) => slot.callId));
@@ -349,7 +375,7 @@ export function publishMirrorAdvance(
 				message.role === "assistant" &&
 				message.content.some((block) => block.type === "toolCall" && ids.has(block.id)),
 		);
-		if (message)
+		if (message) {
 			emit({
 				type: "turn_end",
 				message,
@@ -357,6 +383,8 @@ export function publishMirrorAdvance(
 					(item): item is ToolResultMessage => item.role === "toolResult" && ids.has(item.toolCallId),
 				),
 			});
+			turnOpen = false;
+		}
 	}
 
 	if (ended && !replaced) emit({ type: "conversation_update" });
@@ -384,6 +412,8 @@ export function publishMirrorAdvance(
 	}
 	if (replaced) {
 		emit({ type: "agent_start" });
+		emit({ type: "turn_start" });
+		turnOpen = true;
 		publish(
 			added.filter(({ id }) => id >= nextFirst!),
 			undefined,
@@ -392,7 +422,10 @@ export function publishMirrorAdvance(
 	}
 	if (partial && partial !== previousPartial && !liveAssistantStarted) {
 		if (!previousPartial || replaced) {
-			emit({ type: "turn_start" });
+			if (!turnOpen) {
+				emit({ type: "turn_start" });
+				turnOpen = true;
+			}
 			emit({ type: "message_start", message: partial });
 		}
 		const assistantMessageEvent: AssistantMessageEvent = { type: "start", partial };
