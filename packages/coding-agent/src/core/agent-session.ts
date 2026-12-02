@@ -356,6 +356,8 @@ function withoutDeletedHeaders(headers: ProviderHeaders | undefined): Record<str
 		: undefined;
 }
 
+const GENERATED_SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export interface AgentSessionConfig {
 	agent: Agent;
 	sessionManager: SessionManager;
@@ -3102,7 +3104,7 @@ export class AgentSession {
 			this._cacheWarmer.cancel();
 		}
 		try {
-			cleanupSessionResources(this.sessionId);
+			cleanupSessionResources(this.sessionManager.getSessionId());
 		} finally {
 			// The claim must be released even if resource cleanup fails.
 			this._durableClosing = (async () => {
@@ -3507,9 +3509,12 @@ export class AgentSession {
 		return this.sessionManager.getSessionFile();
 	}
 
-	/** Current session ID */
+	/** Current session ID, using durable's committed provider identity for generated in-memory sessions. */
 	get sessionId(): string {
-		return this.sessionManager.getSessionId();
+		const sessionId = this.sessionManager.getSessionId();
+		if (!this._durable || this.sessionManager.isPersisted() || !GENERATED_SESSION_ID_PATTERN.test(sessionId))
+			return sessionId;
+		return this._durable.mirror.provider?.sessionId ?? sessionId;
 	}
 
 	/** Current session display name, if set */
@@ -6205,7 +6210,7 @@ export class AgentSession {
 		return {
 			getCwd: () => sessionManager.getCwd(),
 			getSessionDir: () => sessionManager.getSessionDir(),
-			getSessionId: () => sessionManager.getSessionId(),
+			getSessionId: () => this.sessionId,
 			getSessionFile: () => sessionManager.getSessionFile(),
 			getLeafId: () => this.activeLeafId,
 			getLeafEntry: () => {
@@ -6660,7 +6665,7 @@ export class AgentSession {
 	}
 
 	private _historyIds() {
-		return entryIds(this.sessionManager.getDurableLocation()?.storageId ?? this.sessionId);
+		return entryIds(this.sessionManager.getDurableLocation()?.storageId ?? this.sessionManager.getSessionId());
 	}
 
 	private async _historyBranches(host: DurableHost): Promise<Conversation[]> {
@@ -6758,7 +6763,7 @@ export class AgentSession {
 					: await conversation.fork(at, { ownership: { kind: "ownerless" } }, ctx);
 			inheritSessionMemory(this.sessionManager, index);
 			index.setDurableLocation({
-				storageId: this.sessionManager.getDurableLocation()?.storageId ?? this.sessionId,
+				storageId: this.sessionManager.getDurableLocation()?.storageId ?? this.sessionManager.getSessionId(),
 				active: child.id,
 				branches: [child.id],
 			});
@@ -7026,7 +7031,7 @@ export class AgentSession {
 				}
 				const previous = this.sessionManager.getDurableLocation();
 				this.sessionManager.setDurableLocation({
-					storageId: previous?.storageId ?? this.sessionId,
+					storageId: previous?.storageId ?? this.sessionManager.getSessionId(),
 					active: child.id,
 					branches: [...(previous?.branches ?? [host.conversation.id]), child.id],
 				});
