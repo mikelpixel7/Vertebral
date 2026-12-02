@@ -46,20 +46,25 @@ import {
 	type ConversationId,
 	createRegistry,
 	DEFAULT_COMPACTION_POLICY,
+	type EntryDraft,
 	type EntryId,
 	type Extension,
+	GenerationTask,
 	Harness,
 	type HarnessSettings,
 	type Harness as HarnessType,
 	InboxDoc,
+	type InputSubmissionDraft,
 	LiveDoc,
 	type ModelRef,
 	type Registry,
 	ROOT_CONVERSATION_ID,
+	type SubmissionId,
 	SystemEntry,
 	type ToolNamespace,
 	type ToolRegistration,
 	type TypedEntryDraft,
+	UserEntry,
 } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
@@ -164,8 +169,18 @@ export interface DurableHost {
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
 	getSystemPrompt(): Promise<string>;
-	/** Commit any pending `pi.system` baseline or delta before a run's starting input when the conversation is idle. */
-	commitPendingSystemEntries(): Promise<boolean>;
+	/**
+	 * Atomically commit any pending `pi.system` baseline or delta together with a starting user input and run start
+	 * in a single durable transaction. Returns the placed submission ID when committed, or `undefined` when the caller
+	 * should fall back to `conversation.submit()` (nothing pending, blocking compaction pending, non-starting mode,
+	 * busy run, non-empty inbox, or concurrent append).
+	 */
+	submitStartingInput(draft: InputSubmissionDraft): Promise<SubmissionId | undefined>;
+	/**
+	 * Atomically commit any pending `pi.system` baseline or delta together with starting write entries and run start
+	 * in a single durable transaction. Returns `false` when the caller should fall back to separate writes + `continue`.
+	 */
+	startWithWrites(entries: readonly EntryDraft[]): Promise<boolean>;
 	/** Closes the sandbox then the harness. Idempotent; a second call resolves without doing anything. */
 	close(): Promise<void>;
 }
@@ -373,6 +388,57 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			throw error;
 		}
 	})();
+	const planPendingStart = async (
+		target: Conversation,
+	): Promise<{ planned: TypedEntryDraft<never>[]; expectedLatest: EntryId | undefined } | undefined> => {
+		const ctx = BACKGROUND_CONTEXT;
+		const agent = await target.agent(ctx);
+		const view = await target.context(ctx);
+		const shown = replaySystemSections(view.messages);
+		const input = {
+			conversationId: target.id,
+			agent,
+			env: env(),
+			shown: Object.fromEntries(shown),
+			read: harness,
+		};
+		const desired = new Map<string, string>();
+		for (const section of agent.sections) {
+			let text: string | undefined;
+			try {
+				const rendered = await section.render(input, ctx);
+				text =
+					rendered === undefined || section.tag === false
+						? rendered
+						: `<${section.key}>\n${rendered}\n</${section.key}>`;
+			} catch (error) {
+				if (ctx.abortSignal?.aborted) throw error;
+				console.error(`Could not render system prompt section ${section.key}`, error);
+				text = shown.get(section.key);
+			}
+			if (text !== undefined) desired.set(section.key, text);
+		}
+		const planned = planPendingSystemEntries(view, desired, agent.tools, Date.now());
+		if (planned.length === 0) return undefined;
+		// When existing history already crosses the blocking compaction threshold, let `GenerationTask.phases.prepare`
+		// compact the unperturbed transcript first instead of appending a tail `pi.system` entry that shifts `selectCut`.
+		if (
+			willTriggerBlockingCompaction(
+				view,
+				planned,
+				agent,
+				agent.model ? resolveForHarness(agent.model.provider, agent.model.modelId) : undefined,
+				options.settingsManager?.getSettings(),
+			)
+		) {
+			return undefined;
+		}
+		const expectedLatest = view.entries.reduce<EntryId | undefined>(
+			(latest, entry) => (latest === undefined || entry.id > latest ? entry.id : latest),
+			undefined,
+		);
+		return { planned, expectedLatest };
+	};
 	let closing: Promise<void> | undefined;
 	return {
 		harness,
@@ -437,62 +503,83 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 				sections: Object.fromEntries(sections),
 			});
 		},
-		async commitPendingSystemEntries(): Promise<boolean> {
+		async submitStartingInput(draft: InputSubmissionDraft): Promise<SubmissionId | undefined> {
+			if (draft.whenIdle === "queue" || draft.whenIdle === "reject") return undefined;
 			const ctx = BACKGROUND_CONTEXT;
 			const target = conversation;
-			const agent = await target.agent(ctx);
-			const view = await target.context(ctx);
-			const shown = replaySystemSections(view.messages);
-			const input = {
-				conversationId: target.id,
-				agent,
-				env: env(),
-				shown: Object.fromEntries(shown),
-				read: harness,
-			};
-			const desired = new Map<string, string>();
-			for (const section of agent.sections) {
-				let text: string | undefined;
-				try {
-					const rendered = await section.render(input, ctx);
-					text =
-						rendered === undefined || section.tag === false
-							? rendered
-							: `<${section.key}>\n${rendered}\n</${section.key}>`;
-				} catch (error) {
-					if (ctx.abortSignal?.aborted) throw error;
-					console.error(`Could not render system prompt section ${section.key}`, error);
-					text = shown.get(section.key);
-				}
-				if (text !== undefined) desired.set(section.key, text);
-			}
-			const planned = planPendingSystemEntries(view, desired, agent.tools, Date.now());
-			if (planned.length === 0) return false;
-			// When existing history already crosses the blocking compaction threshold, let `GenerationTask.phases.prepare`
-			// compact the unperturbed transcript first instead of appending a tail `pi.system` entry that shifts `selectCut`.
-			if (
-				willTriggerBlockingCompaction(
-					view,
-					planned,
-					agent,
-					agent.model ? resolveForHarness(agent.model.provider, agent.model.modelId) : undefined,
-					options.settingsManager?.getSettings(),
-				)
-			) {
-				return false;
-			}
-			const expectedLatest = view.entries.reduce<EntryId | undefined>(
-				(latest, entry) => (latest === undefined || entry.id > latest ? entry.id : latest),
-				undefined,
-			);
+			const pending = await planPendingStart(target);
+			if (!pending) return undefined;
+			harness.resume();
 			return target.commit(async (tx) => {
-				if ((await tx.doc(LiveDoc, target.id)).run !== undefined) return false;
+				const live = await tx.doc(LiveDoc, target.id);
+				if (live.run !== undefined) return undefined;
 				const inbox = await tx.doc(InboxDoc, target.id);
-				if (inbox.items.some((item) => item.mode === "write" && item.entry.head === "self")) return false;
-				if ((await tx.latestEntryId(target.id)) !== expectedLatest) return false;
-				for (const draft of planned) {
-					await tx.appendEntry(SystemEntry, target.id, draft);
+				if (inbox.items.length > 0) return undefined;
+				if ((await tx.latestEntryId(target.id)) !== pending.expectedLatest) return undefined;
+				let first: EntryId | undefined;
+				for (const sysDraft of pending.planned) {
+					const sysEntry = await tx.appendEntry(SystemEntry, target.id, sysDraft);
+					first ??= sysEntry.id;
 				}
+				const userEntry = await tx.appendEntry(UserEntry, target.id, {
+					model: [{ role: "user", content: draft.content, timestamp: Date.now() }],
+				});
+				first ??= userEntry.id;
+				const submission = await tx.createSubmission({
+					conversationId: target.id,
+					type: "input",
+					status: "placed",
+					entry: userEntry.id,
+				});
+				const taskId = await tx.createTask(
+					GenerationTask,
+					{},
+					{ ownership: { kind: "conversation" }, conversationId: target.id },
+				);
+				live.run = { taskId, inputs: [submission.id], turns: 0, first };
+				delete live.runFailure;
+				return submission.id;
+			}, ctx);
+		},
+		async startWithWrites(entries: readonly EntryDraft[]): Promise<boolean> {
+			const ctx = BACKGROUND_CONTEXT;
+			const target = conversation;
+			const pending = await planPendingStart(target);
+			if (!pending) return false;
+			harness.resume();
+			return target.commit(async (tx) => {
+				const live = await tx.doc(LiveDoc, target.id);
+				if (live.run !== undefined) return false;
+				const inbox = await tx.doc(InboxDoc, target.id);
+				if (inbox.items.length > 0) return false;
+				if ((await tx.latestEntryId(target.id)) !== pending.expectedLatest) return false;
+				let first: EntryId | undefined;
+				for (const sysDraft of pending.planned) {
+					const sysEntry = await tx.appendEntry(SystemEntry, target.id, sysDraft);
+					first ??= sysEntry.id;
+				}
+				for (const draft of entries) {
+					const written = await tx.appendEntry(target.id, draft);
+					first ??= written.id;
+					await tx.createSubmission({
+						conversationId: target.id,
+						type: "write",
+						status: "done",
+						entry: written.id,
+					});
+				}
+				const cont = await tx.createSubmission({
+					conversationId: target.id,
+					type: "continue",
+					status: "placed",
+				});
+				const taskId = await tx.createTask(
+					GenerationTask,
+					{},
+					{ ownership: { kind: "conversation" }, conversationId: target.id },
+				);
+				live.run = { taskId, inputs: [cont.id], turns: 0, first: live.runFailure?.first ?? first };
+				delete live.runFailure;
 				return true;
 			}, ctx);
 		},

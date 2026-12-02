@@ -632,8 +632,6 @@ export class AgentSession {
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
-	/** System entries committed right before starting input wait for `agent_start` before publishing. */
-	private _durablePreStartSystemMessages?: AgentSessionEvent[];
 	/** Starting input events wait for any system entries committed by request preparation. */
 	private _durableStartingMessages?: AgentSessionEvent[];
 	private _emittingAgentSettled = false;
@@ -851,14 +849,6 @@ export class AgentSession {
 					}
 					if (event.type === "agent_start") this._durableStartingMessages ??= [];
 					if (
-						this._durablePreStartSystemMessages &&
-						(event.type === "message_start" || event.type === "message_end") &&
-						event.message.role === "system"
-					) {
-						this._durablePreStartSystemMessages.push(event);
-						return;
-					}
-					if (
 						this._durableStartingMessages &&
 						(event.type === "message_start" || event.type === "message_end") &&
 						(event.message.role === "user" || event.message.role === "custom")
@@ -868,7 +858,6 @@ export class AgentSession {
 					}
 					if (event.type === "turn_start" || event.type === "agent_end") this._flushDurableStartingMessages();
 					this._dispatchDurableEvent(event);
-					if (event.type === "agent_start") this._flushDurablePreStartSystemMessages();
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 				retryControl,
@@ -1399,12 +1388,6 @@ export class AgentSession {
 			default:
 				return false;
 		}
-	}
-
-	private _flushDurablePreStartSystemMessages(): void {
-		const pending = this._durablePreStartSystemMessages;
-		this._durablePreStartSystemMessages = undefined;
-		for (const event of pending ?? []) this._dispatchDurableEvent(event);
 	}
 
 	private _flushDurableStartingMessages(): void {
@@ -2805,7 +2788,6 @@ export class AgentSession {
 		this._durableLiveAssistantActive = false;
 		this._durableLiveAssistantPartial = undefined;
 		this._durableTurnStartPreEmitted = false;
-		this._durablePreStartSystemMessages = undefined;
 		this._durableStartingMessages = undefined;
 		this._turnEndBoundaryActive = false;
 		this._isBeforeSettle = false;
@@ -3709,13 +3691,7 @@ export class AgentSession {
 							await this._writeUserInputAndStartRun(prompt, input.images, beforeMessages);
 							queued = false;
 						} else if (whenIdle !== "queue") {
-							this._durablePreStartSystemMessages ??= [];
-							try {
-								await this._commitPendingSystemEntries();
-								queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
-							} finally {
-								this._flushDurablePreStartSystemMessages();
-							}
+							queued = await this._submitStartingInput(prompt, input.images, whenBusy, whenIdle, onAbort);
 						} else {
 							queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
 						}
@@ -3894,9 +3870,30 @@ export class AgentSession {
 		);
 	}
 
-	private async _commitPendingSystemEntries(): Promise<void> {
-		await this._withCurrentDurable(async (host) => {
-			await host.commitPendingSystemEntries();
+	private async _submitStartingInput(
+		text: string,
+		images: ImageContent[] | undefined,
+		whenBusy: InputSubmissionDraft["whenBusy"],
+		whenIdle?: InputSubmissionDraft["whenIdle"],
+		onAbort?: InputSubmissionDraft["onAbort"],
+	): Promise<boolean> {
+		const normalized = await this._normalizePromptImages(images);
+		const content: InputSubmissionDraft["content"] = [
+			{ type: "text", text: normalized.hints.length ? `${text}\n\n${normalized.hints.join("\n")}` : text },
+			...normalized.images,
+		];
+		const draft: InputSubmissionDraft = {
+			type: "input",
+			content,
+			whenBusy,
+			whenIdle,
+			...(onAbort === undefined ? {} : { onAbort }),
+		};
+		return this._withCurrentDurable(async (host) => {
+			const started = await host.submitStartingInput(draft);
+			if (started !== undefined) return false;
+			const submission = await host.conversation.submit(draft, BACKGROUND_CONTEXT);
+			return host.mirror.inbox?.items.some((item) => item.id === submission.id) ?? false;
 		});
 	}
 
@@ -3904,9 +3901,40 @@ export class AgentSession {
 		entry: EntryDraft,
 		beforeMessages: readonly NonNullable<BeforeAgentStartEventResult["message"]>[],
 	): Promise<void> {
-		this._durablePreStartSystemMessages ??= [];
+		const nextTurnCount = this._pendingNextTurnMessages.length;
+		const preStartCount = this._pendingPreStartWrites.length;
+		const customEntries = [
+			...this._pendingNextTurnMessages.slice(0, nextTurnCount),
+			...beforeMessages,
+		].map<EntryDraft>((message) => {
+			const appMessage: CustomMessage<unknown> = {
+				role: "custom",
+				customType: message.customType,
+				content: message.content ?? [],
+				display: message.display,
+				details: message.details,
+				timestamp: Date.now(),
+			};
+			return {
+				kind: CUSTOM_ENTRY_KIND,
+				data: copyJson(appMessage, { omitUndefinedProperties: true }),
+				model: convertToLlm([appMessage]),
+			};
+		});
+		const preStartEntries = this._pendingPreStartWrites.slice(0, preStartCount).map<EntryDraft>((item) => ({
+			kind: CUSTOM_ENTRY_KIND,
+			data: copyJson(item.appMessage, { omitUndefinedProperties: true }),
+			model: convertToLlm([item.appMessage]),
+		}));
 		try {
-			await this._commitPendingSystemEntries();
+			const started = await this._withCurrentDurable((host) =>
+				host.startWithWrites([entry, ...customEntries, ...preStartEntries]),
+			);
+			if (started) {
+				this._pendingNextTurnMessages.splice(0, nextTurnCount);
+				for (const item of this._pendingPreStartWrites.splice(0, preStartCount)) item.done.resolve();
+				return;
+			}
 			await this._withCurrentDurable(async ({ conversation }) => {
 				this._durableStartingMessages ??= [];
 				await conversation.submit({ type: "write", entry }, BACKGROUND_CONTEXT);
@@ -3917,11 +3945,8 @@ export class AgentSession {
 				await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
 			});
 		} catch (error) {
-			this._flushDurablePreStartSystemMessages();
 			this._flushDurableStartingMessages();
 			if (!(error instanceof ConversationBusy)) throw error;
-		} finally {
-			this._flushDurablePreStartSystemMessages();
 		}
 	}
 
@@ -6577,8 +6602,15 @@ export class AgentSession {
 			let editorText: string | undefined;
 
 			if (targetEntry.type === "message" && targetEntry.message.role === "user") {
-				// User message: leaf = parent (null if root), text goes to editor
-				newLeafId = targetEntry.parentId;
+				// User message: leaf = parent (null if root), text goes to editor.
+				// When the target is a conversation's first live `pi.user` preceded only by its initial
+				// `pi.system` baseline, rewinding before that prompt returns to the root (`null`).
+				const precededOnlyByInitialSystem =
+					durableTarget !== undefined &&
+					durableTarget.prefix.length === 2 &&
+					SystemEntry.is(durableTarget.prefix[0]!) &&
+					UserEntry.is(durableTarget.prefix[1]!);
+				newLeafId = precededOnlyByInitialSystem ? null : targetEntry.parentId;
 				editorText = contentText(targetEntry.message.content, "");
 			} else if (targetEntry.type === "custom_message") {
 				// Custom message: leaf = parent (null if root), text goes to editor
