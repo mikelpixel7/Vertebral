@@ -497,20 +497,29 @@ describe("AgentSession actionable boundaries", () => {
 						expect(event.outcome).toBe("error");
 						return { entries: [{ type: "custom", customType: "failure-boundary", data: true }] };
 					});
+					// Durable prepares each request through the model route; a failing route ends the run
+					// with a synthetic error response before the provider is called.
+					pi.registerVirtualModel({
+						provider: "router",
+						id: "failing",
+						name: "Failing",
+						contextWindow: 1000,
+						route() {
+							throw new Error("request preparation failed");
+						},
+					});
 				},
 			],
 		});
 		harnesses.push(harness);
-		harness.session.agent.prepareRequest = () => {
-			throw new Error("request preparation failed");
-		};
+		await harness.session.setModel(harness.session.modelRuntime.getModel("router", "failing")!);
 
 		await harness.session.prompt("start");
 		await harness.session.waitForIdle();
 
 		expect(turnEnds).toBe(1);
 		expect(harness.faux.state.callCount).toBe(0);
-		expect(harness.sessionManager.getEntries()).toContainEqual(
+		expect((await harness.session.getSessionEntries()).entries).toContainEqual(
 			expect.objectContaining({ type: "custom", customType: "failure-boundary" }),
 		);
 	});
@@ -841,16 +850,12 @@ describe("durable length recovery", () => {
 		await harness.session.prompt("x".repeat(5000));
 		await harness.session.waitForIdle();
 
-		const omittedIds = harness.sessionManager
-			.getEntries()
-			.filter((entry) => entry.type === "context_edit")
-			.map((entry) => entry.targetId);
-		const lengthResponses = harness.sessionManager
-			.getEntries()
-			.filter(
-				(entry) =>
-					entry.type === "message" && entry.message.role === "assistant" && entry.message.stopReason === "length",
-			);
+		const { entries } = await harness.session.getSessionEntries();
+		const omittedIds = entries.filter((entry) => entry.type === "context_edit").map((entry) => entry.targetId);
+		const lengthResponses = entries.filter(
+			(entry) =>
+				entry.type === "message" && entry.message.role === "assistant" && entry.message.stopReason === "length",
+		);
 		expect(lengthResponses).toHaveLength(2);
 		expect(omittedIds).toEqual(expect.arrayContaining(lengthResponses.map((entry) => entry.id)));
 		expect(harness.faux.state.callCount).toBe(3);
@@ -890,16 +895,13 @@ describe("durable length recovery", () => {
 		await harness.session.prompt("x".repeat(5000));
 		await harness.session.waitForIdle();
 
-		const lengthIds = harness.sessionManager
-			.getEntries()
-			.flatMap((entry) =>
-				entry.type === "message" && entry.message.role === "assistant" && entry.message.stopReason === "length"
-					? [entry.id]
-					: [],
-			);
-		const omitted = harness.sessionManager
-			.getEntries()
-			.flatMap((entry) => (entry.type === "context_edit" ? [entry.targetId] : []));
+		const { entries } = await harness.session.getSessionEntries();
+		const lengthIds = entries.flatMap((entry) =>
+			entry.type === "message" && entry.message.role === "assistant" && entry.message.stopReason === "length"
+				? [entry.id]
+				: [],
+		);
+		const omitted = entries.flatMap((entry) => (entry.type === "context_edit" ? [entry.targetId] : []));
 		expect(lengthIds).toHaveLength(2);
 		expect(omitted).toEqual(expect.arrayContaining(lengthIds));
 		expect(harness.faux.state.callCount).toBe(4);
@@ -1084,16 +1086,14 @@ describe("durable length recovery", () => {
 		await harness.session.prompt("x".repeat(5000));
 		await harness.session.waitForIdle();
 
-		const entries = harness.sessionManager.getEntries();
+		const { entries } = await harness.session.getSessionEntries();
 		expect(entries.some((entry) => entry.type === "context_edit")).toBe(true);
 		expect(entries.some((entry) => entry.type === "compaction")).toBe(false);
 		expect(
 			entries.some((entry) => entry.type === "message" && getMessageText(entry.message) === "partial response"),
 		).toBe(true);
 		expect(
-			harness.sessionManager
-				.buildSessionProjection()
-				.messages.some((message) => getMessageText(message) === "partial response"),
+			(await harness.session.getMessages()).some((message) => getMessageText(message) === "partial response"),
 		).toBe(false);
 		expect(harness.faux.state.callCount).toBe(2);
 	});
