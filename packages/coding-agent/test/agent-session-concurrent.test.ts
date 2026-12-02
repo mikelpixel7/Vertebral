@@ -166,19 +166,13 @@ describe("AgentSession concurrent prompt guard", () => {
 
 	it("should queue extension-origin steering messages while streaming", async () => {
 		const model = fauxModel;
-		let abortSignal: AbortSignal | undefined;
 		let sawSteeringMessage = false;
 		let lastInputSource: string | undefined;
 		const initialResponse = Promise.withResolvers<void>();
 		const steeringDelivered = Promise.withResolvers<void>();
 		const queueEvents: Array<{ steering: readonly string[]; followUp: readonly string[] }> = [];
 
-		const streamFn = (
-			_model: unknown,
-			context: { messages: Array<{ role: string; content: unknown }> },
-			options?: { signal?: AbortSignal },
-		) => {
-			abortSignal = options?.signal;
+		const streamFn = (_model: unknown, context: { messages: Array<{ role: string; content: unknown }> }) => {
 			const stream = createAssistantMessageEventStream();
 			queueMicrotask(() => {
 				const userTexts = context.messages
