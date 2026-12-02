@@ -1138,13 +1138,20 @@ export class AgentSession {
 			this._durableOverflowAttempted = false;
 			return undefined;
 		}
-		if (message.stopReason === "length") {
+		const messageModel = this._modelForMessage(message);
+		const nativeOverflow = message.stopReason === "error" && isContextOverflow(message);
+		const recoverableLength =
+			message.stopReason === "length" &&
+			messageModel !== undefined &&
+			isRecoverableLength(message, messageModel.maxTokens);
+		if (nativeOverflow || recoverableLength) {
 			const settings = this.settingsManager.getCompactionSettings(this.model);
-			const messageModel = this._modelForMessage(message);
-			if (settings.enabled && messageModel && isRecoverableLength(message, messageModel.maxTokens)) {
+			if (settings.enabled) {
 				if (this._durableOverflowAttempted) {
 					await Promise.all(this._durableCompactionEvents.values());
-					const errorMessage = "Truncated response recovery failed after one compact-and-retry attempt.";
+					const errorMessage = nativeOverflow
+						? "Context overflow recovery failed after one compact-and-retry attempt."
+						: "Truncated response recovery failed after one compact-and-retry attempt.";
 					this._emit({
 						type: "compaction_end",
 						reason: "overflow",
@@ -1167,7 +1174,7 @@ export class AgentSession {
 					kind: "overflow",
 					...((this._durable?.mirror.live?.run?.inputs.length ?? 0) > 1 ? { allowAfterCompaction: true } : {}),
 					omit: { kind: CONTEXT_EDIT_ENTRY_KIND },
-					errorMessage: "Truncated response recovery failed",
+					errorMessage: nativeOverflow ? "Context overflow recovery failed" : "Truncated response recovery failed",
 				};
 			}
 		}
@@ -2356,6 +2363,18 @@ export class AgentSession {
 		}
 		if (boundary.valid && boundary.entries.length > 0) {
 			await this._commitDurableBoundaryDrafts(boundary.entries);
+			const retainedOverflowReplacement =
+				message.stopReason === "error" &&
+				isContextOverflow(message) &&
+				boundary.entries.some(
+					(entry) =>
+						entry.type === "context_edit" && entry.targetId === messageEntryId && entry.replacement !== null,
+				);
+			if (retainedOverflowReplacement) {
+				await this._commitDurableBoundaryDrafts([
+					{ type: "context_edit", targetId: messageEntryId, replacement: null },
+				]);
+			}
 		}
 		const boundaryInputs = this._pendingBoundaryInputs.splice(0);
 		if (this.isStreaming) {
