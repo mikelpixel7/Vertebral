@@ -48,9 +48,9 @@ describe("buildSystemPrompt", () => {
 				skills: [],
 			});
 
-			expect(defaultPrompt.startsWith("You are a coding assistant running inside pi, a coding agent harness.")).toBe(
-				true,
-			);
+			expect(
+				defaultPrompt.startsWith("You are a coding assistant running inside Vertebral, a coding agent harness."),
+			).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
 
@@ -118,9 +118,20 @@ describe("buildSystemPrompt", () => {
 			});
 
 			expect(prompt).toContain(
-				"- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
+				"- When reading docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
 			);
-			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
+			expect(prompt).toContain(
+				"quickstart.md (install, first session, where the session file lands), sessions.md (transcripts, the .vertebral-cli directory, resuming), limitations.md (what this candidate does not do yet), providers.md (logging in), models.md (listing and choosing models)",
+			);
+			// Negative half: the upstream page index must not come back. Checking only the new text would
+			// pass even if the 13 upstream documents were still advertised, so assert their absence.
+			expect(prompt).not.toContain("docs/mcp.md");
+			expect(prompt).not.toContain("docs/environment-variables.md");
+			expect(prompt).not.toContain("docs/extensions.md");
+			expect(prompt).not.toContain("pi docs");
+			expect(prompt).not.toContain("Pi documentation");
+			expect(prompt).not.toContain("running inside pi");
+			expect(prompt).toContain("running inside Vertebral");
 			expect(prompt).toContain(
 				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
 			);

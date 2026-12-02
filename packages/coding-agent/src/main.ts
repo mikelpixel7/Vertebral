@@ -5,6 +5,7 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
+import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@earendil-works/pi-ai";
 import { setCapabilityOverrides, takeProgramResumeToken } from "@earendil-works/pi-tui";
@@ -37,7 +38,15 @@ import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
 import { shouldRunFirstTimeSetup, showFirstTimeSetup, showStartupSelector } from "./cli/startup-ui.ts";
-import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir, VERSION } from "./config.ts";
+import {
+	APP_NAME,
+	ENV_SESSION_DIR,
+	expandTildePath,
+	getAgentDir,
+	getPackageDir,
+	readAppEnv,
+	VERSION,
+} from "./config.ts";
 import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "./core/agent-session-runtime.ts";
 import {
 	type AgentSessionRuntimeDiagnostic,
@@ -743,7 +752,7 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	// settings, resources, provider registrations, and models must be resolved only after
 	// the target session cwd is known. The startup-cwd settings manager is used only for
 	// sessionDir lookup during session selection.
-	const envSessionDir = process.env[ENV_SESSION_DIR];
+	const envSessionDir = readAppEnv(ENV_SESSION_DIR);
 	const sessionDir =
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
@@ -1088,6 +1097,12 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			initialMessage,
 			initialImages,
 		});
+		// Print mode has no TUI, so nothing else tells the user where the transcript went.
+		// Report it on stderr to keep stdout parseable: one transcript, one path.
+		// Only when it exists: a run that ends before the first turn (no models, no credentials) never
+		// writes the file, and printing its path anyway sends the user to a file that is not there.
+		const printedSessionFile = runtime.session.sessionFile;
+		if (printedSessionFile && existsSync(printedSessionFile)) console.error(`Session: ${printedSessionFile}`);
 		stopThemeWatcher();
 		restoreStdout();
 		if (exitCode !== 0) {

@@ -24,6 +24,7 @@ import {
 	getConfiguredSelfUpdateArgv,
 	getPackageDir,
 	getSelfUpdateCommand,
+	getSelfUpdateIdentityRefusal,
 	getSelfUpdateUnavailableInstruction,
 	makeConfiguredSelfUpdateCommand,
 	PACKAGE_NAME,
@@ -1223,6 +1224,13 @@ export async function handlePackageCommand(
 					};
 					const selfUpdateCommand = getSelfUpdateCommand(PACKAGE_NAME, selfUpdateNpmCommand, selfUpdateTarget);
 					if (!selfUpdateCommand) {
+						const identityRefusal = getSelfUpdateIdentityRefusal(selfUpdateTarget);
+						if (identityRefusal) {
+							console.error(`error: ${APP_NAME} cannot self-update this installation.`);
+							console.error(identityRefusal);
+							process.exitCode = 1;
+							return true;
+						}
 						printSelfUpdateUnavailable(selfUpdateNpmCommand, selfUpdateTarget);
 						process.exitCode = 1;
 						return true;

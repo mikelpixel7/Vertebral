@@ -57,7 +57,27 @@ There is no automatic update. Their releases do not reach Vertebral by installin
 
 We do **not** depend on their published npm packages. All `@earendil-works/*` code is consumed from this vendored tree. A breaking release upstream cannot break an installed Vertebral; it can only show up as a diff for us to evaluate.
 
-## Guardrails
+## RC lineage edits — candidate `lite-rc1` (`9fd808a7b`)
+
+One row per edit that is not upstream code. "Candidate upstream" means: it fixes a fork-hostile assumption in their tree and would plausibly be accepted as a PR. `No` means it is our product identity and stays ours.
+
+| File:line | Edit | Why | Candidate upstream |
+|---|---|---|---|
+| `packages/ai/test/baseten-models.test.ts:18` | Removed the assertion naming `zai-org/GLM-5.2-Fast`; kept `zai-org/GLM-5.2` asserted text-only | The model is retired at models.dev. After a fresh `npm run hydrate:model-data`, the generated union no longer contains it and `tsc` fails with `TS2345` at `(18,30)`, which made `npm run check` red on `d9b5dda31`. Their commit `e5fe9777b` removed the siblings and left this one. | **Yes** — a stale assertion against a generated catalogue is their bug |
+| `packages/coding-agent/package.json:7,11` | `piConfig.name` = `vertebral`, `piConfig.configDir` = `.vertebral-cli`, `bin.vertebral` = `dist/bundle/cli.js` (replaces `bin.pi`) | Product name is `vertebral` (Angel's U7 decision). The npm package name is deliberately unchanged, so install/uninstall still name `@earendil-works/pi-coding-agent`. | **No** — our identity; the `piConfig` mechanism itself is theirs and unchanged |
+| `packages/coding-agent/src/config.ts:604-606,619` | Defaults become `vertebral` / `.vertebral-cli`; `readAppEnv()` added and used so legacy `PI_CODING_AGENT_DIR` and `PI_CODING_AGENT_SESSION_DIR` still work | Every name the fork shows must derive from one declaration instead of a literal. `ENV_AGENT_DIR`/`ENV_SESSION_DIR` now derive from `APP_NAME`. | **No** — naming; the derivation pattern is theirs |
+| `packages/coding-agent/src/cli/startup-ui.ts:49,60` | `OFFICIAL_CONFIG_DIR_NAME = ".pi"` replaced by a `FIRST_PARTY_IDENTITIES` table with `.some()` | A hardcoded upstream identity made our build a non-first-party distribution, which silently disabled first-time setup; a fork could not fix it without editing the literal. | **Yes** — a distribution identity table is the general fix |
+| `packages/coding-agent/src/cli/auth-command.ts:48` | Usage text and credentials path derive from `APP_NAME` / `CONFIG_DIR_NAME` | Same class: a user-visible path that named another product. | **Yes**, small |
+| `packages/coding-agent/src/main.ts:1102` | Print mode reports `Session: <path>` on stderr | With no TUI, a non-interactive user had no way to learn where their only transcript was written. stderr keeps stdout parseable. | **Yes** — safe and useful upstream |
+| `packages/coding-agent/src/main.ts` (`readAppEnv` for the session-dir env) | Session dir env read through `readAppEnv` | Keeps the legacy `PI_*` fallback while the primary name follows `APP_NAME`. | **No** |
+| `packages/coding-agent/src/modes/interactive/components/earendil-announcement.ts` | First-run banner prints `APP_NAME` | Same class as `auth-command.ts`. | **No** |
+| `package.json` (root) | Two scripts: `vertebral`, `build:vertebral` (P10/P11) | Convenience entry points for the product name; no behavioural change. | **No** |
+| `packages/coding-agent/test/config-identity.test.ts` (new) | Asserts `getAgentDir()` ends `.vertebral-cli/agent`; neither `.pi` nor `.vertebral` is `CONFIG_DIR_NAME`; bin/`piConfig`/version agree; legacy env fallback; class-level scan that fails on a user-visible `.pi` literal | Turns the literal into a class: the scan fails on any reintroduced `.pi` string in help, errors, onboarding, banner and bug-report paths. | **No** |
+| `packages/coding-agent/test/session-relocation.test.ts` (new) | Persistence proven by relocation: write, move the agent dir, change cwd, read the conversation back. Verified RED by muting `SessionManager._persist` | Recall can be served from memory; only relocation proves the conversation came from disk. | **Yes** — it guards a real invariant |
+| `packages/coding-agent/install-lock/package-lock.json` | Regenerated | Mechanical consequence of the manifest change; `check-install-lock` passes. | **No** |
+
+**Version:** unchanged at **1.7.0**; no bump in this candidate.
+
 
 - `packages/durable` and `packages/codemode` are imported, never modified, never reimplemented.
 - No new session manager, tool registry, agent loop, mode engine, conversation store, or model client may be written. Those exist.
@@ -114,3 +134,18 @@ Patch `09_output/2A-P8A-J-LONGTAIL/A8J_UNVERIFIED.patch` plus one type-level fix
 - **Re-anchored at `ffc088fa1`.** All 35 full-path `file:line` references in the table were checked mechanically (file present, cited line inside the file). 8 anchors in the rows whose source changed since the pin was written were also checked **by content** — `generation.ts:960-963` (foldTail), `live.ts:147-148` (`LiveRun.compacted`), `types.ts:1225-1226` (`RunSummary.compacted`), `generation.ts:294-300` and `:1191-1195` (compaction stored on the run, copied to the summary), `tool.ts:1200-1209` (`recordUsage: false` on the nested settle), `codemode.ts:875-906` (usage aggregation), `session-manager.ts:817-900` (the resume row build). The remaining rows are mechanically in range but were **not** content-verified line by line; treat a content mismatch there as a maintenance item, not as evidence that the pin was re-read.
 - **Rows that understated a landed fix are corrections, not history.** Row 88 said nested spend is lost on divergence; it was closed by `dbb42c6d1`/`0e70b21a0` and now says so. A pin row that describes superseded behaviour is a false statement about the code, so it is rewritten in place rather than annotated below.
 - **The `.jsonl` format seam has its own row** because it is the seam that produced R1. The `durableLocation` header, `DURABLE_TRANSCRIPT_LINK` and the pre-flip import were shipped undeclared; that is how a reader kept counting a file that no longer holds messages.
+
+## RC2 edit — shipped README (candidate `lite-rc2`)
+
+| File:line | Edit | Why | Candidate upstream |
+|---|---|---|---|
+| `packages/coding-agent/README.md` (whole file) | Replaced upstream's Pi README with a Vertebral README: what this is; install into a disposable prefix with `--prefix`; `.vertebral-cli` data locations; first prompt and print mode; removal by deleting the prefix; a one-line statement that the package shares its name with the harness runtime and must not be installed into the global prefix on a machine that runs Lain or Rook. Upstream content is kept only as clearly marked inherited history; upstream's `npm install -g` line is gone. | The packed package ships `package/README.md` from this file, so **only this file reaches a stranger's hands** — everything we wrote in the repo does not. `lite-rc1`'s artifact told the reader to `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` (line 40), which on this machine replaces the runtime that launches Lain and Rook and renames the bins. Raised by Lain from the artifact itself. | **No** — our product identity, and our install hazard |
+
+### RC3 edits — shipped documentation surface (candidate `lite-rc3`)
+
+| File | Change | Why | Candidate upstream |
+|---|---|---|---|
+| `packages/coding-agent/package.json` | `files`: replaced the `"docs"` directory entry and the stale `"containerization.md"` entry with the five pages we ship (`docs/quickstart.md`, `docs/sessions.md`, `docs/limitations.md`, `docs/providers.md`, `docs/models.md`) | Publishing the whole `docs/` directory shipped 42 upstream pages that name a different product, a different config directory and a global install command. Naming our five files publishes ours and nothing else; upstream pages stay in the repository untouched | **No** — packaging identity decision |
+| `packages/coding-agent/docs/{quickstart,sessions,limitations,providers,models}.md` | New pages written for Vertebral | The published documentation must describe the artifact being installed. `providers.md` and `models.md` are not optional: `src/core/auth-guidance.ts:9-10` prints those two paths to a user who has no models | **No** — our product documentation |
+| `packages/coding-agent/src/core/system-prompt.ts` | Docs section of the system prompt now names the five pages we ship and drops the upstream page index (13 files that no longer ship) | The prompt advertised 13 documents that would not exist in the package, and called them "Pi documentation" to every model | **No** — the claim would be false about our own artifact |
+| `packages/coding-agent/test/system-prompt.test.ts` | Two assertions updated to the new text | The test asserts the exact prompt line; the behaviour it guards (docs resolve under absolute base paths) is unchanged | **No** — assertion follows the intended change |

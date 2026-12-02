@@ -4,10 +4,11 @@
 	"description": "Coding agent CLI with read, bash, edit, write tools and session management",
 	"type": "module",
 	"piConfig": {
-		"configDir": ".pi"
+		"name": "vertebral",
+		"configDir": ".vertebral-cli"
 	},
 	"bin": {
-		"pi": "dist/bundle/cli.js"
+		"vertebral": "dist/bundle/cli.js"
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -22,10 +23,13 @@
 	},
 	"files": [
 		"dist",
-		"docs",
+		"docs/quickstart.md",
+		"docs/sessions.md",
+		"docs/limitations.md",
+		"docs/providers.md",
+		"docs/models.md",
 		"examples",
 		"schemas",
-		"containerization.md",
 		"CHANGELOG.md"
 	],
 	"scripts": {

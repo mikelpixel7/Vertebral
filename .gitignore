@@ -58,3 +58,5 @@ secrets.json
 !.env.example
 .pi/
 local-settings.json
+# npm pack output is a release artifact, never source
+*.tgz
