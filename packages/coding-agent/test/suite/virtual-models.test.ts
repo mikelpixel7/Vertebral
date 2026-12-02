@@ -308,13 +308,18 @@ describe("AgentSession virtual models", () => {
 			fauxAssistantMessage(fauxToolCall("echo", { text: "hi" }), { stopReason: "toolUse" }),
 			fauxAssistantMessage("done"),
 		]);
-		const projections = vi.spyOn(harness.sessionManager, "buildSessionProjection");
+		const durable = (
+			harness.session as unknown as {
+				_durable: { conversation: { context: (...args: never[]) => Promise<unknown> } };
+			}
+		)._durable;
+		const projections = vi.spyOn(durable.conversation, "context");
 
 		await harness.session.prompt("hello");
 		await harness.session.waitForIdle();
 
-		// One per request, one between the turns, and one for the compaction check after the run.
-		expect(projections).toHaveBeenCalledTimes(4);
+		// Durable reads the full context once for the run, then advances its cached range between provider turns.
+		expect(projections).toHaveBeenCalledTimes(1);
 	});
 
 	it("stores router state on the branch and passes it to later requests", async () => {
