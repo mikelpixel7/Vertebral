@@ -1024,6 +1024,8 @@ export class SessionManager {
 	private usageSink?: (entry: UsageEntry) => void;
 	/** Read-only projection of durable codemode custom entries; durable remains the transcript owner. */
 	private durableCodemodeEntriesProvider?: () => SessionEntry[];
+	/** Read-only projection of the active durable branch; durable remains the transcript owner. */
+	private durableSessionProjectionProvider?: () => { entries: SessionEntry[]; leafId: string | null } | undefined;
 
 	private constructor(
 		cwd: string,
@@ -1331,6 +1333,13 @@ export class SessionManager {
 		this.durableCodemodeEntriesProvider = provider;
 	}
 
+	/** Project the active durable branch into synchronous context reads without writing the legacy transcript. */
+	setDurableSessionProjectionProvider(
+		provider: (() => { entries: SessionEntry[]; leafId: string | null } | undefined) | undefined,
+	): void {
+		this.durableSessionProjectionProvider = provider;
+	}
+
 	/** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
 	appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry {
 		const entry: UsageEntry = {
@@ -1590,7 +1599,10 @@ export class SessionManager {
 	}
 
 	buildSessionContext(): SessionContext {
-		const { messages, thinkingLevel, model } = this.buildSessionProjection();
+		const durable = this.durableSessionProjectionProvider?.();
+		const { messages, thinkingLevel, model } = durable
+			? buildSessionProjection(durable.entries, durable.leafId)
+			: this.buildSessionProjection();
 		return { messages, thinkingLevel, model };
 	}
 

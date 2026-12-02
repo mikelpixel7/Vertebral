@@ -774,7 +774,41 @@ export class AgentSession {
 		while (this._durableUsageWrites.size > 0) await Promise.all([...this._durableUsageWrites]);
 	}
 
+	private _setDurableSessionProjection(host: DurableHost, enabled: boolean): void {
+		this.sessionManager.setDurableSessionProjectionProvider(
+			enabled
+				? () => {
+						if (this._durable !== host || host.mirror.ended) return undefined;
+						const entries: SessionEntry[] = [];
+						let parentId: string | null = null;
+						for (const entry of historyEntries(this._historyIds(), host.mirror.entries)) {
+							const projected: SessionEntry = { ...entry, parentId };
+							entries.push(projected);
+							parentId = projected.id;
+							if (
+								projected.type === "message" &&
+								projected.message.role === "assistant" &&
+								projected.message.thinkingLevel
+							) {
+								const levelEntry: SessionEntry = {
+									type: "thinking_level_change",
+									id: `${projected.id}:thinking-level`,
+									parentId,
+									timestamp: projected.timestamp,
+									thinkingLevel: projected.message.thinkingLevel,
+								};
+								entries.push(levelEntry);
+								parentId = levelEntry.id;
+							}
+						}
+						return { entries, leafId: parentId };
+					}
+				: undefined,
+		);
+	}
+
 	private _bindDurableMirror(host: DurableHost): void {
+		this._setDurableSessionProjection(host, false);
 		this.sessionManager.setUsageSink((entry) => this._recordDurableUsage(host, entry));
 		this.sessionManager.setDurableCodemodeEntriesProvider(() =>
 			historyEntries(this._historyIds(), host.mirror.entries).filter(
@@ -2838,6 +2872,7 @@ export class AgentSession {
 		);
 		this._disconnectFromAgent();
 		this.sessionManager.setDurableCodemodeEntriesProvider(undefined);
+		this.sessionManager.setDurableSessionProjectionProvider(undefined);
 		this._eventListeners = [];
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = undefined;
@@ -3699,6 +3734,7 @@ export class AgentSession {
 				const { aborted } = await this._runWithBeforeAgentStart(
 					{ messageType: "user", prompt, images: input.images },
 					async (beforeMessages) => {
+						if (this._durable) this._setDurableSessionProjection(this._durable, false);
 						this._recordSelection();
 						this._durableFailedResponse = undefined;
 						if (
@@ -6717,6 +6753,7 @@ export class AgentSession {
 				this._disconnectFromAgent();
 				this._bindDurableMirror(host);
 				this._restoreToolsFromTranscript([], contextAt?.entries ?? []);
+				this._setDurableSessionProjection(host, true);
 			} else if (summaryText) {
 				// Create summary at target position (can be null for root)
 				const summaryId = this.sessionManager.branchWithSummary(
