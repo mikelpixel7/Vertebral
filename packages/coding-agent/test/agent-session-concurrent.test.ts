@@ -638,12 +638,12 @@ describe("AgentSession concurrent prompt guard", () => {
 		await session.waitForIdle();
 
 		const messageEntries = (await session.getSessionEntries()).entries.filter((entry) => entry.type === "message");
+		// Durable persists the unchanged system prompt once; the legacy loop redeclared it on the second turn.
 		expect(messageEntries.map((entry) => entry.message.role)).toEqual([
 			"system",
 			"user",
 			"assistant",
 			"toolResult",
-			"system",
 			"assistant",
 		]);
 	});
