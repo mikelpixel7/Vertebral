@@ -3884,15 +3884,25 @@ export class AgentSession {
 	 * Send a prompt to the agent.
 	 * - Handles extension commands (registered via pi.registerCommand) immediately, even during streaming
 	 * - Expands file-based prompt templates by default
-	 * - During streaming, defaults to admitting the prompt as a follow-up; an explicit queue mode returns queued
+	 * - During streaming, requires an explicit queue mode; extension-origin messages may default to a follow-up
 	 * - Validates model and API key before sending (when not streaming)
+	 * @throws Error if streaming and no streamingBehavior is specified
 	 * @throws Error if no model selected or no API key available (when not streaming)
 	 */
 	async prompt(text: string, options?: PromptOptions): Promise<PromptDisposition> {
+		return this._prompt(text, options, false);
+	}
+
+	private async _prompt(
+		text: string,
+		options: PromptOptions | undefined,
+		allowImplicitFollowUp: boolean,
+	): Promise<PromptDisposition> {
 		const expand = options?.expandPromptTemplates ?? true;
+		const streamingBehavior = options?.streamingBehavior ?? (allowImplicitFollowUp ? "followUp" : undefined);
 		// A message an `agent_end` handler submits belongs to the run that is ending: decide that here, on the entry that
 		// runs inside the handler, because the admission below happens after the handler already returned.
-		const queuedIntake = options?.streamingBehavior !== undefined && this._emittingRunEnd && !this.isStreaming;
+		const queuedIntake = streamingBehavior !== undefined && this._emittingRunEnd && !this.isStreaming;
 		const respond = (disposition: PromptDisposition) => {
 			options?.preflightResult?.(disposition);
 			return disposition;
@@ -3907,22 +3917,22 @@ export class AgentSession {
 			const deferred = Promise.withResolvers<PromptDisposition>();
 			this._deferredSettledActions.push(async () => {
 				try {
-					deferred.resolve(await this.prompt(text, options));
+					deferred.resolve(await this._prompt(text, options, allowImplicitFollowUp));
 				} catch (error) {
 					deferred.reject(error);
 				}
 			});
 			return deferred.promise;
 		}
-		if ((this._turnEndBoundaryActive || this._isBeforeSettle) && options?.streamingBehavior) {
+		if ((this._turnEndBoundaryActive || this._isBeforeSettle) && streamingBehavior) {
 			const done = Promise.withResolvers<PromptDisposition>();
 			this._pendingBoundaryInputs.push({
 				text,
-				images: options.images,
-				behavior: options.streamingBehavior,
+				images: options?.images,
+				behavior: streamingBehavior,
 				expand,
-				source: options.source ?? "interactive",
-				preflightResult: options.preflightResult,
+				source: options?.source ?? "interactive",
+				preflightResult: options?.preflightResult,
 				done,
 			});
 			return done.promise;
@@ -3933,9 +3943,21 @@ export class AgentSession {
 				text,
 				options?.images,
 				options?.source ?? "interactive",
-				this.isStreaming ? options?.streamingBehavior : undefined,
+				this.isStreaming ? streamingBehavior : undefined,
 			);
 			if (!input) return respond("handled");
+			if (
+				(this.isStreaming ||
+					this._beforeAgentStartActive ||
+					this._emittingRunEnd ||
+					this._turnEndBoundaryActive ||
+					this._isBeforeSettle) &&
+				streamingBehavior === undefined
+			) {
+				throw new Error(
+					"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+				);
+			}
 			const model = await this._withCurrentDurable(async () => this.model);
 			if (!model) throw new Error(formatNoModelSelectedMessage());
 			if (
@@ -3953,9 +3975,9 @@ export class AgentSession {
 			const prompt = expand
 				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
 				: input.text;
-			const whenBusy = options?.streamingBehavior ?? "followUp";
+			const whenBusy: InputSubmissionDraft["whenBusy"] = streamingBehavior ?? "reject";
 			const whenIdle: InputSubmissionDraft["whenIdle"] = queuedIntake ? "queue" : undefined;
-			const onAbort: InputSubmissionDraft["onAbort"] = options?.streamingBehavior === undefined ? undefined : "keep";
+			const onAbort: InputSubmissionDraft["onAbort"] = streamingBehavior === undefined ? undefined : "keep";
 			if (!this.isStreaming && !this._beforeAgentStartActive) {
 				let queued: boolean | undefined;
 				const { aborted } = await this._runWithBeforeAgentStart(
@@ -3979,10 +4001,10 @@ export class AgentSession {
 					},
 				);
 				if (aborted) return respond("handled");
-				return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
+				return respond(streamingBehavior !== undefined && queued ? "queued" : "started");
 			}
 			const queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
-			return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
+			return respond(streamingBehavior !== undefined && queued ? "queued" : "started");
 		} catch (error) {
 			if (error instanceof ConversationBusy) {
 				throw new Error(
@@ -4535,12 +4557,16 @@ export class AgentSession {
 			if (images.length === 0) images = undefined;
 		}
 
-		await this.prompt(text, {
-			expandPromptTemplates: options?.expandPromptTemplates ?? false,
-			streamingBehavior: options?.deliverAs,
-			images,
-			source: "extension",
-		});
+		await this._prompt(
+			text,
+			{
+				expandPromptTemplates: options?.expandPromptTemplates ?? false,
+				streamingBehavior: options?.deliverAs,
+				images,
+				source: "extension",
+			},
+			true,
+		);
 	}
 
 	/**
