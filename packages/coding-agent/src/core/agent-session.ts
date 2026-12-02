@@ -5628,6 +5628,9 @@ export class AgentSession {
 		} else if (assistantMessage.stopReason === "error" || directContextTokens === 0) {
 			const messages = this.agent.state.messages;
 			const estimate = estimateContextTokens(messages);
+			if (assistantMessage.stopReason === "error" && directContextTokens === 0 && estimate.lastUsageIndex === null) {
+				return false;
+			}
 			// Without provider usage, estimate.tokens is the pure message-size estimate.
 			// Only usage-backed estimates need the stale pre-compaction check.
 			if (estimate.lastUsageIndex !== null) {
