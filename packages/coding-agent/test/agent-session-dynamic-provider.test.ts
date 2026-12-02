@@ -13,7 +13,7 @@ import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
 function nativeAnthropicProvider(baseUrl: string): Provider {
-	const model = { ...getModel("anthropic", "claude-sonnet-4-5")!, baseUrl };
+	const model = { ...getModel("anthropic", "claude-opus-5-5")!, baseUrl };
 	return {
 		id: "anthropic",
 		name: "Native Anthropic",
