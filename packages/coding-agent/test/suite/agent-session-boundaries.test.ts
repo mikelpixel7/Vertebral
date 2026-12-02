@@ -983,34 +983,41 @@ describe("durable length recovery", () => {
 	});
 
 	it("omits a recoverable projected replacement by its source entry ID", async () => {
+		let partialId: string | undefined;
 		const harness = await createHarness({
 			models: [{ id: "faux-1", contextWindow: 1_000, maxTokens: 100 }],
 			settings: { compaction: { enabled: true, keepRecentTokens: 1, reserveTokens: 0 } },
 			extensionFactories: [
 				(pi) => {
-					pi.on("session_before_compact", () => ({ cancel: true }));
+					pi.on("turn_end", (event) => {
+						if (event.message.role !== "assistant" || event.message.stopReason !== "length") return;
+						partialId = event.messageEntryId;
+						return {
+							entries: [
+								{
+									type: "context_edit",
+									targetId: event.messageEntryId,
+									replacement: { content: [{ type: "text", text: "edited partial" }] },
+								},
+							],
+						};
+					});
 				},
 			],
 		});
 		harnesses.push(harness);
-		harness.sessionManager.appendMessage({ role: "user", content: "x".repeat(5_000), timestamp: Date.now() - 2 });
-		const partial = fauxAssistantMessage("original partial", {
-			stopReason: "length",
-			timestamp: Date.now() - 1,
-		});
-		const partialId = harness.sessionManager.appendMessage(partial);
-		harness.sessionManager.appendContextEdit(partialId, {
-			content: [{ type: "text", text: "edited partial" }],
-		});
-		harness.session.refreshContext();
-		harness.setResponses([fauxAssistantMessage("new answer")]);
+		harness.setResponses([
+			fauxAssistantMessage("original partial", { stopReason: "length" }),
+			fauxAssistantMessage("new answer"),
+		]);
 
-		await harness.session.prompt("next prompt");
+		await harness.session.prompt("x".repeat(5_000));
 		await harness.session.waitForIdle();
 
 		const edits = (await harness.session.getSessionEntries()).entries.filter(
 			(entry) => entry.type === "context_edit",
 		);
+		expect(partialId).toBeDefined();
 		expect(edits.filter((entry) => entry.targetId === partialId).at(-1)?.replacement).toBeNull();
 		expect(
 			harness.sessionManager
