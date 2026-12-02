@@ -73,6 +73,7 @@ describe("regression #8724: in-memory fork during an active tool turn", () => {
 			fauxAssistantMessage("unused after abort"),
 		]);
 		await runtime.session.prompt("first prompt");
+		await runtime.session.waitForIdle();
 		const firstUserEntryId = (await runtime.session.getUserMessagesForForking())[0]?.entryId;
 		expect(firstUserEntryId).toBeDefined();
 
@@ -85,8 +86,7 @@ describe("regression #8724: in-memory fork during an active tool turn", () => {
 		expect(forkResult).toEqual({ cancelled: false, selectedText: "first prompt" });
 		expect(runtime.session.messages.map((message) => message.role)).toEqual(["system"]);
 		expect(
-			runtime.session.sessionManager
-				.getEntries()
+			(await runtime.session.getSessionEntries()).entries
 				.filter((entry) => entry.type === "message")
 				.map((entry) => entry.message.role),
 		).toEqual(["system"]);
@@ -99,6 +99,7 @@ describe("regression #8724: in-memory fork during an active tool turn", () => {
 			},
 		]);
 		await runtime.session.prompt("next prompt");
+		await runtime.session.waitForIdle();
 
 		expect(capturedRoles).toEqual(["system", "system", "user"]);
 	});
