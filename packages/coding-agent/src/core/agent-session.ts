@@ -1344,10 +1344,16 @@ export class AgentSession {
 		}
 
 		// Harness rejections (unoffered/invalid/aborted/interrupted) never executed the tool and skip tool_result hooks.
+		if (!call.parent && diagnostics.some((diagnostic) => diagnostic.code === "tool_unavailable")) {
+			return {
+				...result,
+				output: [{ type: "text", text: `Tool ${call.name} not found` }],
+				diagnostics: diagnostics.filter((diagnostic) => diagnostic.code !== "tool_unavailable"),
+			};
+		}
 		if (
 			diagnostics.some(
 				(diagnostic) =>
-					diagnostic.code === "tool_unavailable" ||
 					diagnostic.code === "invalid_arguments" ||
 					diagnostic.code === "aborted" ||
 					diagnostic.code === "abandoned" ||
@@ -1388,6 +1394,15 @@ export class AgentSession {
 			...(resizeOptions ? { resizeOptions } : {}),
 		});
 
+		if (
+			!call.parent &&
+			result.isError === true &&
+			(result.output ?? []).length === 0 &&
+			diagnostics.length > 0 &&
+			!hookResult
+		) {
+			return { ...result, output: normalizedContent, diagnostics: [] };
+		}
 		if (!hookResult && normalizedContent === content) return undefined;
 
 		const nextDetails = hookResult?.details !== undefined ? this._toDurableJson(hookResult.details) : result.details;
