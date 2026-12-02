@@ -3618,9 +3618,12 @@ export class InteractiveMode {
 	}
 
 	private subscribeToAgent(): void {
-		this.unsubscribe = this.session.subscribe((event) => {
-			void this.handleEvent(event).catch((error) => this.showError(String(error)));
-		});
+		this.unsubscribe = this.session.subscribe(
+			(event) => {
+				void this.handleEvent(event).catch((error) => this.showError(String(error)));
+			},
+			{ conversationUpdates: true },
+		);
 	}
 
 	private async handleEvent(event: AgentSessionEvent): Promise<void> {

@@ -21,10 +21,13 @@ it("starts on admission, reports ordered mirror events, and waits for durable id
 			return fauxAssistantMessage("0123456789".repeat(10));
 		},
 	]);
-	session.subscribe((event) => {
-		events.push(event.type);
-		if (event.type === "conversation_update") transitions.push(session.isStreaming);
-	});
+	session.subscribe(
+		(event) => {
+			events.push(event.type);
+			if (event.type === "conversation_update") transitions.push(session.isStreaming);
+		},
+		{ conversationUpdates: true },
+	);
 	try {
 		expect(await session.prompt("hi")).toBe("started");
 		expect(session.isStreaming).toBe(true);

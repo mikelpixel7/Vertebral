@@ -3009,12 +3009,19 @@ export class AgentSession {
 	 * Session persistence is handled internally (saves messages on message_end).
 	 * Multiple listeners can be added. Returns unsubscribe function for this listener.
 	 */
-	subscribe(listener: AgentSessionEventListener): () => void {
-		this._eventListeners.push(listener);
+	subscribe(listener: AgentSessionEventListener, options?: { readonly conversationUpdates?: boolean }): () => void {
+		// conversation_update is a durable mirror signal, not part of the legacy AgentSessionEvent stream; consumers that render live mirror state opt in.
+		const registeredListener =
+			options?.conversationUpdates === true
+				? listener
+				: (event: AgentSessionEvent) => {
+						if (event.type !== "conversation_update") listener(event);
+					};
+		this._eventListeners.push(registeredListener);
 
 		// Return unsubscribe function for this specific listener
 		return () => {
-			const index = this._eventListeners.indexOf(listener);
+			const index = this._eventListeners.indexOf(registeredListener);
 			if (index !== -1) {
 				this._eventListeners.splice(index, 1);
 			}
