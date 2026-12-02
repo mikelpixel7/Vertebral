@@ -2,7 +2,15 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Context } from "@earendil-works/chord/context";
-import { type AssistantMessage, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import {
+	type AssistantMessage,
+	type ClassifierResult,
+	createProvider,
+	type MutableModels,
+	fauxAssistantMessage,
+	fauxText,
+	fauxToolCall,
+} from "@earendil-works/pi-ai";
 import { type CodemodeRun, CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
 	defineExtension,
@@ -13,6 +21,7 @@ import {
 	ToolResultEntry,
 	ToolTask,
 	type ToolTaskInput,
+	UsageDoc,
 } from "@earendil-works/pi-durable";
 import { bool, num, obj, opt, str } from "@earendil-works/pi-schema";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,6 +30,7 @@ import {
 	CodemodeJournalDoc,
 	CodemodeRunDoc,
 	type CodemodeToolDetails,
+	createCodemodeExtension,
 	createCodemodeTool,
 } from "../src/codemode/codemode.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
@@ -42,6 +52,14 @@ function tool(
 }
 
 const DONE = fauxAssistantMessage([fauxText("done")]);
+const MODEL_USAGE = {
+	input: 10,
+	output: 2,
+	cacheRead: 0,
+	cacheWrite: 0,
+	totalTokens: 12,
+	cost: { input: 0.001, output: 0.0002, cacheRead: 0, cacheWrite: 0, total: 0.0012 },
+};
 
 function script(code: string): AssistantMessage {
 	return fauxAssistantMessage([fauxToolCall("codemode", { code }, { id: "s1" })], { stopReason: "toolUse" });
@@ -65,8 +83,45 @@ async function sqlitePath(): Promise<string> {
  * - `hold` (replay-safe) waits for `holds.gate` while `holds.block` is set, then returns `held <id>`;
  * - `slow` returns `slow <id>` once `slows.release(id)` was called.
  */
-function codemodeChat(globals: CodemodeGlobal[] = []) {
+function codemodeChat(
+	globals: CodemodeGlobal[] = [],
+	options: { readonly aggregateModelUsage?: boolean; readonly models?: boolean } = {},
+) {
 	const setup = chatSetup();
+	if (options.models === true) {
+		(setup.models as MutableModels).setProvider(
+			createProvider({
+				id: "test",
+				auth: { apiKey: { name: "Test", resolve: async () => ({ auth: {} }) } },
+				models: [
+					{
+						id: "judge",
+						name: "Judge",
+						api: "test-classifier",
+						provider: "test",
+						baseUrl: "https://example.invalid",
+						input: ["text"],
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+						type: "classifier",
+						contextWindow: 1000,
+					},
+				],
+				classifiers: {
+					"test-classifier": {
+						classify: async (model): Promise<ClassifierResult> => ({
+							api: model.api,
+							provider: model.provider,
+							model: model.id,
+							answers: {},
+							usage: MODEL_USAGE,
+							stopReason: "stop",
+							timestamp: 0,
+						}),
+					},
+				},
+			}),
+		);
+	}
 	const sandbox = new CodemodeSandbox({ memoryLimitBytes: 64 * 1024 * 1024 });
 	const vm: { starts: number; onStart?: (run: CodemodeRun) => void } = { starts: 0 };
 	const start = sandbox.start.bind(sandbox);
@@ -76,7 +131,13 @@ function codemodeChat(globals: CodemodeGlobal[] = []) {
 		vm.onStart?.(run);
 		return run;
 	};
-	addTool(setup.registry, createCodemodeTool({ sandbox, globals }));
+	const codemodeOptions = {
+		sandbox,
+		globals,
+		...(options.aggregateModelUsage === undefined ? {} : { aggregateModelUsage: options.aggregateModelUsage }),
+	};
+	if (options.models === true) setup.registry.install(createCodemodeExtension(codemodeOptions));
+	else addTool(setup.registry, createCodemodeTool(codemodeOptions));
 	const echo = new Map<string, number>();
 	addTool(
 		setup.registry,
@@ -348,6 +409,31 @@ describe("durable code mode", () => {
 		expect(result.text).toContain("after result 1 it had made 5 calls, where it had made 2");
 		expect(Object.fromEntries(chat.echo)).toEqual({ a: 1 });
 		expect(await nestedCount(harness)).toBe(2);
+		await harness.close(context);
+	});
+
+	it("preserves aggregate nested model usage when a replay diverges", async () => {
+		const chat = codemodeChat([], { aggregateModelUsage: true, models: true });
+		const { harness, root, result } = await restart(
+			chat,
+			`const model = { provider: "test", id: "judge" };
+			await models.classify(model, {
+				state: { text: "nested" },
+				questions: { good: { type: "bool", instructions: "?", criteria: { true: "yes", false: "no" } } },
+			});
+			if (load("k")) return "early";
+			await tools.hold({});`,
+			async (opened, task) => {
+				await opened.commit(async (tx) => {
+					const run = await tx.doc(CodemodeRunDoc, task);
+					run.start!.store = { k: true };
+				}, context);
+			},
+		);
+		expect(result.isError).toBe(true);
+		expect(result.text).toContain("it ended after result 1, where it went on before");
+		expect(await nestedCount(harness)).toBe(2);
+		expect((await harness.snapshot(UsageDoc, root.id, context))?.tools.codemode).toEqual(MODEL_USAGE);
 		await harness.close(context);
 	});
 
