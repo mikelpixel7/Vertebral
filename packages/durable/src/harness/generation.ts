@@ -87,6 +87,8 @@ export type GenerationCheckpoint =
 			phase: "request";
 			attempt: number;
 			compacted?: TaskId<CompactionResult>;
+			/** Whether this request resumed from a hook-declared overflow compaction. */
+			overflow?: boolean;
 			model: ModelRef;
 			thinkingLevel: ModelThinkingLevel;
 			/** The settings' request options when preparation committed; a resend after recovery uses them unchanged. */
@@ -173,6 +175,8 @@ type RoutedRequest = Extract<RequestResolution, { kind: "route" }>;
 type Request = {
 	readonly attempt: number;
 	readonly compacted: TaskId<CompactionResult> | undefined;
+	/** Whether the request resumed from a hook-declared overflow compaction. */
+	readonly overflow?: boolean;
 	readonly model: ModelRef;
 	readonly thinkingLevel: ModelThinkingLevel | undefined;
 	readonly cutoff: EntryId;
@@ -315,6 +319,7 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				const request = {
 					attempt,
 					...(compacted === undefined ? {} : { compacted }),
+					...(overflow === undefined ? {} : { overflow: true }),
 					model: target,
 					thinkingLevel: route?.thinkingLevel ?? thinkingLevel,
 					streamOptions: settings.stream,
@@ -894,7 +899,7 @@ async function classify(
 	// An abort mark or close: the abort invocation or the reopened run handles the committed state.
 	runtime.signal.throwIfAborted();
 	const conversationId = runtime.conversationId;
-	const { attempt, compacted, model: ref, thinkingLevel, cutoff } = request;
+	const { attempt, compacted, overflow: priorOverflow, model: ref, thinkingLevel, cutoff } = request;
 	// Record the requested level, as pi-agent-core's agent loop does.
 	if (thinkingLevel !== undefined) message.thinkingLevel = thinkingLevel;
 	if (message.stopReason === "deferred" && message.deferred !== undefined) {
@@ -942,14 +947,16 @@ async function classify(
 	// The retry and compaction policies govern the next attempt, so they are read now rather than pinned at preparation.
 	const settings = runtime.settings;
 	const overflow = hookOverflow || (message.stopReason === "error" && isContextOverflow(message));
+	const allowAfterCompaction = overflowDecision?.allowAfterCompaction === true;
 	const compaction =
-		overflow && compacted === undefined
+		overflow && (compacted === undefined || (hookOverflow && allowAfterCompaction && priorOverflow !== true))
 			? compactionPolicy(settings, ref, (await runtime.agent(context)).compaction)
 			: undefined;
 	if (compaction?.enabled === true) {
 		const view = await runtime.context(conversationId, context, { at: cutoff });
 		const hasCut = selectCut(view, compaction.keepRecentTokens) !== undefined;
-		const foldTail = !hasCut && hookOverflow && canFoldOverflowTail(view, compaction.keepRecentTokens);
+		const foldTail =
+			!hasCut && hookOverflow && canFoldOverflowTail(view, compaction.keepRecentTokens, allowAfterCompaction);
 		if (hasCut || foldTail) {
 			const text = overflowDecision?.errorMessage ?? message.errorMessage ?? "Context overflow";
 			await runtime.commit(async (tx): Promise<Next> => {
@@ -965,7 +972,11 @@ async function classify(
 				const child = await createCompaction(
 					tx,
 					conversationId,
-					{ reason: "overflow", ...(foldTail ? { foldTail: true } : {}) },
+					{
+						reason: "overflow",
+						...(foldTail ? { foldTail: true } : {}),
+						...(allowAfterCompaction ? { allowHead: true } : {}),
+					},
 					runtime.taskId,
 				);
 				const checkpoint = { phase: "prepare", attempt, compacted: child, overflow: text } as const;

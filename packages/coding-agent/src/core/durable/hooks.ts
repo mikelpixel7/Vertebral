@@ -22,7 +22,12 @@ import {
 export const HOOKS_BRIDGE_EXTENSION = "pi-coding-agent-hooks";
 
 type AfterResponseResult =
-	| { readonly kind: "overflow"; readonly omit?: { readonly kind: string }; readonly errorMessage?: string }
+	| {
+			readonly kind: "overflow";
+			readonly allowAfterCompaction?: true;
+			readonly omit?: { readonly kind: string };
+			readonly errorMessage?: string;
+	  }
 	| { readonly kind: "rejectCalls"; readonly reason: string }
 	// biome-ignore lint/suspicious/noConfusingVoidType: this hook may legitimately return nothing; `undefined` rejects void-returning callbacks
 	| void;

@@ -1040,6 +1040,7 @@ export class AgentSession {
 	private async _durableAfterResponse(message: AssistantMessage): Promise<
 		| {
 				readonly kind: "overflow";
+				readonly allowAfterCompaction?: true;
 				readonly omit?: { readonly kind: string };
 				readonly errorMessage?: string;
 		  }
@@ -1123,6 +1124,7 @@ export class AgentSession {
 				this._durableOverflowAttempted = true;
 				return {
 					kind: "overflow",
+					...((this._durable?.mirror.live?.run?.inputs.length ?? 0) > 1 ? { allowAfterCompaction: true } : {}),
 					omit: { kind: CONTEXT_EDIT_ENTRY_KIND },
 					errorMessage: "Truncated response recovery failed",
 				};

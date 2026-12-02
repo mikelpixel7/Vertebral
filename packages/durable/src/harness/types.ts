@@ -1163,6 +1163,8 @@ export interface GenerationHooks {
 	): HookResult<
 		| {
 				readonly kind: "overflow";
+				/** Permit one overflow compaction after a threshold compaction in a queued multi-input run. */
+				readonly allowAfterCompaction?: true;
 				readonly omit?: { readonly kind: string };
 				readonly errorMessage?: string;
 		  }

@@ -53,6 +53,8 @@ export type CompactionInput = {
 	instructions?: string;
 	/** Allow summarizing an entire oversized prefix up to a trailing omitted entry when no earlier cut exists. */
 	foldTail?: true;
+	/** Allow folding the tail after an existing compaction head for a queued recovery. */
+	allowHead?: true;
 };
 
 /** The pinned summarization request. */
@@ -142,7 +144,9 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 			const view = await runtime.context(conversationId, context);
 			const cut =
 				selectCut(view, policy.keepRecentTokens) ??
-				(task.input.foldTail === true ? selectFoldTailCut(view, policy.keepRecentTokens) : undefined);
+				(task.input.foldTail === true
+					? selectFoldTailCut(view, policy.keepRecentTokens, task.input.allowHead === true)
+					: undefined);
 			if (cut === undefined) return complete(runtime, context);
 			const firstKept = view.entries[cut]!.id;
 			const { reason, instructions } = task.input;
@@ -346,8 +350,8 @@ export function selectCut(view: ContextView, keepRecentTokens: number): number |
  * Fallback cut index for hook-requested overflow recovery when a single oversized prompt exceeds `keepRecentTokens`
  * and is followed by a trailing omitted recovery attempt (so `selectCut` found no earlier candidate to summarize).
  */
-export function selectFoldTailCut(view: ContextView, keepRecentTokens: number): number | undefined {
-	if (view.head !== undefined) return undefined;
+export function selectFoldTailCut(view: ContextView, keepRecentTokens: number, allowHead = false): number | undefined {
+	if (!allowHead && view.head !== undefined) return undefined;
 	const { contributions } = view;
 	let tokens = 0;
 	let lastVisible = -1;
@@ -366,8 +370,8 @@ export function selectFoldTailCut(view: ContextView, keepRecentTokens: number): 
 }
 
 /** Whether `view` has an oversized uncompacted prefix that can be folded once a trailing recovery attempt is appended. */
-export function canFoldOverflowTail(view: ContextView, keepRecentTokens: number): boolean {
-	if (view.head !== undefined) return false;
+export function canFoldOverflowTail(view: ContextView, keepRecentTokens: number, allowHead = false): boolean {
+	if (!allowHead && view.head !== undefined) return false;
 	let tokens = 0;
 	let hasVisible = false;
 	for (const messages of view.contributions) {
