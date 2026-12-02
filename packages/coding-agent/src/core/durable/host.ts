@@ -12,9 +12,12 @@ import { copyJson } from "@earendil-works/chord/json";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	type Api,
+	type AssistantMessage,
 	type AssistantMessageEvent,
 	type Context,
+	declarationsEqual,
 	getCurrentSystemMessage,
+	getCurrentTools,
 	getSystemMessageText,
 	lazyStream,
 	type Message,
@@ -23,15 +26,27 @@ import {
 	type ModelsSimpleStreamOptions,
 	type ModelType,
 	type ModelTypeMap,
+	type SystemMessage,
 	type ThinkingLevel,
+	type Tool,
+	type ToolReference,
 	toToolDeclaration,
 } from "@earendil-works/pi-ai";
+import { calculateContextTokens, estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
+	type Agent,
 	type AgentState,
+	CompactionEntry,
+	type CompactionPolicy,
+	type CompactionSettings,
+	type ContextEdit,
+	type ContextView,
 	type Conversation,
 	type ConversationId,
 	createRegistry,
+	DEFAULT_COMPACTION_POLICY,
+	type EntryId,
 	type Extension,
 	Harness,
 	type HarnessSettings,
@@ -44,6 +59,7 @@ import {
 	SystemEntry,
 	type ToolNamespace,
 	type ToolRegistration,
+	type TypedEntryDraft,
 } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
@@ -148,6 +164,8 @@ export interface DurableHost {
 	resolveModel(ref: ModelRef): Model<Api> | undefined;
 	/** Resolve and render the current system sections without advancing the conversation. */
 	getSystemPrompt(): Promise<string>;
+	/** Commit any pending `pi.system` baseline or delta before a run's starting input when the conversation is idle. */
+	commitPendingSystemEntries(): Promise<boolean>;
 	/** Closes the sandbox then the harness. Idempotent; a second call resolves without doing anything. */
 	close(): Promise<void>;
 }
@@ -419,6 +437,65 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 				sections: Object.fromEntries(sections),
 			});
 		},
+		async commitPendingSystemEntries(): Promise<boolean> {
+			const ctx = BACKGROUND_CONTEXT;
+			const target = conversation;
+			const agent = await target.agent(ctx);
+			const view = await target.context(ctx);
+			const shown = replaySystemSections(view.messages);
+			const input = {
+				conversationId: target.id,
+				agent,
+				env: env(),
+				shown: Object.fromEntries(shown),
+				read: harness,
+			};
+			const desired = new Map<string, string>();
+			for (const section of agent.sections) {
+				let text: string | undefined;
+				try {
+					const rendered = await section.render(input, ctx);
+					text =
+						rendered === undefined || section.tag === false
+							? rendered
+							: `<${section.key}>\n${rendered}\n</${section.key}>`;
+				} catch (error) {
+					if (ctx.abortSignal?.aborted) throw error;
+					console.error(`Could not render system prompt section ${section.key}`, error);
+					text = shown.get(section.key);
+				}
+				if (text !== undefined) desired.set(section.key, text);
+			}
+			const planned = planPendingSystemEntries(view, desired, agent.tools, Date.now());
+			if (planned.length === 0) return false;
+			// When existing history already crosses the blocking compaction threshold, let `GenerationTask.phases.prepare`
+			// compact the unperturbed transcript first instead of appending a tail `pi.system` entry that shifts `selectCut`.
+			if (
+				willTriggerBlockingCompaction(
+					view,
+					planned,
+					agent,
+					agent.model ? resolveForHarness(agent.model.provider, agent.model.modelId) : undefined,
+					options.settingsManager?.getSettings(),
+				)
+			) {
+				return false;
+			}
+			const expectedLatest = view.entries.reduce<EntryId | undefined>(
+				(latest, entry) => (latest === undefined || entry.id > latest ? entry.id : latest),
+				undefined,
+			);
+			return target.commit(async (tx) => {
+				if ((await tx.doc(LiveDoc, target.id)).run !== undefined) return false;
+				const inbox = await tx.doc(InboxDoc, target.id);
+				if (inbox.items.some((item) => item.mode === "write" && item.entry.head === "self")) return false;
+				if ((await tx.latestEntryId(target.id)) !== expectedLatest) return false;
+				for (const draft of planned) {
+					await tx.appendEntry(SystemEntry, target.id, draft);
+				}
+				return true;
+			}, ctx);
+		},
 		close(): Promise<void> {
 			streamEventObserver = undefined;
 			closing ??= (async () => {
@@ -428,6 +505,194 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 			return closing;
 		},
 	};
+}
+
+type PendingToolChanges = { readonly toolsRemoved: ToolReference[]; readonly toolsAdded: Tool[] };
+
+function replaySystemSections(messages: readonly Message[]): Map<string, string> {
+	const shown = new Map<string, string>();
+	for (const message of messages) {
+		if (message.role !== "system" || message.sections === undefined) continue;
+		for (const [key, value] of Object.entries(message.sections)) {
+			if (value === null) shown.delete(key);
+			else shown.set(key, value);
+		}
+	}
+	return shown;
+}
+
+/** Match durable's `planSystemEntries` so `GenerationTask.phases.prepare` sees no diff after a pre-input commit. */
+function planPendingSystemEntries(
+	view: ContextView,
+	desired: ReadonlyMap<string, string>,
+	tools: readonly Tool[],
+	timestamp: number,
+): TypedEntryDraft<never>[] {
+	const head = view.head;
+	if (
+		head !== undefined &&
+		!(CompactionEntry.is(head) && view.contributions[0]?.[0]?.role === "system") &&
+		!view.entries.some((entry) => SystemEntry.is(entry) && entry.id > head.id)
+	) {
+		const edits: ContextEdit[] = view.entries
+			.filter((entry) => SystemEntry.is(entry))
+			.map((entry) => ({ target: entry.id, action: "omit" }));
+		const baseline = createSystemEntryDraft(
+			Object.fromEntries(desired),
+			{ toolsRemoved: [], toolsAdded: tools.map(toToolDeclaration) },
+			timestamp,
+		);
+		return [edits.length === 0 ? baseline : { ...baseline, edits }];
+	}
+	const sections = planSectionPatches(replaySystemSections(view.messages), desired);
+	const changes = planToolChanges(getCurrentTools(view.messages), tools);
+	if (changes.toolsRemoved.length === 0 && changes.toolsAdded.length === 0) {
+		return sections.map((patch) => createSystemEntryDraft(patch, undefined, timestamp));
+	}
+	if (sections.length === 0) return [createSystemEntryDraft(undefined, changes, timestamp)];
+	return sections.map((patch, index) =>
+		createSystemEntryDraft(patch, index === sections.length - 1 ? changes : undefined, timestamp),
+	);
+}
+
+function planToolChanges(offered: readonly Tool[], desired: readonly Tool[]): PendingToolChanges {
+	const wanted = new Map(desired.map((tool) => [tool.name, tool]));
+	const kept = offered.filter((tool) => {
+		const next = wanted.get(tool.name);
+		return next !== undefined && declarationsEqual(tool, next);
+	});
+	const keptNames = new Set(kept.map((tool) => tool.name));
+	const added = desired.filter((tool) => !keptNames.has(tool.name));
+	const replayed = [...kept, ...added];
+	if (replayed.some((tool, index) => tool.name !== desired[index]!.name)) {
+		return {
+			toolsRemoved: offered.map((tool) => ({ name: tool.name })),
+			toolsAdded: desired.map(toToolDeclaration),
+		};
+	}
+	return {
+		toolsRemoved: offered.filter((tool) => !keptNames.has(tool.name)).map((tool) => ({ name: tool.name })),
+		toolsAdded: added.map(toToolDeclaration),
+	};
+}
+
+function planSectionPatches(
+	shown: ReadonlyMap<string, string>,
+	desired: ReadonlyMap<string, string>,
+): Record<string, string | null>[] {
+	const patchedOrder = [
+		...[...shown.keys()].filter((key) => desired.has(key)),
+		...[...desired.keys()].filter((key) => !shown.has(key)),
+	];
+	const desiredOrder = [...desired.keys()];
+	if (patchedOrder.some((key, index) => key !== desiredOrder[index])) {
+		return [Object.fromEntries([...shown.keys()].map((key) => [key, null])), Object.fromEntries(desired)];
+	}
+	const patch: Record<string, string | null> = {};
+	for (const [key, value] of shown) {
+		const next = desired.get(key);
+		if (next !== value) patch[key] = next ?? null;
+	}
+	for (const [key, value] of desired) if (!shown.has(key)) patch[key] = value;
+	return Object.keys(patch).length === 0 ? [] : [patch];
+}
+
+function willTriggerBlockingCompaction(
+	view: ContextView,
+	planned: readonly TypedEntryDraft<never>[],
+	agent: Agent,
+	model: Model<Api> | undefined,
+	settings: Settings | undefined,
+): boolean {
+	if (!agent.model || !model || model.contextWindow <= 0) return false;
+	const policy = resolvePendingCompactionPolicy(
+		settings ? toHarnessSettings(settings).compaction : undefined,
+		agent.model,
+		agent.compaction,
+	);
+	if (!policy.enabled) return false;
+	const extra = planned.flatMap((entry) => entry.model ?? []);
+	if (estimatePendingContext(view, extra) <= model.contextWindow - policy.reserveTokens) return false;
+	return hasCompactableHistory(view, policy.keepRecentTokens);
+}
+
+function resolvePendingCompactionPolicy(
+	harnessCompaction: CompactionSettings | undefined,
+	model: ModelRef,
+	conversation: CompactionSettings | undefined,
+): CompactionPolicy {
+	const key = `${model.provider}/${model.modelId}`;
+	const harness = { ...DEFAULT_COMPACTION_POLICY, ...harnessCompaction };
+	const conversationModel = conversation?.modelOverrides?.[key];
+	const layers: readonly (Partial<CompactionPolicy> | undefined)[] = [
+		conversationModel,
+		harness.modelOverrides?.[key],
+		conversation,
+	];
+	const field = <K extends keyof CompactionPolicy>(name: K): CompactionPolicy[K] =>
+		layers.find((layer) => layer?.[name] !== undefined)?.[name] ?? harness[name];
+	return {
+		enabled: conversationModel?.enabled ?? (conversation?.enabled === false ? false : field("enabled")),
+		reserveTokens: field("reserveTokens"),
+		keepRecentTokens: field("keepRecentTokens"),
+		backgroundTokens: field("backgroundTokens"),
+	};
+}
+
+function estimatePendingContext(view: ContextView, extra: readonly Message[]): number {
+	let measured: AssistantMessage | undefined;
+	const after = view.head?.id ?? Number.NEGATIVE_INFINITY;
+	for (let index = view.entries.length - 1; index >= 0 && measured === undefined; index--) {
+		if (view.entries[index]!.id <= after) continue;
+		measured = view.contributions[index]!.findLast(
+			(message): message is AssistantMessage =>
+				message.role === "assistant" && calculateContextTokens(message.usage) > 0,
+		);
+	}
+	const from = measured === undefined ? 0 : view.messages.lastIndexOf(measured) + 1;
+	let tokens = measured === undefined ? 0 : calculateContextTokens(measured.usage);
+	for (const message of view.messages.slice(from)) tokens += estimateMessageTokens(message);
+	for (const message of extra) tokens += estimateMessageTokens(message);
+	return tokens;
+}
+
+function hasCompactableHistory(view: ContextView, keepRecentTokens: number): boolean {
+	const { contributions } = view;
+	const start = view.head === undefined ? 0 : 1;
+	const candidates: number[] = [];
+	for (let index = start; index < contributions.length; index++) {
+		const first = contributions[index]![0];
+		if (first?.role === "user" || first?.role === "assistant") candidates.push(index);
+	}
+	let kept = 0;
+	let cut: number | undefined;
+	for (let index = contributions.length - 1; index >= start; index--) {
+		for (const message of contributions[index]!) kept += estimateMessageTokens(message);
+		if (kept < keepRecentTokens) continue;
+		cut = candidates.find((candidate) => candidate >= index) ?? candidates.at(-1);
+		break;
+	}
+	if (cut === undefined) return false;
+	for (let index = start; index < cut; index++) {
+		if (contributions[index]!.some((message) => message.role !== "system")) return true;
+	}
+	return false;
+}
+
+function createSystemEntryDraft(
+	sections: Record<string, string | null> | undefined,
+	tools: PendingToolChanges | undefined,
+	timestamp: number,
+): TypedEntryDraft<never> {
+	const message: SystemMessage = {
+		role: "system",
+		content: "",
+		...(sections === undefined ? {} : { sections }),
+		...(tools === undefined || tools.toolsRemoved.length === 0 ? {} : { toolsRemoved: tools.toolsRemoved }),
+		...(tools === undefined || tools.toolsAdded.length === 0 ? {} : { toolsAdded: tools.toolsAdded }),
+		timestamp,
+	};
+	return { model: [message] };
 }
 
 async function openRoot(harness: HarnessType, options: DurableHostOptions): Promise<Conversation> {

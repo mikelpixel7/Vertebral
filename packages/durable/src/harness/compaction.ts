@@ -336,7 +336,9 @@ export function selectCut(view: ContextView, keepRecentTokens: number): number |
 		break;
 	}
 	if (cut === undefined) return undefined;
-	for (let index = start; index < cut; index++) if (contributions[index]!.length > 0) return cut;
+	for (let index = start; index < cut; index++) {
+		if (contributions[index]!.some((message) => message.role !== "system")) return cut;
+	}
 	return undefined;
 }
 

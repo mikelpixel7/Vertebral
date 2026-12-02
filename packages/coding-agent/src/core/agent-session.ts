@@ -632,6 +632,8 @@ export class AgentSession {
 	/** Serialized durable lifecycle event dispatch queue when extension handlers are present. */
 	private _durableEventQueue: Promise<void> = Promise.resolve();
 	private _durableEventPending = 0;
+	/** System entries committed right before starting input wait for `agent_start` before publishing. */
+	private _durablePreStartSystemMessages?: AgentSessionEvent[];
 	/** Starting input events wait for any system entries committed by request preparation. */
 	private _durableStartingMessages?: AgentSessionEvent[];
 	private _emittingAgentSettled = false;
@@ -849,6 +851,14 @@ export class AgentSession {
 					}
 					if (event.type === "agent_start") this._durableStartingMessages ??= [];
 					if (
+						this._durablePreStartSystemMessages &&
+						(event.type === "message_start" || event.type === "message_end") &&
+						event.message.role === "system"
+					) {
+						this._durablePreStartSystemMessages.push(event);
+						return;
+					}
+					if (
 						this._durableStartingMessages &&
 						(event.type === "message_start" || event.type === "message_end") &&
 						(event.message.role === "user" || event.message.role === "custom")
@@ -858,6 +868,7 @@ export class AgentSession {
 					}
 					if (event.type === "turn_start" || event.type === "agent_end") this._flushDurableStartingMessages();
 					this._dispatchDurableEvent(event);
+					if (event.type === "agent_start") this._flushDurablePreStartSystemMessages();
 				},
 				{ steering: this.getSteeringMessages(), followUp: this.getFollowUpMessages() },
 				retryControl,
@@ -1388,6 +1399,12 @@ export class AgentSession {
 			default:
 				return false;
 		}
+	}
+
+	private _flushDurablePreStartSystemMessages(): void {
+		const pending = this._durablePreStartSystemMessages;
+		this._durablePreStartSystemMessages = undefined;
+		for (const event of pending ?? []) this._dispatchDurableEvent(event);
 	}
 
 	private _flushDurableStartingMessages(): void {
@@ -2788,6 +2805,7 @@ export class AgentSession {
 		this._durableLiveAssistantActive = false;
 		this._durableLiveAssistantPartial = undefined;
 		this._durableTurnStartPreEmitted = false;
+		this._durablePreStartSystemMessages = undefined;
 		this._durableStartingMessages = undefined;
 		this._turnEndBoundaryActive = false;
 		this._isBeforeSettle = false;
@@ -3690,6 +3708,14 @@ export class AgentSession {
 						) {
 							await this._writeUserInputAndStartRun(prompt, input.images, beforeMessages);
 							queued = false;
+						} else if (whenIdle !== "queue") {
+							this._durablePreStartSystemMessages ??= [];
+							try {
+								await this._commitPendingSystemEntries();
+								queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
+							} finally {
+								this._flushDurablePreStartSystemMessages();
+							}
 						} else {
 							queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
 						}
@@ -3868,11 +3894,19 @@ export class AgentSession {
 		);
 	}
 
+	private async _commitPendingSystemEntries(): Promise<void> {
+		await this._withCurrentDurable(async (host) => {
+			await host.commitPendingSystemEntries();
+		});
+	}
+
 	private async _startDurableWithWrites(
 		entry: EntryDraft,
 		beforeMessages: readonly NonNullable<BeforeAgentStartEventResult["message"]>[],
 	): Promise<void> {
+		this._durablePreStartSystemMessages ??= [];
 		try {
+			await this._commitPendingSystemEntries();
 			await this._withCurrentDurable(async ({ conversation }) => {
 				this._durableStartingMessages ??= [];
 				await conversation.submit({ type: "write", entry }, BACKGROUND_CONTEXT);
@@ -3883,8 +3917,11 @@ export class AgentSession {
 				await conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
 			});
 		} catch (error) {
+			this._flushDurablePreStartSystemMessages();
 			this._flushDurableStartingMessages();
 			if (!(error instanceof ConversationBusy)) throw error;
+		} finally {
+			this._flushDurablePreStartSystemMessages();
 		}
 	}
 
