@@ -302,7 +302,7 @@ describe("AgentSession virtual models", () => {
 		expect(dispatched()).toEqual(["faux/large:high", "faux/small:off"]);
 	});
 
-	it("projects the session once per request under a virtual selection", async () => {
+	it("reads the durable conversation context once per run instead of per request", async () => {
 		const { harness } = await createRoutedHarness();
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("echo", { text: "hi" }), { stopReason: "toolUse" }),
@@ -318,7 +318,7 @@ describe("AgentSession virtual models", () => {
 		await harness.session.prompt("hello");
 		await harness.session.waitForIdle();
 
-		// Durable reads the full context once for the run, then advances its cached range between provider turns.
+		// One full durable context read for the run; the provider continuation advances the cached range instead of re-reading.
 		expect(projections).toHaveBeenCalledTimes(1);
 	});
 
