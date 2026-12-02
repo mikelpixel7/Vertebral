@@ -69,6 +69,13 @@ const EXTENSION_TOOLS_NAME = "pi-coding-agent-extension-tools";
 const NAMESPACED_TOOLS_PREFIX = "pi-coding-agent-tools:";
 export const CODEMODE_INTERNAL_PREFIX = "pi.codemode.";
 
+/**
+ * Other names each namespace answers to, per registry. Durable's `ToolNamespace` carries only the name, description, and
+ * instructions (the shape the registry is read with), so codemode's `describeNamespace()` and `searchTools()` get the
+ * aliases of the tools that declare them from here, as the tools are synchronized.
+ */
+const namespaceAliasesByRegistry = new WeakMap<Registry, ReadonlyMap<string, readonly string[]>>();
+
 export interface DurableHostOptions {
 	/**
 	 * pi's model/auth runtime. It already implements the `Models` interface durable's `HarnessOptions.models`
@@ -207,6 +214,7 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 				get sandbox() {
 					return sandbox;
 				},
+				aliasesOf: (namespace) => namespaceAliasesByRegistry.get(registry)?.get(namespace),
 			}),
 		);
 	}
@@ -605,6 +613,7 @@ export function syncDurableExtensionTools(
 	const baseNames = new Set(snapshot.extension(BASE_TOOLS_EXTENSION)?.tools?.map((tool) => tool.name) ?? []);
 	const ungrouped: ToolRegistration[] = [];
 	const byNamespace = new Map<string, { namespace: ToolNamespace; tools: ToolRegistration[] }>();
+	const aliasesByNamespace = new Map<string, readonly string[]>();
 
 	for (const definition of definitions) {
 		if (definition.name === "codemode") continue;
@@ -612,7 +621,8 @@ export function syncDurableExtensionTools(
 		if (definition.exposure === "hidden" && !baseNames.has(definition.name)) continue;
 		const adapted = adaptToolDefinition(definition, createToolContext, onAfterExecute);
 		if (definition.namespace && definition.exposure !== "hidden") {
-			const { name, description, instructions } = definition.namespace;
+			const { name, description, instructions, aliases } = definition.namespace;
+			if (aliases !== undefined) aliasesByNamespace.set(name, aliases);
 			let group = byNamespace.get(name);
 			if (!group) {
 				group = {
@@ -639,6 +649,8 @@ export function syncDurableExtensionTools(
 		const extensionName = `${NAMESPACED_TOOLS_PREFIX}${namespaceName}`;
 		desired.set(extensionName, { name: extensionName, namespace: group.namespace, tools: group.tools });
 	}
+	// Durable's registry keeps the namespace shape tools are read with; codemode resolves alias lookups from here.
+	namespaceAliasesByRegistry.set(registry, aliasesByNamespace);
 
 	for (const installed of snapshot.installed()) {
 		if (

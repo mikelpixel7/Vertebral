@@ -381,25 +381,39 @@ export interface ToolExecutionApi<TDetails extends JsonValue = JsonValue, C exte
 	 *
 	 * Nested calls run as soon as they are made, whatever their `executionMode`; the caller decides what runs at once by
 	 * what it awaits. Cancelling `context` stops only the wait; the nested call runs on. When this call settles, nested
-	 * calls it left running are aborted first. A nested result's `usage` is already counted under its tool; a result
-	 * that passes it on counts it again. Rejects, instead of returning a result, once `execute()` has returned, when this
+	 * calls it left running are aborted first. A nested result's `usage` is counted under its tool, unless the call passes
+	 * `recordUsage: false`: a result that passes that usage on then counts it once, in the caller's result. Rejects,
+	 * instead of returning a result, once `execute()` has returned, when this
 	 * call is aborted, or when the Harness closes.
 	 *
 	 * Awaiting a nested call holds this call's invocation for as long as it takes, also while it is parked; a tool that
 	 * starts calls with `wait: false` and parks on their tasks (`{ kind: "wait", on }`) lets the Session go idle instead.
+	 *
+	 * `recordUsage: false` leaves this nested call's `usage` out of the conversation's `pi.usage`: a caller that passes the
+	 * nested result's usage on in its own result counts the spend once, there, instead of twice.
 	 */
 	executeTool(
 		name: string,
 		args: JsonObject,
 		context: Context,
-		options?: { readonly key?: string; readonly progress?: boolean; readonly wait?: true },
+		options?: {
+			readonly key?: string;
+			readonly progress?: boolean;
+			readonly recordUsage?: boolean;
+			readonly wait?: true;
+		},
 	): Promise<NestedToolExecutionResult>;
 	/** As above, but returns once the nested call is started or found, with a handle to its result. */
 	executeTool(
 		name: string,
 		args: JsonObject,
 		context: Context,
-		options: { readonly key?: string; readonly progress?: boolean; readonly wait: false },
+		options: {
+			readonly key?: string;
+			readonly progress?: boolean;
+			readonly recordUsage?: boolean;
+			readonly wait: false;
+		},
 	): Promise<NestedToolCall>;
 }
 
