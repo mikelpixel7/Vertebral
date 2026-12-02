@@ -2300,7 +2300,7 @@ export class AgentSession {
 		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
 			this._holdingPreSettleCustomMessages = false;
 			await this._flushPendingPreSettleWrites();
-			return { continued: await this._continueQueuedInputs(), aborted: runAborted };
+			return { continued: await this._continueQueuedInputs(runAborted), aborted: runAborted };
 		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
@@ -2360,7 +2360,7 @@ export class AgentSession {
 			for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
 			return { continued: false, aborted: runAborted };
 		}
-		return { continued: await this._continueQueuedInputs(), aborted: runAborted };
+		return { continued: await this._continueQueuedInputs(runAborted), aborted: runAborted };
 	}
 
 	/** Wait for every prompt intake in flight to finish admitting its input. */
@@ -2373,8 +2373,13 @@ export class AgentSession {
 	/**
 	 * Start the next run for input queued while the session settled. An input queues itself while the session is idle
 	 * (a steer or follow-up reaches no run); the settlement of the run it was meant for places it by continuing.
+	 *
+	 * A run that was aborted starts nothing: input kept through an abort stays queued for the next user turn, it does
+	 * not launch a run of its own. Without this, steering and then aborting submits a fresh `continue` after the abort
+	 * and the session runs the work the user just stopped.
 	 */
-	private async _continueQueuedInputs(): Promise<boolean> {
+	private async _continueQueuedInputs(runAborted: boolean): Promise<boolean> {
+		if (runAborted) return false;
 		const host = this._durable;
 		if (!host || host.mirror.ended || this.isStreaming) return false;
 		if (this.getSteeringMessages().length === 0 && this.getFollowUpMessages().length === 0) return false;

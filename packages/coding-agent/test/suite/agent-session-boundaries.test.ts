@@ -772,6 +772,52 @@ describe("AgentSession actionable boundaries", () => {
 		// #10607: settlement reports the abort although the last response succeeded.
 		expect(harness.eventsOfType("agent_settled")).toEqual([{ type: "agent_settled", aborted: true }]);
 	});
+
+	it("does not start a run for a steering input queued behind an aborted run", async () => {
+		let releaseTool: (() => void) | undefined;
+		const toolGate = new Promise<void>((resolve) => {
+			releaseTool = resolve;
+		});
+		const waitTool: AgentTool = {
+			name: "wait",
+			label: "Wait",
+			description: "Blocks until released",
+			parameters: Type.Object({}),
+			execute: async () => {
+				await toolGate;
+				return { content: [{ type: "text", text: "released" }], details: {} };
+			},
+		};
+		const harness = await createHarness({ tools: [waitTool] });
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("wait", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("must not run"),
+		]);
+
+		const sawToolStart = new Promise<void>((resolve) => {
+			const unsubscribe = harness.session.subscribe((event) => {
+				if (event.type === "tool_execution_start") {
+					unsubscribe();
+					resolve();
+				}
+			});
+		});
+		const prompt = harness.session.prompt("start");
+		await sawToolStart;
+		// Steering input submitted while streaming is kept through an abort (inbox onAbort: "keep").
+		await harness.session.prompt("steer", { streamingBehavior: "steer" });
+		const abort = harness.session.abort();
+		releaseTool?.();
+		await Promise.all([prompt, abort]);
+
+		// Stopping is stopping: the kept input waits for the next user turn instead of launching a run.
+		expect(harness.faux.state.callCount).toBe(1);
+		expect(harness.session.isStreaming).toBe(false);
+		expect(harness.session.getSteeringMessages()).toEqual(["steer"]);
+		// The queued steering input never reached the model, so the second scripted response was never consumed.
+		expect(JSON.stringify(harness.session.messages)).not.toContain("must not run");
+	});
 });
 
 describe("durable length recovery", () => {
