@@ -61,15 +61,16 @@ describe("pre-prompt compaction regression", () => {
 		harness.setResponses([fauxAssistantMessage("answered next prompt")]);
 		const continueSpy = vi.spyOn(harness.session.agent, "continue");
 
-		await expect(harness.session.prompt("next prompt")).resolves.toBeUndefined();
+		await expect(harness.session.prompt("next prompt")).resolves.toBe("started");
+		expect(getUserTexts(harness)).toContain("next prompt");
+		await harness.session.waitForIdle();
 
 		expect(continueSpy).not.toHaveBeenCalled();
 		expect(harness.eventsOfType("compaction_end").at(-1)).toMatchObject({
 			reason: "overflow",
 			aborted: false,
-			willRetry: true,
+			willRetry: false,
 		});
-		expect(getUserTexts(harness)).toContain("next prompt");
 		expect(harness.faux.state.callCount).toBe(1);
 	});
 });
