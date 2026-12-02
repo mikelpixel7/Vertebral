@@ -1,91 +1,95 @@
-# Vertebral
+<p align="center">
+  <a href="https://pi.dev">
+    <img alt="Pi logo" src="https://pi.dev/logo-auto.svg" width="128">
+  </a>
+</p>
+<p align="center">
+  <a href="https://discord.com/invite/3cU7Bz4UPx"><img alt="Discord" src="https://img.shields.io/badge/discord-community-5865F2?style=flat-square&logo=discord&logoColor=white" /></a>
+  <a href="https://www.npmjs.com/package/@earendil-works/pi-coding-agent"><img alt="npm" src="https://img.shields.io/npm/v/@earendil-works/pi-coding-agent?style=flat-square&logo=npm&logoColor=white" /></a>
+</p>
 
-A coding agent harness that runs in your terminal: it reads your repository, edits files, runs
-commands, and keeps a durable transcript of every session on disk.
+> New issues and PRs from new contributors are closed automatically. Maintainers review closed submissions daily. See [CONTRIBUTING.md](https://github.com/earendil-works/pi/blob/main/CONTRIBUTING.md).
 
-<!-- BEGIN GENERATED:identity -->
-- command: `vertebral`
-- configuration directory: `%USERPROFILE%\.vertebral-cli` on Windows (`~/.vertebral-cli` elsewhere)
-- version: `1.7.0`
-<!-- END GENERATED:identity -->
+# Pi
 
-Those three facts are generated from the package and the runtime's own constants, so they cannot
-drift from the binary. Configuration lives there so it starts clean and does not touch another
-agent's settings, credentials or history.
+Pi is a minimal, extensible agent harness that you can make your own.
 
-## Read this before you install
+Adapt Pi to your workflows, not the other way around. Customize Pi with [extensions](docs/extensions.md), [skills](docs/skills.md), [prompt templates](docs/prompt-templates.md), and [themes](docs/themes.md). Bundle them as [Pi packages](docs/packages.md) and share via npm or git.
 
-> **This package shares its npm package name with the upstream harness it descends from, `@earendil-works/pi-coding-agent`. If a global npm install of that name already exists on the machine — some machines run other agents from it — a global install here replaces it and renames its binaries, and the global uninstall command then removes it entirely. Never install it into the global prefix; install into a prefix, as below.**
+Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way.
 
-### Install into a prefix
+Use Pi [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Pi TypeScript SDK](docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
 
-<!-- BEGIN GENERATED:install -->
-```
-npm install -g ./vertebral-lite.tgz --prefix C:\vertebral-test
-C:\vertebral-test\vertebral.cmd --version
-```
+## Getting started
 
-`--version` prints `1.7.0`. The tarball's hash and byte count are in `SHA256.txt` beside it — they are not repeated in this document, because an artifact cannot contain its own hash.
-<!-- END GENERATED:install -->
+Install the command-line interface:
 
-The install writes the code and the command shim under that prefix and leaves the global npm prefix
-untouched.
-
-Requires Node.js 22.19 or newer.
-
-## First run
-
-Run the command from the prefix above with no arguments.
-
-1. **`/login` first.** A fresh install has no models, and until you log in nothing else will work.
-   `/login` lists the providers this build knows and connects the one you choose.
-2. Give it one task, e.g. `run this and show me the output: echo hello-from-vertebral`.
-3. Print mode: `& C:\vertebral-test\vertebral.cmd -p "your prompt"`. When the run writes a transcript,
-   its path is reported on stderr as `Session: <path>`.
-
-## Where your data lives
-
-| What | Where |
-|---|---|
-| Credentials, model state | `%USERPROFILE%\.vertebral-cli\agent\auth.json`, `models-store.json` |
-| The conversation record | `%USERPROFILE%\.vertebral-cli\agent\durable\<session-id>\` |
-| A transcript of each session, for tools that read one | `%USERPROFILE%\.vertebral-cli\agent\sessions\<encoded-cwd>\<timestamp>_<id>.jsonl` |
-
-The conversation is the `durable\` record. Each session's history, the structure it sits in and its tool
-state are committed there under one directory per session, and resuming reads that record. The `.jsonl`
-under `sessions\` is an **index**, not a copy: a header carrying the session's durable location and one link
-entry naming the session, and no messages at all. Everything that lists or resumes a session goes through
-it — the picker's message count and preview are read from the `durable\` record, not from this file.
-**Do not delete it.** The conversation survives deletion, but the CLI finds a session through that file, so
-deleting it strands the session: the record is still on disk and nothing lists or resumes it any more.
-Relocation therefore has two subjects, the record and the index — both live inside the agent directory, so
-moving that directory moves the session. Set `VERTEBRAL_CODING_AGENT_DIR` to the new location and open the
-moved index by its **new** path with `--session <path>`.
-
-## Remove it
-
-```powershell
-Remove-Item C:\vertebral-test -Recurse -Force
+```bash
+curl -fsSL https://pi.dev/install.sh | sh
 ```
 
-Deleting the prefix is the uninstall. **Never run `npm uninstall -g @earendil-works/pi-coding-agent`**
-on a machine whose agents run from a global install of that name — it removes the runtime they start
-from. Your data in `%USERPROFILE%\.vertebral-cli` stays until you delete it yourself.
+On Windows:
 
-## What is not in this candidate
+```shell
+powershell -c "irm https://pi.dev/install.ps1 | iex"
+```
 
-- Package-name separation from upstream. Tracked as an open product defect; until it lands the
-  prefixed install above is the only supported path.
-- The upstream documentation set. It is not distributed with this package; `docs/` holds five pages
-  written for this build. The `examples/` folder is inherited upstream content and is **not** a set of
-  instructions for this product — its READMEs reference another product's config directory.
-- Windows is the verified platform. macOS and Linux are intended to be portable but untested here.
+The installer pins all dependencies and updates Pi with `pi update`. Alternatively, install directly with npm, which does not pin transitive dependencies:
 
-## Inherited from Pi
+```bash
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+```
 
-This package descends from **Pi** (`https://github.com/earendil-works/pi`) and inherits its source,
-extension API, examples and release history. The install and first-run instructions above replace
-upstream's: upstream's README instructs a **global** install of this package name (no `--prefix`) and
-tells you to run `pi`, which is exactly what must not happen on a machine whose agents already run from
-a global install. Where inherited material describes installing or updating globally, treat it as
-history, not as a supported instruction for this build.
+Pi requires Node.js 22.19 or newer. The macOS, Linux, and Windows installers can install it if needed. Pi does not require dependency lifecycle scripts for a normal npm installation.
+
+On macOS and Linux, Nix users can install the latest release with `nix profile add github:earendil-works/pi/stable`. See the [quickstart](docs/quickstart.md#1-install-pi) for updating and pinning releases.
+
+Start Pi in the directory where you want it to work:
+
+```bash
+cd /path/to/project
+pi
+```
+
+For a built-in AI provider, run `/login` inside Pi to connect a subscription or API key. Then give Pi a task.
+
+See the [documentation](docs/index.md) for full setup and usage instructions.
+
+## Share your OSS coding agent sessions
+
+If you use Pi for open source work, please share your coding agent sessions.
+
+Public OSS session data helps improve models, prompts, tools, and evaluations using real development workflows.
+
+For the full explanation, see [this post on X](https://x.com/badlogicgames/status/2037811643774652911).
+
+To publish sessions, use [`badlogic/pi-share-hf`](https://github.com/badlogic/pi-share-hf) using a Hugging Face account and the Hugging Face CLI.
+
+- [Demo video](https://x.com/badlogicgames/status/2041151967695634619) on how to publish Pi sessions
+- Published Pi development sessions: [`badlogicgames/pi-mono` on Hugging Face](https://huggingface.co/datasets/badlogicgames/pi-mono).
+
+## Development
+
+Clone the repository, install its dependencies, and run Pi from source:
+
+```bash
+git clone https://github.com/earendil-works/pi
+cd pi
+npm install --ignore-scripts
+./pi-test.sh
+```
+
+`pi-test.sh` can be called from any directory and preserves the caller's working directory.
+
+Before submitting changes, run:
+
+```bash
+npm run check
+./test.sh
+```
+
+Read [CONTRIBUTING.md](https://github.com/earendil-works/pi/blob/main/CONTRIBUTING.md) before opening an issue or pull request. It defines the contribution gate, issue quality bar, and required checks. Read [AGENTS.md](https://github.com/earendil-works/pi/blob/main/AGENTS.md) for repository-specific implementation, testing, dependency, and release rules.
+
+## License
+
+MIT

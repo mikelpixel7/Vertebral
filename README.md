@@ -1,6 +1,4 @@
 <p align="center">
-
-> **Installing this fork:** the installed command is `vertebral`. The npm package name is still `@earendil-works/pi-coding-agent`, the agent directory is `~/.vertebral-cli/agent`, and sessions from `pi` are not importable. Verified install steps: [docs/VERTEBRAL_BUILD_AND_RUN.md](docs/VERTEBRAL_BUILD_AND_RUN.md#5a-installing-vertebral-for-a-user-verified-2026-11-29).
   <a href="https://pi.dev">
     <img alt="pi logo" src="https://pi.dev/logo-auto.svg" width="128">
   </a>
