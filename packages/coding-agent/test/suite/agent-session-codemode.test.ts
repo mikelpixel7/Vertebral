@@ -417,9 +417,10 @@ describe("AgentSession codemode tool", () => {
 		const result = codemodeResult(harness);
 		expect(result.usage).toMatchObject({ input: 200, totalTokens: 200, cost: { total: 0.5 } });
 		// The usage is persisted with the result, so session totals count it.
-		const persisted = harness.sessionManager
-			.getEntries()
-			.find((entry) => entry.type === "message" && entry.message.role === "toolResult");
+		const { entries: codemodeEntries } = await harness.session.getSessionEntries();
+		const persisted = codemodeEntries.find(
+			(entry) => entry.type === "message" && entry.message.role === "toolResult",
+		);
 		expect(
 			persisted?.type === "message" && persisted.message.role === "toolResult" && persisted.message.usage,
 		).toEqual(result.usage);
