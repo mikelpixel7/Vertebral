@@ -10,11 +10,13 @@ process that started it.
 ```
 
 The configuration root is `.vertebral-cli`. Inside it, `agent\` holds `auth.json`, the model store
-(`models-store.json`), the `sessions\` folder and the `durable\` folder. One session is one `.jsonl`
-transcript, appended per turn.
+(`models-store.json`), the `sessions\` folder and the `durable\` folder. One session is one directory
+under `durable\`, keyed by its session id: the conversation itself — every message, the structure it
+sits in and the tool state beside it — is committed there, turn by turn, and resuming reads it.
 
-Beside `sessions\` there is a `durable\` folder written by the session store: session structure,
-not the message log. If you are looking for what was said, read the `.jsonl` under `sessions\`.
+The `.jsonl` under `sessions\` is a transcript of that same session, written for tools that read
+transcripts. It is not the record: nothing resumes from it, and losing it loses no conversation. If you
+are looking for what was said, read the durable record under `durable\`.
 
 ## Resuming
 

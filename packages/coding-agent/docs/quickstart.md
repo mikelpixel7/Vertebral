@@ -53,9 +53,12 @@ When the run produces a transcript, print mode writes its path to stderr:
 Session: C:\Users\<you>\.vertebral-cli\agent\sessions\--C--work--\<timestamp>_<id>.jsonl
 ```
 
-That file is the history. A run that ends before the first turn — no models, no credential — writes no
-transcript and prints no `Session:` line, because there would be nothing at the path. Everything else
-the harness writes sits beside it; see [sessions.md](sessions.md).
+That path is the transcript, and print mode still reports it. The conversation itself is the session's
+record under `durable\`, which is what resuming reads. A run that ends before the first turn — no
+models, no credential — writes neither and prints no `Session:` line, because there would be nothing at
+the path. Relocation has two subjects, the record and the transcript: both live inside the agent
+directory, so moving that directory moves the session, and the moved transcript is opened by its new
+path. See [sessions.md](sessions.md).
 
 ## Quitting
 

@@ -4,16 +4,14 @@ This is the single list. If another document disagrees with this page, this page
 
 ## What this candidate deliberately does not do
 
-1. **It does not include the durable-Harness migration.** Sessions run on the ordinary session store.
-   The migration is developed separately and is not part of this artifact.
-2. **It does not separate the package name from upstream.** The package is still published under
+1. **It does not separate the package name from upstream.** The package is still published under
    `@earendil-works/pi-coding-agent`, the same name under which the upstream harness is installed
    globally on some machines. That is why installing into the global prefix is forbidden — see
    [quickstart.md](quickstart.md). Name separation is pending work.
-3. **It does not ship the upstream Pi agent's documentation.** Those pages describe a product with a
+2. **It does not ship the upstream Pi agent's documentation.** Those pages describe a product with a
    different name, a different configuration directory and a global install command. They remain in
    the source repository as inherited history and are not distributed here.
-4. **Its build is reproducible, and you can check that yourself.** The model catalogue is 44 files
+3. **Its build is reproducible, and you can check that yourself.** The model catalogue is 44 files
    tracked in the commit — 43 provider files and a manifest — and the build reads only those: it fetches
    nothing from the network and reads no clock. The same commit therefore produces the same bytes every
    time, which makes this artifact's provenance checkable rather than asked for: build the commit twice

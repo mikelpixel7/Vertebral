@@ -48,13 +48,16 @@ Run the command from the prefix above with no arguments.
 | What | Where |
 |---|---|
 | Credentials, model state | `%USERPROFILE%\.vertebral-cli\agent\auth.json`, `models-store.json` |
-| One transcript per session | `%USERPROFILE%\.vertebral-cli\agent\sessions\<encoded-cwd>\<timestamp>_<id>.jsonl` |
-| Session structure, tool state | the `durable\` folder beside `sessions\` |
+| The conversation record | `%USERPROFILE%\.vertebral-cli\agent\durable\<session-id>\` |
+| A transcript of each session, for tools that read one | `%USERPROFILE%\.vertebral-cli\agent\sessions\<encoded-cwd>\<timestamp>_<id>.jsonl` |
 
-History is the `.jsonl` transcript. The `durable` folder holds session structure and tool state, not
-messages, so nothing replays a conversation from it. Move the agent directory, set
-`VERTEBRAL_CODING_AGENT_DIR` to the new location, and open the transcript by its **new** path with
-`--session <path>`: the conversation and its model come back without flags.
+The conversation is the `durable\` record. Each session's history, the structure it sits in and its tool
+state are committed there under one directory per session, and resuming reads that record. The `.jsonl`
+under `sessions\` is a transcript written for tools that read transcripts: it mirrors the conversation,
+it does not replace it, and nothing reads it back to resume. Relocation therefore has two subjects, the
+record and the transcript — both live inside the agent directory, so moving that directory moves the
+session. Set `VERTEBRAL_CODING_AGENT_DIR` to the new location and open the moved transcript by its **new**
+path with `--session <path>`: the conversation and its model come back without flags.
 
 ## Remove it
 
@@ -68,7 +71,6 @@ from. Your data in `%USERPROFILE%\.vertebral-cli` stays until you delete it your
 
 ## What is not in this candidate
 
-- The durable-Harness migration. This candidate runs the ordinary session store.
 - Package-name separation from upstream. Tracked as an open product defect; until it lands the
   prefixed install above is the only supported path.
 - The upstream documentation set. It is not distributed with this package; `docs/` holds five pages
