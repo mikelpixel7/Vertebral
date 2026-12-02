@@ -75,23 +75,24 @@ export async function prepareBoundary(tx: Tx, conversationId: ConversationId, mo
  * or all follow-ups. A selected reset turns a `postTools` boundary into `final`. Writes are placed first and user
  * items after them, each in ID order, so user items queued before a reset run in the new context. A write whose head
  * targets an entry before the active range, including a range started earlier in this commit, is stale. Selected and
- * stale items are removed positionally.
+ * stale items are removed positionally. `steer` selects only the steers: steering queued while a blocking compaction
+ * held the run joins its resumed request, and writes and follow-ups wait for the boundary that places them.
  */
 export async function applyBoundary(
 	tx: Tx,
 	boundary: Boundary,
-	at: "postTools" | "final",
+	at: "postTools" | "final" | "steer",
 	now: number,
 ): Promise<BoundaryResult> {
 	const { conversationId, inbox } = boundary;
 	const items = inbox.items;
-	const reset = hasQueuedReset(items);
+	const reset = at !== "steer" && hasQueuedReset(items);
 	const final = at === "final" || reset;
 	const pick = (mode: "steer" | "followUp", queueMode: QueueMode): number[] => {
 		const indexes = items.flatMap((item, index) => (item.mode === mode ? [index] : []));
 		return queueMode === "all" ? indexes : indexes.slice(0, 1);
 	};
-	const writes = items.flatMap((item, index) => (item.mode === "write" ? [index] : []));
+	const writes = at === "steer" ? [] : items.flatMap((item, index) => (item.mode === "write" ? [index] : []));
 	const users = [...pick("steer", boundary.steeringMode), ...(final ? pick("followUp", boundary.followUpMode) : [])];
 	users.sort((a, b) => a - b);
 

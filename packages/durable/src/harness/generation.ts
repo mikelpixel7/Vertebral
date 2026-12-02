@@ -299,6 +299,9 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 				}, context);
 				return;
 			}
+			// A blocking compaction held this run while it summarized. Input queued meanwhile reaches no boundary of its own,
+			// so the `postTools` boundary the compaction interrupted is applied now, before the resumed request.
+			if (compacted !== undefined) await placeInputsQueuedDuringCompaction(runtime, context);
 			await runtime.commit(async (tx) => {
 				// The context ends in a message the model answers, so the conversation has an entry.
 				let cutoff = (await tx.latestEntryId(conversationId))!;
@@ -1124,6 +1127,24 @@ function afterToolsDecision(result: unknown): AfterToolsDecision | undefined {
 
 function isRecord(value: unknown): value is { readonly [key: string]: unknown } {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Apply the `postTools` boundary a blocking compaction interrupted (spec §8.7): the selected steers queued while the
+ * run waited for the summary are placed and their submissions join the run, so the resumed request carries them.
+ * Writes — a queued manual summary included — and follow-ups wait for the boundary that places them, and a queued
+ * reset is left to the boundary that can end the run.
+ */
+async function placeInputsQueuedDuringCompaction(runtime: Runtime, context: Context): Promise<void> {
+	const { conversationId } = runtime;
+	await runtime.commit(async (tx) => {
+		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
+		if (hasQueuedReset(boundary.inbox.items)) return undefined;
+		const live = await tx.doc(LiveDoc, conversationId);
+		const { users } = await applyBoundary(tx, boundary, "steer", runtime.now());
+		if (users.length > 0 && live.run?.taskId === runtime.taskId) live.run.inputs.push(...users);
+		return undefined;
+	}, context);
 }
 
 /** Whether the phase's agent selects an `afterRun` hook, so a run that answers waits for its tasks (spec §8.3). */

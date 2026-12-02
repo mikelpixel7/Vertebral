@@ -633,6 +633,10 @@ export class AgentSession {
 	/** Starting input events wait for any system entries committed by request preparation. */
 	private _durableStartingMessages?: AgentSessionEvent[];
 	private _emittingAgentSettled = false;
+	/** Set while the run-end events (an `agent_end` extension handler) are emitted. */
+	private _emittingRunEnd = false;
+	/** Resolvers waiting for every prompt intake in flight to finish admitting. */
+	private readonly _preflightWaiters: Array<() => void> = [];
 	private _deferredSettledActions: Array<() => Promise<void>> = [];
 	/** Transient callback-scoped state while durable `turn_end` or `agent_before_settle` boundary hooks execute. */
 	private _turnEndBoundaryActive = false;
@@ -1356,7 +1360,9 @@ export class AgentSession {
 			case "agent_end":
 				return runner.hasHandlers("agent_end") || runner.hasHandlers("agent_before_settle");
 			case "agent_settled":
-				return runner.hasHandlers("agent_settled") || runner.hasHandlers("agent_before_settle");
+				// Every run settles through the queued dispatch: it also performs the settlement step that starts the next run
+				// for input queued while this one ended, which is not an extension handler.
+				return true;
 			default:
 				return false;
 		}
@@ -1448,7 +1454,12 @@ export class AgentSession {
 			if (!event.willRetry && this._extensionRunner.hasHandlers("agent_before_settle")) {
 				this._holdingPreSettleCustomMessages = true;
 			}
-			await this._extensionRunner.emit({ type: "agent_end", messages: event.messages });
+			this._emittingRunEnd = true;
+			try {
+				await this._extensionRunner.emit({ type: "agent_end", messages: event.messages });
+			} finally {
+				this._emittingRunEnd = false;
+			}
 			return event;
 		}
 		if (event.type === "agent_settled") {
@@ -2179,7 +2190,10 @@ export class AgentSession {
 		}
 	}
 
-	private async _submitBoundaryInput(item: (typeof this._pendingBoundaryInputs)[number]): Promise<void> {
+	private async _submitBoundaryInput(
+		item: (typeof this._pendingBoundaryInputs)[number],
+		whenIdle?: InputSubmissionDraft["whenIdle"],
+	): Promise<void> {
 		try {
 			const input = await this._runInputHandlers(item.text, item.images, item.source, item.behavior);
 			if (!input) {
@@ -2190,7 +2204,7 @@ export class AgentSession {
 			const promptText = item.expand
 				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
 				: input.text;
-			const queued = await this._submitInput(promptText, input.images, item.behavior);
+			const queued = await this._submitInput(promptText, input.images, item.behavior, whenIdle, "keep");
 			const disposition: PromptDisposition = queued ? "queued" : "started";
 			item.preflightResult?.(disposition);
 			item.done.resolve(disposition);
@@ -2268,10 +2282,13 @@ export class AgentSession {
 	}
 
 	private async _runDurableBeforeSettle(runAborted: boolean): Promise<{ continued: boolean; aborted: boolean }> {
+		// A message an `agent_end` handler submitted is still being admitted when this settlement runs. Wait for it, so the
+		// continuation below sees the input the handler queued and the run settles only after it has run.
+		await this._awaitPromptPreflights();
 		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
 			this._holdingPreSettleCustomMessages = false;
 			await this._flushPendingPreSettleWrites();
-			return { continued: false, aborted: runAborted };
+			return { continued: await this._continueQueuedInputs(), aborted: runAborted };
 		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
@@ -2319,7 +2336,8 @@ export class AgentSession {
 				return { continued: true, aborted: false };
 			}
 			this._reportInvalidBoundaryContinuation("agent_before_settle");
-			for (const item of boundaryInputs) item.done.resolve("handled");
+			// The queued input cannot run now: keep it queued for the next prompt instead of dropping it.
+			for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
 			return { continued: false, aborted: runAborted };
 		}
 		if (boundaryInputs.length > 0) {
@@ -2327,9 +2345,34 @@ export class AgentSession {
 				for (const item of boundaryInputs) await this._submitBoundaryInput(item);
 				return { continued: true, aborted: false };
 			}
-			for (const item of boundaryInputs) item.done.resolve("handled");
+			for (const item of boundaryInputs) await this._submitBoundaryInput(item, "queue");
+			return { continued: false, aborted: runAborted };
 		}
-		return { continued: false, aborted: runAborted };
+		return { continued: await this._continueQueuedInputs(), aborted: runAborted };
+	}
+
+	/** Wait for every prompt intake in flight to finish admitting its input. */
+	private async _awaitPromptPreflights(): Promise<void> {
+		while (this._promptPreflightCount > 0) {
+			await new Promise<void>((resolve) => this._preflightWaiters.push(resolve));
+		}
+	}
+
+	/**
+	 * Start the next run for input queued while the session settled. An input queues itself while the session is idle
+	 * (a steer or follow-up reaches no run); the settlement of the run it was meant for places it by continuing.
+	 */
+	private async _continueQueuedInputs(): Promise<boolean> {
+		const host = this._durable;
+		if (!host || host.mirror.ended || this.isStreaming) return false;
+		if (this.getSteeringMessages().length === 0 && this.getFollowUpMessages().length === 0) return false;
+		try {
+			await host.conversation.submit({ type: "continue" }, BACKGROUND_CONTEXT);
+			return true;
+		} catch (error) {
+			if (!(error instanceof ConversationBusy)) throw error;
+			return false;
+		}
 	}
 
 	private _createBoundaryPreviewManager(drafts: SessionBoundaryDraft[]): SessionManager {
@@ -3540,6 +3583,9 @@ export class AgentSession {
 	 */
 	async prompt(text: string, options?: PromptOptions): Promise<PromptDisposition> {
 		const expand = options?.expandPromptTemplates ?? true;
+		// A message an `agent_end` handler submits belongs to the run that is ending: decide that here, on the entry that
+		// runs inside the handler, because the admission below happens after the handler already returned.
+		const queuedIntake = options?.streamingBehavior !== undefined && this._emittingRunEnd && !this.isStreaming;
 		const respond = (disposition: PromptDisposition) => {
 			options?.preflightResult?.(disposition);
 			return disposition;
@@ -3601,6 +3647,8 @@ export class AgentSession {
 				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
 				: input.text;
 			const whenBusy = options?.streamingBehavior ?? "followUp";
+			const whenIdle: InputSubmissionDraft["whenIdle"] = queuedIntake ? "queue" : undefined;
+			const onAbort: InputSubmissionDraft["onAbort"] = options?.streamingBehavior === undefined ? undefined : "keep";
 			if (!this.isStreaming && !this._beforeAgentStartActive) {
 				let queued: boolean | undefined;
 				const { aborted } = await this._runWithBeforeAgentStart(
@@ -3616,14 +3664,14 @@ export class AgentSession {
 							await this._writeUserInputAndStartRun(prompt, input.images, beforeMessages);
 							queued = false;
 						} else {
-							queued = await this._submitInput(prompt, input.images, whenBusy);
+							queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
 						}
 					},
 				);
 				if (aborted) return respond("handled");
 				return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
 			}
-			const queued = await this._submitInput(prompt, input.images, whenBusy);
+			const queued = await this._submitInput(prompt, input.images, whenBusy, whenIdle, onAbort);
 			return respond(options?.streamingBehavior !== undefined && queued ? "queued" : "started");
 		} catch (error) {
 			if (error instanceof ConversationBusy) {
@@ -3635,6 +3683,7 @@ export class AgentSession {
 			throw error;
 		} finally {
 			this._promptPreflightCount--;
+			if (this._promptPreflightCount === 0) for (const resolve of this._preflightWaiters.splice(0)) resolve();
 		}
 	}
 
@@ -3817,6 +3866,7 @@ export class AgentSession {
 		images: ImageContent[] | undefined,
 		whenBusy: InputSubmissionDraft["whenBusy"],
 		whenIdle?: InputSubmissionDraft["whenIdle"],
+		onAbort?: InputSubmissionDraft["onAbort"],
 	) {
 		const normalized = await this._normalizePromptImages(images);
 		const content: InputSubmissionDraft["content"] = [
@@ -3825,7 +3875,7 @@ export class AgentSession {
 		];
 		return this._withCurrentDurable(async ({ conversation, mirror }) => {
 			const submission = await conversation.submit(
-				{ type: "input", content, whenBusy, whenIdle },
+				{ type: "input", content, whenBusy, whenIdle, ...(onAbort === undefined ? {} : { onAbort }) },
 				BACKGROUND_CONTEXT,
 			);
 			return mirror.inbox?.items.some((item) => item.id === submission.id);
@@ -3913,7 +3963,7 @@ export class AgentSession {
 		let expandedText = this._expandSkillCommand(processedInput.text);
 		expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
 
-		await this._submitInput(expandedText, processedInput.images, behavior, "reject");
+		await this._submitInput(expandedText, processedInput.images, behavior, "queue", "keep");
 		return "queued";
 	}
 

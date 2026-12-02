@@ -94,10 +94,12 @@ export type SubmissionDraft = {
 			readonly whenBusy?: "steer" | "followUp" | "reject";
 			/**
 			 * `reject`: an idle conversation (no run) rejects the input with `ConversationIdle` and writes nothing, so the input
-			 * never starts a run of its own. With `whenBusy: "steer"` it steers the current run or is refused; a run that
+			 * never starts a run of its own. `queue`: an idle conversation queues the input in `pi.inbox` and does nothing else —
+			 * it places no entry and starts no run, so it waits for the next input, write, or continue that runs a boundary.
+			 * With `whenBusy: "steer"` either value steers the current run or is refused; a run that
 			 * answered and waits for its `afterRun` tasks is still busy, and such an input queues and starts the next run.
 			 */
-			readonly whenIdle?: "reject";
+			readonly whenIdle?: "reject" | "queue";
 			/**
 			 * What `Conversation.abort()` and abort cascades do with the input while it is queued: `withdraw` (default)
 			 * settles it `unanswered` with reason `aborted`; `keep` leaves it queued, as a failed run leaves its queue under
@@ -926,7 +928,8 @@ export interface Conversation {
 	 * Durably admit user input, a passive entry write, or a continue. A busy conversation, or one with queued items,
 	 * queues input and writes that affect model context in `pi.inbox`; `whenBusy: "reject"` rejects input with
 	 * `ConversationBusy` instead and writes nothing. An idle conversation rejects `whenIdle: "reject"` input with
-	 * `ConversationIdle` and writes nothing. A write of only `kind` and `data` (no `model`, `head`, or `edits`)
+	 * `ConversationIdle` and writes nothing, and queues `whenIdle: "queue"` input without placing it or starting a run.
+	 * A write of only `kind` and `data` (no `model`, `head`, or `edits`)
 	 * is appended at once, even mid-run, as it changes nothing the model sees. A continue starts a run on the context as
 	 * it is, after placing queued items; a busy conversation rejects it with `ConversationBusy`, as it never queues.
 	 */
