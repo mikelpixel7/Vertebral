@@ -248,6 +248,8 @@ async function openHost(options: DurableHostOptions, storage: StorageArg): Promi
 					return sandbox;
 				},
 				aliasesOf: (namespace) => namespaceAliasesByRegistry.get(registry)?.get(namespace),
+				parentScopedDetails: true,
+				aggregateModelUsage: true,
 			}),
 		);
 	}

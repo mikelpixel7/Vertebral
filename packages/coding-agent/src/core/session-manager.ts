@@ -1022,6 +1022,8 @@ export class SessionManager {
 	private leafId: string | null = null;
 	/** Notified after every appended usage entry, so a durable host can record the same spend in its ledger. */
 	private usageSink?: (entry: UsageEntry) => void;
+	/** Read-only projection of durable codemode custom entries; durable remains the transcript owner. */
+	private durableCodemodeEntriesProvider?: () => SessionEntry[];
 
 	private constructor(
 		cwd: string,
@@ -1324,6 +1326,11 @@ export class SessionManager {
 		this.usageSink = sink;
 	}
 
+	/** Project durable codemode custom entries into branch reads without writing the legacy transcript. */
+	setDurableCodemodeEntriesProvider(provider: (() => SessionEntry[]) | undefined): void {
+		this.durableCodemodeEntriesProvider = provider;
+	}
+
 	/** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
 	appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry {
 		const entry: UsageEntry = {
@@ -1560,6 +1567,9 @@ export class SessionManager {
 			current = current.parentId ? this.byId.get(current.parentId) : undefined;
 		}
 		path.reverse();
+		if (fromId === undefined && this.durableCodemodeEntriesProvider) {
+			return [...path, ...this.durableCodemodeEntriesProvider()];
+		}
 		return path;
 	}
 

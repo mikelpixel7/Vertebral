@@ -99,6 +99,7 @@ import {
 	UsageDoc,
 	UserEntry,
 } from "@earendil-works/pi-durable";
+import { CODEMODE_STORE_ENTRY_TYPE } from "@earendil-works/pi-durable/codemode";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -775,6 +776,12 @@ export class AgentSession {
 
 	private _bindDurableMirror(host: DurableHost): void {
 		this.sessionManager.setUsageSink((entry) => this._recordDurableUsage(host, entry));
+		this.sessionManager.setDurableCodemodeEntriesProvider(() =>
+			historyEntries(this._historyIds(), host.mirror.entries).filter(
+				(entry): entry is Extract<SessionEntry, { type: "custom" }> =>
+					entry.type === "custom" && entry.customType === CODEMODE_STORE_ENTRY_TYPE,
+			),
+		);
 		host.setVirtualModelRouter(
 			async (model, messages, options) => {
 				const route = await this._routeDurableVirtualModel(model, messages, options);
@@ -826,6 +833,14 @@ export class AgentSession {
 			const previous = update.previous?.docs[LiveDoc.definition.kind] as LiveState | undefined;
 			this._publishManualCompactionRetries(previous?.compactions, host.mirror.live?.compactions);
 			const previousId = update.previous?.entries.at(-1)?.id ?? update.previous?.before ?? -1;
+			const codemodeEntries = historyEntries(
+				this._historyIds(),
+				update.current.entries.filter((entry) => entry.id > previousId),
+			).filter(
+				(entry): entry is Extract<SessionEntry, { type: "custom" }> =>
+					entry.type === "custom" && entry.customType === CODEMODE_STORE_ENTRY_TYPE,
+			);
+			for (const entry of codemodeEntries) this._emit({ type: "entry_appended", entry });
 			const committedAssistant = update.current.entries.some(
 				(entry) =>
 					entry.id > previousId && projectEntryMessages(entry).some((message) => message.role === "assistant"),
@@ -2820,6 +2835,7 @@ export class AgentSession {
 			"This extension ctx is stale after session replacement or reload. Do not use a captured pi or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
+		this.sessionManager.setDurableCodemodeEntriesProvider(undefined);
 		this._eventListeners = [];
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = undefined;
