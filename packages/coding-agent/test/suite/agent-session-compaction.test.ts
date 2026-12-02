@@ -832,7 +832,7 @@ describe("AgentSession compaction characterization", () => {
 		expect(await harness.session.getLastAssistantText()).toBe("continued");
 	});
 
-	it("resumes after threshold compaction when only agent-level queued messages exist", async () => {
+	it("compacts at threshold through the public path while an agent-level follow-up is queued", async () => {
 		vi.useFakeTimers();
 		const harness = await createHarness({
 			models: [{ id: "faux-1", contextWindow: 1500, maxTokens: 100 }],
