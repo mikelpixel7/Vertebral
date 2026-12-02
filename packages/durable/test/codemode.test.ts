@@ -1090,7 +1090,7 @@ describe("durable code mode output and tool search", () => {
 	it("saves images to files and names them next to the image", async () => {
 		const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 		const { text, message } = await runScript(`image("data:image/png;base64,${png}");`);
-		const saved = /\[Image saved to (\S+) \(image\/png, \d+ bytes\)\]/.exec(text);
+		const saved = /\[Image saved to (\S+) \(image\/png, \d+B\)\]/.exec(text);
 		expect(saved).not.toBeNull();
 		expect((await readFile(saved![1]!)).toString("base64")).toBe(png);
 		expect(message.content.some((item) => item.type === "image")).toBe(true);
@@ -1114,7 +1114,7 @@ describe("durable code mode output and tool search", () => {
 		);
 		expect(message.isError).toBe(false);
 		expect(text).toContain(`image image/png ${png.length}`);
-		expect(text).toMatch(/\[Image saved to \S+ \(image\/png, \d+ bytes\)\]/);
+		expect(text).toMatch(/\[Image saved to \S+ \(image\/png, \d+B\)\]/);
 		expect(text).toContain("hello");
 		expect(message.content.some((item) => item.type === "image")).toBe(true);
 	});
