@@ -169,6 +169,8 @@ describe("AgentSession concurrent prompt guard", () => {
 		let abortSignal: AbortSignal | undefined;
 		let sawSteeringMessage = false;
 		let lastInputSource: string | undefined;
+		const initialResponse = Promise.withResolvers<void>();
+		const steeringDelivered = Promise.withResolvers<void>();
 		const queueEvents: Array<{ steering: readonly string[]; followUp: readonly string[] }> = [];
 
 		const streamFn = (
@@ -194,20 +196,16 @@ describe("AgentSession concurrent prompt guard", () => {
 
 				if (userTexts.includes("Steer from extension")) {
 					sawSteeringMessage = true;
+					steeringDelivered.resolve();
 					stream.push({ type: "start", partial: createAssistantMessage("") });
 					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("Steered") });
 					return;
 				}
 
 				stream.push({ type: "start", partial: createAssistantMessage("") });
-				const checkAbort = () => {
-					if (abortSignal?.aborted) {
-						stream.push({ type: "error", reason: "aborted", error: createAssistantMessage("Aborted") });
-					} else {
-						setTimeout(checkAbort, 5);
-					}
-				};
-				checkAbort();
+				initialResponse.promise.then(() => {
+					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("First answer") });
+				});
 			});
 			return stream;
 		};
@@ -297,10 +295,12 @@ describe("AgentSession concurrent prompt guard", () => {
 		expect(lastInputSource).toBe("extension");
 		expect(queueEvents.some((event) => event.steering.includes("Steer from extension"))).toBe(true);
 
-		await session.abort();
-		await session.waitForIdle();
-
+		// Abort cancels queued input; let the current turn finish and await steering delivery first.
+		initialResponse.resolve();
+		await steeringDelivered.promise;
 		expect(sawSteeringMessage).toBe(true);
+		await session.waitForIdle();
+		await session.abort();
 	});
 
 	it("should allow prompt() after previous completes", async () => {
