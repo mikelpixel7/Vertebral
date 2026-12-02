@@ -1,7 +1,14 @@
 import { join } from "node:path";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
-import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
+import {
+	type AssistantMessage,
+	clampThinkingLevel,
+	type Message,
+	type Model,
+	streamSimple,
+} from "@earendil-works/pi-ai/compat";
 import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
@@ -10,7 +17,7 @@ import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
-import { sessionMemoryStorage } from "./durable/history.ts";
+import { entryIds, historyEntries, sessionMemoryStorage } from "./durable/history.ts";
 import { openDurableHost } from "./durable/host.ts";
 import { createDurableBuiltinTools } from "./durable/tools.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
@@ -42,7 +49,7 @@ import {
 	createWriteTool,
 	withFileMutationQueue,
 } from "./tools/index.ts";
-import { getBranchSelection } from "./virtual-models.ts";
+import { getBranchSelection, isVirtualModel } from "./virtual-models.ts";
 
 // Preserve the pre-0.81 fallback for extensions that construct Agent instances
 // or invoke low-level agent loops without supplying streamFn. Agent core remains
@@ -168,6 +175,53 @@ function lastRequestPromptTokens(messages: readonly AgentMessage[]): number {
 	return 0;
 }
 
+async function readDurableResumeState(
+	sessionManager: SessionManager,
+	modelRuntime: ModelRuntime,
+	settingsManager: SettingsManager,
+	cwd: string,
+	agentDir: string,
+): Promise<
+	| {
+			model?: { provider: string; modelId: string };
+			thinkingLevel?: ThinkingLevel;
+	  }
+	| undefined
+> {
+	const location = sessionManager.getDurableLocation();
+	if (location === undefined && !sessionManager.hasDurableTranscript()) return undefined;
+	const storageId = location?.storageId ?? sessionManager.getSessionId();
+	assertValidSessionId(storageId);
+	const host = await openDurableHost({
+		modelRuntime,
+		settingsManager,
+		cwd,
+		storage: sessionManager.isPersisted() ? undefined : sessionMemoryStorage(sessionManager, storageId),
+		storageDirectory: join(agentDir, "durable", storageId),
+		transcript: { kind: "linked", conversationId: location?.active },
+	});
+	try {
+		const entries = historyEntries(entryIds(storageId), host.mirror.entries);
+		const selected = getBranchSelection(entries, (provider, modelId) => modelRuntime.getModel(provider, modelId));
+		const configured = host.mirror.agent?.model;
+		const configuredModel = configured && modelRuntime.getModel(configured.provider, configured.modelId);
+		const model = configuredModel && isVirtualModel(configuredModel) ? configured : (selected ?? configured);
+		const assistant = [...entries].findLast(
+			(entry): entry is Extract<(typeof entries)[number], { type: "message" }> =>
+				entry.type === "message" && entry.message.role === "assistant",
+		);
+		// Durable's projected assistant message carries the request level; the shared AgentMessage type predates it.
+		const recordedThinking =
+			assistant?.message.role === "assistant" ? (assistant.message as AssistantMessage).thinkingLevel : undefined;
+		return {
+			model,
+			thinkingLevel: (recordedThinking ?? host.mirror.agent?.thinkingLevel) as ThinkingLevel | undefined,
+		};
+	} finally {
+		await host.close();
+	}
+}
+
 function legacyTranscriptMessages(sessionManager: SessionManager): AgentMessage[] {
 	const { entries, messages } = sessionManager.buildSessionProjection();
 	const checkpoint = entries[0]?.sourceEntry;
@@ -241,19 +295,25 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		time("resourceLoader.reload");
 	}
 
-	// Check if session has existing data to restore
+	// Check if session has existing data to restore. Durable history is not in the index branch, so read its active
+	// record before resolving defaults; the probe is closed before the real host opens below.
 	const existingSession = sessionManager.buildSessionContext();
 	const hasExistingSession = sessionManager.hasDurableTranscript() || existingSession.messages.length > 0;
-	const hasThinkingEntry = sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
+	const durableResume = hasExistingSession
+		? await readDurableResumeState(sessionManager, modelRuntime, settingsManager, cwd, agentDir)
+		: undefined;
+	const hasThinkingEntry =
+		sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change") ||
+		durableResume?.thinkingLevel !== undefined;
 
 	let model = options.model;
 	let modelFallbackMessage: string | undefined;
 
 	// Assistant messages name the physical model that answered, so a virtual selection is only in
-	// model_change entries.
-	const sessionModel = getBranchSelection(sessionManager.getBranch(), (provider, modelId) =>
-		modelRuntime.getModel(provider, modelId),
-	);
+	// model_change entries. Durable resume uses the same rule over its projected active entries.
+	const sessionModel =
+		durableResume?.model ??
+		getBranchSelection(sessionManager.getBranch(), (provider, modelId) => modelRuntime.getModel(provider, modelId));
 
 	// If session has data, try to restore model from it
 	if (!model && hasExistingSession && sessionModel) {
@@ -290,7 +350,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	// If session has data, restore thinking level from it
 	if (thinkingLevel === undefined && hasExistingSession) {
 		thinkingLevel = hasThinkingEntry
-			? (existingSession.thinkingLevel as ThinkingLevel)
+			? (durableResume?.thinkingLevel ?? (existingSession.thinkingLevel as ThinkingLevel))
 			: (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
 	}
 
@@ -552,6 +612,31 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	};
 	const initialId = sessionManager.getSessionId();
 	const durable = await openDurable(initialId);
+	if (durableResume) {
+		const restoredModel =
+			!options.model &&
+			sessionModel &&
+			model &&
+			model.provider === sessionModel.provider &&
+			model.id === sessionModel.modelId
+				? sessionModel
+				: undefined;
+		const selectedModel = options.model
+			? { provider: options.model.provider, modelId: options.model.id }
+			: restoredModel;
+		const restoredThinking = options.thinkingLevel === undefined ? durableResume.thinkingLevel : undefined;
+		if (selectedModel || restoredThinking !== undefined) {
+			await durable.conversation.configure(
+				{
+					...(selectedModel ? { model: selectedModel } : {}),
+					...(restoredThinking === undefined
+						? {}
+						: { thinkingLevel: restoredThinking === "off" ? null : restoredThinking }),
+				},
+				BACKGROUND_CONTEXT,
+			);
+		}
+	}
 
 	const session = new AgentSession({
 		agent,
