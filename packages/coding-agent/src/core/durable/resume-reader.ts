@@ -65,8 +65,16 @@ export async function readDurableResumeInfo(
 	durableRoot?: string,
 ): Promise<DurableResumeInfo | undefined> {
 	signal?.throwIfAborted();
-	const directory = join(durableRoot ?? join(dirname(dirname(sessionFile)), "durable"), location.storageId);
-	if (!existsSync(directory) || hasLiveWriter(directory)) return undefined;
+	// Durable storage sits under the agent directory, which a session file path does not reliably reveal: a
+	// custom --session-dir moves the index, not the record, and tests build agent-dirless layouts. Probe the
+	// layouts that occur and use the first one that holds this session.
+	const roots = [
+		...(durableRoot === undefined ? [] : [durableRoot]),
+		join(dirname(dirname(sessionFile)), "durable"),
+		join(dirname(dirname(dirname(sessionFile))), "durable"),
+	];
+	const directory = roots.map((root) => join(root, location.storageId)).find((candidate) => existsSync(candidate));
+	if (directory === undefined || hasLiveWriter(directory)) return undefined;
 
 	let storage: Storage | undefined;
 	let session: Session | undefined;

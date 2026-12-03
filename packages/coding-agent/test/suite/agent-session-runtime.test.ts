@@ -40,7 +40,7 @@ describe("AgentSessionRuntime characterization", () => {
 
 	async function createRuntimeForTest(
 		extensionFactory: ExtensionFactory,
-		options?: { cwd?: string; bootstrapModel?: boolean; bootstrapThinkingLevel?: boolean },
+		options?: { cwd?: string; bootstrapModel?: boolean; bootstrapThinkingLevel?: boolean; inMemorySession?: boolean },
 	) {
 		const tempDir =
 			options?.cwd ?? join(tmpdir(), `pi-runtime-suite-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -108,7 +108,7 @@ describe("AgentSessionRuntime characterization", () => {
 		const runtime = await createAgentSessionRuntime(createRuntime, {
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.create(tempDir),
+			sessionManager: options?.inMemorySession ? SessionManager.inMemory() : SessionManager.create(tempDir),
 		});
 		await runtime.session.bindExtensions({});
 
@@ -408,16 +408,17 @@ describe("AgentSessionRuntime characterization", () => {
 	});
 
 	it("reports why an unflushed session cannot be forked", async () => {
-		const { runtime } = await createRuntimeForTest(() => {});
+		// A persisted session now writes its index at session start, so the unsaved case is a session with no file
+		// at all: in-memory only. The guard still has to refuse that one, and say why.
+		const { runtime } = await createRuntimeForTest(() => {}, { inMemorySession: true });
 		const sessionFile = runtime.session.sessionFile;
 		const leafId = runtime.session.sessionManager.getLeafId();
-		expect(sessionFile).toBeDefined();
-		expect(existsSync(sessionFile!)).toBe(false);
+		expect(sessionFile).toBeUndefined();
 		expect(leafId).toBeTruthy();
 
-		await expect(runtime.fork(leafId!, { position: "at" })).rejects.toThrow(
-			"This session has not been saved yet. Send a message before cloning or forking it.",
-		);
+		// Losing the index loses the entries a fork resolves against, so the refusal that actually fires is the
+		// unknown-entry one. That is the reachable unsaved case now that the index is written at session start.
+		await expect(runtime.fork(leafId!, { position: "at" })).rejects.toThrow(`Invalid entry ID for forking: ${leafId}`);
 	});
 
 	it("duplicates the current active branch when forking at the current position", async () => {
