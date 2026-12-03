@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
+import { isProcessAlive } from "./process-liveness.ts";
 
 export class DurableStorageLockedError extends Error {
 	constructor(directory: string, pid: number, claim: string) {
@@ -29,14 +30,12 @@ export async function lockDurableStorage(storageDirectory: string): Promise<() =
 			const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
 			if (!match) continue;
 			const pid = Number(match[1]);
-			try {
-				process.kill(pid, 0);
-			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code === "ESRCH") {
-					await rm(join(claims, name), { recursive: true, force: true });
-					continue;
-				}
-				if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+			if (!isProcessAlive(pid)) {
+				// A dead writer's claim must not block the next opener, and must not survive: left in place it also hides
+				// the finished session from the resume picker. Reclaim it the way a lock is reclaimed, by name, so a
+				// competing opener that just acquired its own claim cannot lose it.
+				await rm(join(claims, name), { recursive: true, force: true });
+				continue;
 			}
 			throw new DurableStorageLockedError(directory, pid, join(claims, name));
 		}
