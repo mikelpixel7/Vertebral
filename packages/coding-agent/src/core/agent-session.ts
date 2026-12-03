@@ -7034,6 +7034,9 @@ export class AgentSession {
 					storageId: previous?.storageId ?? this.sessionManager.getSessionId(),
 					active: child.id,
 					branches: [...(previous?.branches ?? [host.conversation.id]), child.id],
+					// A fork keeps its parent's record directory; dropping the field here would make the fork's index
+					// the one header that has to guess where its own record lives.
+					...(previous?.directory === undefined ? {} : { directory: previous.directory }),
 				});
 				await host.selectConversation(child);
 				this._disconnectFromAgent();
