@@ -2,14 +2,9 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
-import {
-	createSession,
-	readSessionContext,
-	type Session,
-	type Storage,
-} from "@earendil-works/pi-durable";
+import { createSession, readSessionContext, type Session, type Storage } from "@earendil-works/pi-durable";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
 import type { DurableLocation } from "../session-manager.ts";
 import { isProcessAlive } from "./process-liveness.ts";

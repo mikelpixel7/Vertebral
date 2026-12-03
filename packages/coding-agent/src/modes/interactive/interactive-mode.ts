@@ -194,6 +194,7 @@ import { TrustSelectorComponent } from "./components/trust-selector.ts";
 import { UserMessageComponent } from "./components/user-message.ts";
 import { UserMessageSelectorComponent } from "./components/user-message-selector.ts";
 import { editInExternalEditor } from "./external-editor.ts";
+import { initialTranscriptEntries } from "./initial-transcript.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchText } from "./model-search.ts";
 import { ProgramResumeReporter } from "./program-resume-reporter.ts";
@@ -4482,11 +4483,17 @@ export class InteractiveMode {
 	}
 
 	renderInitialMessages(): void {
-		const entries = this.sessionManager.buildContextEntries();
-		this.renderSessionEntries(entries, {
-			updateFooter: true,
-			populateHistory: true,
-		});
+		// After the durable flip the index carries no message entries: the record is where the conversation lives.
+		this.renderSessionEntries(
+			initialTranscriptEntries(
+				this.sessionManager.buildContextEntries(),
+				this.session.hasDurableHistory ? this.session.messages : undefined,
+			),
+			{
+				updateFooter: true,
+				populateHistory: true,
+			},
+		);
 		this.renderProjectTrustWarningIfNeeded();
 
 		// Show compaction info if session was compacted
@@ -4535,7 +4542,12 @@ export class InteractiveMode {
 
 	private rebuildChatFromMessages(): void {
 		this.chatContainer.clear();
-		this.renderSessionEntries(this.sessionManager.buildContextEntries());
+		this.renderSessionEntries(
+			initialTranscriptEntries(
+				this.sessionManager.buildContextEntries(),
+				this.session.hasDurableHistory ? this.session.messages : undefined,
+			),
+		);
 	}
 
 	// =========================================================================

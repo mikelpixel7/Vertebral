@@ -418,7 +418,9 @@ describe("AgentSessionRuntime characterization", () => {
 
 		// Losing the index loses the entries a fork resolves against, so the refusal that actually fires is the
 		// unknown-entry one. That is the reachable unsaved case now that the index is written at session start.
-		await expect(runtime.fork(leafId!, { position: "at" })).rejects.toThrow(`Invalid entry ID for forking: ${leafId}`);
+		await expect(runtime.fork(leafId!, { position: "at" })).rejects.toThrow(
+			`Invalid entry ID for forking: ${leafId}`,
+		);
 	});
 
 	it("duplicates the current active branch when forking at the current position", async () => {
