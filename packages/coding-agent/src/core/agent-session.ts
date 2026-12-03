@@ -658,6 +658,11 @@ export class AgentSession {
 	private _durableAbortMark?: Promise<unknown>;
 	/** Caller intent consumed by the next settlement; separate from `_durableAbortMark`, which only spans `abort()`. */
 	private _durableAbortIntent = false;
+	/**
+	 * Counts `abort()` calls, so an input intake can tell whether the caller stopped the run the input was meant for
+	 * while the intake waited. The intent flag alone cannot: an abort before the intake must not keep its input queued.
+	 */
+	private _durableAbortEpoch = 0;
 	/** Initial prompt callers with tool_call handlers wait until the first response either preflights or settles. */
 	private _durablePromptToolGate?: PromiseWithResolvers<void>;
 	private _durablePromptToolRoundStarted = false;
@@ -2550,11 +2555,13 @@ export class AgentSession {
 	}
 
 	private async _runDurableBeforeSettle(runAborted: boolean): Promise<{ continued: boolean; aborted: boolean }> {
-		const aborted = runAborted || this._durableAbortIntent;
 		try {
 			// A message an `agent_end` handler submitted is still being admitted when this settlement runs. Wait for it, so the
 			// continuation below sees the input the handler queued and the run settles only after it has run.
 			await this._awaitPromptPreflights();
+			// Read the caller's intent after that wait: an abort that lands while this settlement waits for an intake to be
+			// admitted must govern it too. Read at entry, it would be missed and the kept input would start a run.
+			const aborted = runAborted || this._durableAbortIntent;
 			if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
 				this._holdingPreSettleCustomMessages = false;
 				await this._flushPendingPreSettleWrites();
@@ -3905,6 +3912,7 @@ export class AgentSession {
 	): Promise<PromptDisposition> {
 		const expand = options?.expandPromptTemplates ?? true;
 		const streamingBehavior = options?.streamingBehavior ?? (allowImplicitFollowUp ? "followUp" : undefined);
+		const abortEpoch = this._durableAbortEpoch;
 		// A message an `agent_end` handler submits belongs to the run that is ending: decide that here, on the entry that
 		// runs inside the handler, because the admission below happens after the handler already returned.
 		const queuedIntake = streamingBehavior !== undefined && this._emittingRunEnd && !this.isStreaming;
@@ -3981,7 +3989,12 @@ export class AgentSession {
 				? expandPromptTemplate(this._expandSkillCommand(input.text), [...this.promptTemplates])
 				: input.text;
 			const whenBusy: InputSubmissionDraft["whenBusy"] = streamingBehavior ?? "reject";
-			const whenIdle: InputSubmissionDraft["whenIdle"] = queuedIntake ? "queue" : undefined;
+			// The caller stopped the run this input was meant for while the intake was still admitting it, so admitting it
+			// now finds an idle conversation. Keep it for the next user turn, as `onAbort: "keep"` promises on the engine
+			// side; an idle input would otherwise start a run of its own. RPC and SDK callers abort mid-intake through the
+			// same `abort()`, so the rule reads the caller's intent, not the engine's recorded outcome.
+			const stoppedDuringIntake = streamingBehavior !== undefined && this._durableAbortEpoch !== abortEpoch;
+			const whenIdle: InputSubmissionDraft["whenIdle"] = queuedIntake || stoppedDuringIntake ? "queue" : undefined;
 			const onAbort: InputSubmissionDraft["onAbort"] = streamingBehavior === undefined ? undefined : "keep";
 			if (!this.isStreaming && !this._beforeAgentStartActive) {
 				let queued: boolean | undefined;
@@ -4643,6 +4656,7 @@ export class AgentSession {
 	 */
 	async abort(): Promise<void> {
 		// Record caller intent for settlement; `_durableAbortMark` is only the short-lived preflight gate.
+		this._durableAbortEpoch++;
 		this._durableAbortIntent = true;
 		if (this._beforeAgentStartActive) {
 			this._beforeAgentStartAborted = true;
