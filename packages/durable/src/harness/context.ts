@@ -2,8 +2,17 @@ import type { Context } from "@earendil-works/chord/context";
 import type { AssistantMessage, Message, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
 import { SystemEntry } from "../entries.ts";
 import { idFromNumber } from "../ids.ts";
-import type { SessionImpl } from "../session/session.ts";
-import type { ContextEdit, ConversationId, Cursor, EntryId, EntryQuery, EntryRecord, Storage } from "../types.ts";
+import { SessionImpl } from "../session/session.ts";
+import type {
+	ContextEdit,
+	ConversationId,
+	Cursor,
+	EntryId,
+	EntryQuery,
+	EntryRecord,
+	Session,
+	Storage,
+} from "../types.ts";
 import type { ContextView } from "./types.ts";
 
 const SCAN_PAGE_SIZE = 256;
@@ -139,6 +148,27 @@ export async function readContext(
 ): Promise<ContextView> {
 	const bounds = await session.readOnLine((line) => captureContextBounds(session, line, conversationId, context, at));
 	return deriveContext(storage, conversationId, bounds, context);
+}
+
+/**
+ * `readContext()` through the public Session handle.
+ *
+ * `readContext()` captures its bounds on the Session line, which serializes through `SessionImpl.readOnLine()`; that
+ * method is not on the public `Session` type, because it hands out raw Storage. Every `Session` in this package comes
+ * from `createSession()`, so narrowing here keeps the assumption in the package that owns both types, and a caller
+ * outside it can read a committed context without casting the handle or reaching into the built files.
+ */
+export async function readSessionContext(
+	session: Session,
+	storage: Storage,
+	conversationId: ConversationId,
+	context: Context,
+	at?: EntryId,
+): Promise<ContextView> {
+	if (!(session instanceof SessionImpl)) {
+		throw new TypeError("readSessionContext() requires a Session created by createSession()");
+	}
+	return readContext(session, storage, conversationId, context, at);
 }
 
 /**
