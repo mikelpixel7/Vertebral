@@ -60,6 +60,10 @@ export interface DurableLocation {
 	storageId: string;
 	active: ConversationId;
 	branches: readonly ConversationId[];
+	/** Absolute directory holding the record, when the writer knew it. Session discovery, the agent directory and the
+	 * environment can all move between writing and reading a session; the record does not move, so a reader that is
+	 * told where it is does not have to guess. */
+	directory?: string;
 }
 
 export interface NewSessionOptions {

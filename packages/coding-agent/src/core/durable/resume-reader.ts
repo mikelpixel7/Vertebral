@@ -71,7 +71,10 @@ export async function readDurableResumeInfo(
 	// Durable storage sits under the agent directory, which a session file path does not reliably reveal: a
 	// custom --session-dir moves the index, not the record, and tests build agent-dirless layouts. Probe the
 	// layouts that occur and use the first one that holds this session.
+	// A writer that knew the record directory records it in the index header, and that answer survives everything the
+	// guesses below cannot: a different agent directory, a different environment, a session directory that moved.
 	const roots = [
+		...(location.directory === undefined ? [] : [dirname(location.directory)]),
 		...(durableRoot === undefined ? [] : [durableRoot]),
 		join(dirname(dirname(sessionFile)), "durable"),
 		join(dirname(dirname(dirname(sessionFile))), "durable"),

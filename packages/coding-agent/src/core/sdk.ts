@@ -612,6 +612,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 				storageId,
 				active: host.conversation.id,
 				branches: [host.conversation.id],
+				directory: join(agentDir, "durable", storageId),
 			});
 			return host;
 		} catch (error) {
