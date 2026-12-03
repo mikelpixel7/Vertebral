@@ -36,20 +36,26 @@ function getMessageTimestamp(message: Message): number | undefined {
 
 function hasLiveWriter(directory: string): boolean {
 	const claims = join(directory, ".writers");
+	let names: string[];
 	try {
-		for (const name of readdirSync(claims)) {
-			// A claim is `<pid>-<uuid>`. A claim whose process is gone is stale: a session that ended - cleanly or by
-			// being killed - must not be hidden from the picker forever because its writer never released. Liveness is
-			// decided by `isProcessAlive`, which on Windows reads the process table instead of trusting process.kill.
-			const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
-			if (!match) continue;
-			if (!isProcessAlive(Number(match[1]))) continue;
-			return true;
-		}
-		return false;
-	} catch {
+		names = readdirSync(claims);
+	} catch (error) {
+		// No `.writers` directory at all means no writer. That is the shape of a clean release, of a record whose stale
+		// claim directory was removed by hand, and of every record written before the lock created the directory. The
+		// absence of the directory is not evidence of a writer, and treating it as one hides completed sessions.
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
 		return true;
 	}
+	for (const name of names) {
+		// A claim is `<pid>-<uuid>`. A claim whose process is gone is stale: a session that ended - cleanly or by
+		// being killed - must not be hidden from the picker forever because its writer never released. Liveness is
+		// decided by `isProcessAlive`, which on Windows reads the process table instead of trusting process.kill.
+		const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
+		if (!match) continue;
+		if (!isProcessAlive(Number(match[1]))) continue;
+		return true;
+	}
+	return false;
 }
 
 /** Read one durable transcript for resume metadata, returning undefined on any unavailable or unsafe read. */
@@ -71,7 +77,16 @@ export async function readDurableResumeInfo(
 		join(dirname(dirname(dirname(sessionFile))), "durable"),
 	];
 	const directory = roots.map((root) => join(root, location.storageId)).find((candidate) => existsSync(candidate));
-	if (directory === undefined || hasLiveWriter(directory)) return undefined;
+	if (directory === undefined) {
+		if (process.env.PI_DEBUG_RESUME) {
+			console.error(`[resume-reader] no record for ${location.storageId} under ${roots.join(" | ")}`);
+		}
+		return undefined;
+	}
+	if (hasLiveWriter(directory)) {
+		if (process.env.PI_DEBUG_RESUME) console.error(`[resume-reader] live writer claim at ${directory}`);
+		return undefined;
+	}
 
 	let storage: Storage | undefined;
 	let session: Session | undefined;
@@ -101,8 +116,13 @@ export async function readDurableResumeInfo(
 			allMessagesText: allMessages.join(" "),
 			lastActivityTime,
 		};
-	} catch {
+	} catch (error) {
 		signal?.throwIfAborted();
+		if (process.env.PI_DEBUG_RESUME) {
+			console.error(
+				`[resume-reader] ${directory} active=${String(location.active)}: ${(error as Error)?.message ?? String(error)}`,
+			);
+		}
 		return undefined;
 	} finally {
 		if (session) {

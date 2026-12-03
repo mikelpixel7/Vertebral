@@ -112,3 +112,63 @@ it("reads durable resume metadata from the record without attributing it to a fo
 	expect(forkInfo?.firstMessage).toBe("(no messages)");
 	expect(forkInfo?.allMessagesText).not.toContain(marker);
 });
+
+// A record with no `.writers` directory has no writer. This is the shape a record takes when its writer was killed
+// and the claim was reclaimed (or removed by hand), and also the shape of every record written before the lock made
+// the directory on open. Treating the absence of the directory as "a writer might be here" hides the session with
+// `(no messages) 0` forever, which is the symptom this file exists to prevent.
+it("reads a record whose writer claim directory does not exist", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-resume-reader-nowriters-"));
+	const sessionsDir = join(cwd, "sessions");
+	cleanups.push(() => rmSync(cwd, { recursive: true, force: true }));
+
+	const faux = fauxProvider();
+	const modelRuntime = await ModelRuntime.create({
+		credentials: AuthStorage.inMemory(),
+		modelsPath: null,
+		allowModelNetwork: false,
+	});
+	modelRuntime.registerNativeProvider(faux.provider);
+	await modelRuntime.refresh({ allowNetwork: false });
+
+	const manager = SessionManager.create(cwd, sessionsDir);
+	const sessionFile = manager.getSessionFile()!;
+	const session = (
+		await createAgentSession({
+			cwd,
+			agentDir: cwd,
+			model: faux.getModel(),
+			modelRuntime,
+			resourceLoader: createTestResourceLoader(),
+			sessionManager: manager,
+			settingsManager: SettingsManager.inMemory({ compaction: { enabled: false } }),
+		})
+	).session;
+	cleanups.push(() => closeSession(session));
+
+	const marker = "NO_WRITERS_DIR_MARKER_1f7d";
+	const prompt = `user prompt ${marker}`;
+	faux.setResponses([fauxAssistantMessage(`assistant reply ${marker}`)]);
+	await session.prompt(prompt);
+	await session.waitForIdle();
+	manager.setDurableLocation({
+		storageId: manager.getSessionId(),
+		active: ROOT_CONVERSATION_ID,
+		branches: [ROOT_CONVERSATION_ID],
+	});
+	await closeSession(session);
+	cleanups.pop();
+
+	const record = join(cwd, "durable", manager.getSessionId());
+	expect(existsSync(record)).toBe(true);
+	rmSync(join(record, ".writers"), { recursive: true, force: true });
+
+	const sessions = await SessionManager.list(cwd, sessionsDir);
+	const info = sessions.find(({ path }) => path === sessionFile);
+
+	expect(info).toBeDefined();
+	expect(info?.messageCount).toBeGreaterThan(0);
+	expect(info?.firstMessage).toBe(prompt);
+	expect(info?.firstMessage).not.toBe("(no messages)");
+	expect(info?.allMessagesText).toContain(marker);
+});
