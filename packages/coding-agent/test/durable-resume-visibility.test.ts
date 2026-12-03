@@ -111,6 +111,20 @@ it("reads durable resume metadata from the record without attributing it to a fo
 	expect(forkInfo?.messageCount).not.toBe(durableInfo?.messageCount);
 	expect(forkInfo?.firstMessage).toBe("(no messages)");
 	expect(forkInfo?.allMessagesText).not.toContain(marker);
+
+	// The fork's file already exists when its own link is written, so `setDurableLocation` used to append the link and
+	// never persist the header it had just mutated: the location lived in memory only and the fork's index was the one
+	// header that could not say where its record was. On disk, not in the manager.
+	const forkLocation = {
+		storageId: "p33-fork",
+		active: ROOT_CONVERSATION_ID,
+		branches: [ROOT_CONVERSATION_ID],
+		directory: join(cwd, "durable", "p33-fork"),
+	};
+	fork.setDurableLocation(forkLocation);
+	const forkHeader = JSON.parse(readFileSync(forkFile, "utf8").split("\n")[0]!);
+	expect(forkHeader.durableLocation).toEqual(forkLocation);
+	expect(readFileSync(forkFile, "utf8")).toContain("coding-agent.durable-transcript");
 });
 
 // A record with no `.writers` directory has no writer. This is the shape a record takes when its writer was killed

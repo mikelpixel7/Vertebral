@@ -1228,21 +1228,32 @@ export class SessionManager {
 		try {
 			if (this.sessionFile && this.hasDurableTranscript()) {
 				// Replacing an existing pointer must not leave a torn index after a failed write.
-				const pending = `${this.sessionFile}.${randomUUID()}.tmp`;
-				try {
-					writeFileSync(pending, this.fileEntries.map((entry) => `${JSON.stringify(entry)}\n`).join(""), {
-						flag: "wx",
-					});
-					renameSync(pending, this.sessionFile);
-				} finally {
-					rmSync(pending, { force: true });
-				}
+				this._rewriteSessionFile();
 			} else {
 				this.markDurableTranscript();
+				// A fork copies its parent's entries and a header built by hand, so its file exists while the link that
+				// `hasDurableTranscript` matches does not: the branch above is skipped and the appended link leaves the
+				// header on disk without the location, which is the one field that says where the record lives. A fresh
+				// session is unaffected only because its file is created after this call, from the in-memory header.
+				if (this.sessionFile && existsSync(this.sessionFile) && this.hasDurableTranscript()) {
+					this._rewriteSessionFile();
+				}
 			}
 		} catch (error) {
 			header.durableLocation = previous;
 			throw error;
+		}
+	}
+
+	/** Write header and entries through one temporary file, so a failed write cannot tear the index. */
+	private _rewriteSessionFile(): void {
+		if (!this.sessionFile) return;
+		const pending = `${this.sessionFile}.${randomUUID()}.tmp`;
+		try {
+			writeFileSync(pending, this.fileEntries.map((entry) => `${JSON.stringify(entry)}\n`).join(""), { flag: "wx" });
+			renameSync(pending, this.sessionFile);
+		} finally {
+			rmSync(pending, { force: true });
 		}
 	}
 
