@@ -888,7 +888,12 @@ async function buildSessionInfo(
 		if (!header) return null;
 
 		if (header.durableLocation && durableTranscriptLinked) {
-			const durableInfo = await readDurableResumeInfo(filePath, header.durableLocation, signal);
+			const durableInfo = await readDurableResumeInfo(
+				filePath,
+				header.durableLocation,
+				signal,
+				join(getDefaultAgentDir(), "durable"),
+			);
 			if (durableInfo) {
 				messageCount = durableInfo.messageCount;
 				firstMessage = durableInfo.firstMessage === "(no messages)" ? "" : durableInfo.firstMessage;

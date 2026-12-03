@@ -36,7 +36,20 @@ function getMessageTimestamp(message: Message): number | undefined {
 function hasLiveWriter(directory: string): boolean {
 	const claims = join(directory, ".writers");
 	try {
-		return existsSync(claims) && readdirSync(claims).length > 0;
+		for (const name of readdirSync(claims)) {
+			// A claim is `<pid>-<uuid>`. A claim whose process is gone is stale: a session that ended must not be
+			// hidden from the picker forever because its writer never got to release. A claim that cannot be
+			// signalled (EPERM) belongs to a live process we do not own, so it still counts as live.
+			const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
+			if (!match) continue;
+			try {
+				process.kill(Number(match[1]), 0);
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ESRCH") continue;
+			}
+			return true;
+		}
+		return false;
 	} catch {
 		return true;
 	}
@@ -47,9 +60,12 @@ export async function readDurableResumeInfo(
 	sessionFile: string,
 	location: DurableLocation,
 	signal?: AbortSignal,
+	/** The agent's `durable/` root. Durable storage lives under the agent directory, never under the session
+	 * directory, so a custom `--session-dir` breaks any guess derived from `sessionFile`. */
+	durableRoot?: string,
 ): Promise<DurableResumeInfo | undefined> {
 	signal?.throwIfAborted();
-	const directory = join(dirname(dirname(sessionFile)), "durable", location.storageId);
+	const directory = join(durableRoot ?? join(dirname(dirname(sessionFile)), "durable"), location.storageId);
 	if (!existsSync(directory) || hasLiveWriter(directory)) return undefined;
 
 	let storage: Storage | undefined;

@@ -603,7 +603,16 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			transcript: linked ? { kind: "linked", conversationId: location?.active } : { kind: "legacy", messages },
 		});
 		try {
-			if (messages.length > 0) sessionManager.markDurableTranscript();
+			// The session index is the only discovery surface `--resume` and the picker have. Write it at session
+			// start, before any message lands: a link written only on the first `message_end` (agent-session) or only
+			// when a resumed session already has messages (below) leaves a fresh session invisible - the user cannot
+			// find a conversation that demonstrably exists in `durable/`. `setDurableLocation` writes the header with
+			// the location and the durable-transcript link in one flush, and appends the link itself if it is missing.
+			sessionManager.setDurableLocation({
+				storageId,
+				active: host.conversation.id,
+				branches: [host.conversation.id],
+			});
 			return host;
 		} catch (error) {
 			await host.close();
