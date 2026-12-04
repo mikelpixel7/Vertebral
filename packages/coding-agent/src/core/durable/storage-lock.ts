@@ -29,7 +29,7 @@ export class DurableStorageLockedError extends Error {
  */
 /** The one sentence a refused open shows, naming the pid that holds the record. */
 export function durableLockedMessage(pid: number): string {
-	return `That session is open in another pi (PID ${pid}). Quit it there, or --resume once it exits.`;
+	return `That session is open in another Vertebral (PID ${pid}). Quit it there, or --resume once it exits.`;
 }
 
 export function describeDurableLockedError(error: unknown): { message: string; pid: number } | undefined {

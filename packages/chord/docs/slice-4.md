@@ -37,7 +37,7 @@ the carry-over (L6, L7) and slices 3a/3b. Builds on `9066b343c`.
 6. **`loading` on a live hold**: a relay whose upstream link dropped tells its downstream holds; 3b's consumer moves
    only `failed -> loading` on it today.
 7. **The pending queue** (fold, leaf index, cap 10,000) per hold member on the provider side, and in Chord's shared
-   watch handle (pi first; carry-over L6).
+   watch handle (Vertebral first; carry-over L6).
 
 ## 4a: races
 

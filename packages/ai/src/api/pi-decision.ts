@@ -21,7 +21,7 @@ import { parsePiUsage } from "./json-request.ts";
  * envelope, matching `pi-messages`.
  */
 
-const LABEL = "Pi Decision";
+const LABEL = "Vertebral Decision";
 
 export interface PiDecisionOptions extends ClassifierOptions {
 	/** Optional session identifier for gateway correlation/analytics. */

@@ -1,6 +1,6 @@
-# Pi Packages
+# Vertebral Packages
 
-Pi packages install and distribute extensions, skills, prompt templates, and themes as one unit. Use a package when a customization should be shared through npm or git, or when several resources belong together.
+Vertebral packages install and distribute extensions, skills, prompt templates, and themes as one unit. Use a package when a customization should be shared through npm or git, or when several resources belong together.
 
 A package is an ordinary directory or npm package. It can expose conventional resource directories, declare explicit paths under the `pi` key in `package.json`, and carry its own runtime dependencies.
 
@@ -79,7 +79,7 @@ The `pi-package` keyword makes an npm package eligible for discovery in the [Pi 
 
 ## Show a changelog
 
-After a package update, Pi can show what changed. On the next fresh launch, Pi reads the package changelog and shows entries newer than the last seen version under "Extension Updates", the same way it shows its own changelog. The first time Pi sees a package, it records the version without showing anything.
+After a package update, Vertebral can show what changed. On the next fresh launch, Vertebral reads the package changelog and shows entries newer than the last seen version under "Extension Updates", the same way it shows its own changelog. The first time Vertebral sees a package, it records the version without showing anything.
 
 This applies to packages that load at least one extension. Packages that only provide skills, prompt templates, or themes do not show a changelog.
 
@@ -99,9 +99,9 @@ Use version headings in the same format as Pi's changelog, such as `## [1.2.0]` 
 
 ## Declare dependencies
 
-Put runtime packages imported by extensions in `dependencies`. Pi installs package dependencies when it installs an npm or git source.
+Put runtime packages imported by extensions in `dependencies`. Vertebral installs package dependencies when it installs an npm or git source.
 
-Pi supplies these packages to extensions and skills:
+Vertebral supplies these packages to extensions and skills:
 
 - `@earendil-works/pi-ai`
 - `@earendil-works/pi-agent-core`
@@ -109,9 +109,9 @@ Pi supplies these packages to extensions and skills:
 - `@earendil-works/pi-tui`
 - `typebox`
 
-Declare the host-provided packages listed above in `peerDependencies` with a `"*"` range and do not bundle them. Pi suppresses automatic peer installation for managed npm packages and git packages installed with npm, pnpm, or Bun. Local packages are not installed or modified, so their dependency tree remains the package author's responsibility.
+Declare the host-provided packages listed above in `peerDependencies` with a `"*"` range and do not bundle them. Vertebral suppresses automatic peer installation for managed npm packages and git packages installed with npm, pnpm, or Bun. Local packages are not installed or modified, so their dependency tree remains the package author's responsibility.
 
-Do not list host-provided packages in `dependencies`. A physical copy can bypass Pi's extension module mapping in compiled ESM and create duplicate classes, registries, and initialization work. Pi reports an extension warning when it detects this manifest configuration. Other Pi packages used as dependencies must be included in the published tarball and referenced through their `node_modules` resource paths.
+Do not list host-provided packages in `dependencies`. A physical copy can bypass Vertebral's extension module mapping in compiled ESM and create duplicate classes, registries, and initialization work. Vertebral reports an extension warning when it detects this manifest configuration. Other Vertebral packages used as dependencies must be included in the published tarball and referenced through their `node_modules` resource paths.
 
 Installed packages load with separate module roots. Do not rely on two packages sharing one dependency instance or one package resolving another package’s undeclared dependency.
 
@@ -148,6 +148,6 @@ Run `pi config` to enable or disable discovered resources and pi's built-in exte
 
 The same package can appear in personal and project settings. A project entry normally replaces the personal entry. With `autoload: false`, the project entry instead acts as a filtering delta over the personal package.
 
-Pi identifies npm packages by package name, git packages by repository URL without the ref, and local packages by resolved absolute path. This prevents the same package from loading twice through equivalent declarations.
+Vertebral identifies npm packages by package name, git packages by repository URL without the ref, and local packages by resolved absolute path. This prevents the same package from loading twice through equivalent declarations.
 
 Use [Extensions](extensions.md), [Skills](skills.md), [Prompt Templates](prompt-templates.md), and [Themes](themes.md) to design each resource before packaging it.

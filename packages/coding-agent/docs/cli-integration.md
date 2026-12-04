@@ -2,7 +2,7 @@
 
 By default, running `pi` opens the interactive terminal interface. When input or output is piped or redirected, Pi uses print mode instead. You can also select print, JSON, or RPC mode explicitly for scripts and applications.
 
-All four modes use the same agent, sessions, resources, and tools. The mode determines how input enters Pi, how output is exposed, and whether the process remains available for more commands.
+All four modes use the same agent, sessions, resources, and tools. The mode determines how input enters Vertebral, how output is exposed, and whether the process remains available for more commands.
 
 The SDK is not a CLI mode. It embeds the agent directly in a Node.js or Bun process. See the [SDK](sdk.md) when direct TypeScript access is preferable to a process boundary.
 
@@ -10,7 +10,7 @@ The SDK is not a CLI mode. It embeds the agent directly in a Node.js or Bun proc
 
 | Mode | Interface | Lifetime | Use it when |
 |---|---|---|---|
-| Interactive | Terminal UI | Until the user exits | A person is working with Pi directly |
+| Interactive | Terminal UI | Until the user exits | A person is working with Vertebral directly |
 | Print | Final text on stdout | One invocation | A script needs the final assistant response |
 | JSON | JSONL events on stdout | One invocation | A process needs structured progress from a run |
 | RPC | JSONL commands, responses, and events | Long-lived | A process needs bidirectional control |
@@ -43,7 +43,7 @@ This is structured event output, not a single JSON result or a constraint on the
 
 All prompts are supplied when the process starts. The process streams events for that run and then exits; it does not accept later commands.
 
-A failed or aborted assistant response appears in the event stream but does not by itself produce a nonzero exit status. Inspect the events when success or failure matters. Pi still exits nonzero if the invocation throws an error.
+A failed or aborted assistant response appears in the event stream but does not by itself produce a nonzero exit status. Inspect the events when success or failure matters. Vertebral still exits nonzero if the invocation throws an error.
 
 Streaming `message_update` records contain deltas rather than a growing message snapshot. Assemble live output from the delta events, then replace it with the authoritative message from `message_end`.
 
@@ -51,9 +51,9 @@ Streaming `message_update` records contain deltas rather than a growing message 
 
 Stdout is reserved for JSONL. Diagnostics and application logging are written to stderr. See [JSON Event Stream](json.md) for framing, event shapes, and reconstruction rules.
 
-## Control Pi with RPC
+## Control Vertebral with RPC
 
-RPC mode keeps Pi running while another process sends commands and receives responses and events:
+RPC mode keeps Vertebral running while another process sends commands and receives responses and events:
 
 ```bash
 pi --mode rpc --no-session
@@ -75,11 +75,11 @@ The [RPC client example](../examples/rpc-client.ts) sends one prompt, streams te
 
 `RpcClient.promptAndWait()` installs its event listener before sending the prompt, avoiding a race with fast completions. For separate operations, subscribe before calling `prompt()` and call `waitForIdle()` only while a run is active.
 
-The client requires a path to a runnable Pi CLI. The repository example points at `dist/cli.js`, so the package must be built before that example runs from a checkout.
+The client requires a path to a runnable Vertebral CLI. The repository example points at `dist/cli.js`, so the package must be built before that example runs from a checkout.
 
 If you are building a client without `RpcClient`, start with [RPC Protocol](rpc.md), then use [RPC Commands](rpc-commands.md) and [JSON Event Stream](json.md) as the wire references.
 
-## Fork and rebrand Pi
+## Fork and rebrand Vertebral
 
 A source fork can change the CLI name and configuration directory through `package.json`:
 

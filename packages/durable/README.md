@@ -1037,9 +1037,9 @@ SQLite storage can namespace its tables and indexes when sharing a database: pas
 need no support. A prefix must be a SQLite identifier and cannot begin with `sqlite_`; a host may reserve more, such
 as `_cf_` in Durable Objects. Changing the prefix does not migrate existing data.
 
-Multiple Pi storages opened through the Cloudflare adapter with the same storage object automatically share an
-operation queue. To share the database with host tables, create an adapter and use it for both Pi and all host queries;
-direct storage calls bypass the queue and may be rolled back with a Pi transaction:
+Multiple Vertebral storages opened through the Cloudflare adapter with the same storage object automatically share an
+operation queue. To share the database with host tables, create an adapter and use it for both Vertebral and all host queries;
+direct storage calls bypass the queue and may be rolled back with a Vertebral transaction:
 
 ```typescript
 const database = new DurableObjectSqliteDatabase(ctx.storage);

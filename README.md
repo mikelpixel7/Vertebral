@@ -10,15 +10,15 @@
 
 > New issues and PRs from new contributors are auto-closed by default. Maintainers review auto-closed issues daily. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-# Pi
+# Vertebral
 
-Pi is a minimal, extensible agent harness that you can make your own.
+Vertebral is a minimal, extensible agent harness that you can make your own.
 
-Adapt Pi to your workflows, not the other way around. Customize Pi with [extensions](packages/coding-agent/docs/extensions.md), [skills](packages/coding-agent/docs/skills.md), [prompt templates](packages/coding-agent/docs/prompt-templates.md), and [themes](packages/coding-agent/docs/themes.md). Bundle them as [Pi packages](packages/coding-agent/docs/packages.md) and share via npm or git.
+Adapt Vertebral to your workflows, not the other way around. Customize Vertebral with [extensions](packages/coding-agent/docs/extensions.md), [skills](packages/coding-agent/docs/skills.md), [prompt templates](packages/coding-agent/docs/prompt-templates.md), and [themes](packages/coding-agent/docs/themes.md). Bundle them as [Vertebral packages](packages/coding-agent/docs/packages.md) and share via npm or git.
 
-Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way.
+Vertebral ships with powerful defaults but skips features like sub-agents and plan mode. Ask Vertebral to build what you want, or install a package that does it your way.
 
-Use Pi [interactively](packages/coding-agent/docs/usage.md), automate it in [print or JSON mode](packages/coding-agent/docs/cli.md), control it over [RPC](packages/coding-agent/docs/rpc.md), or build apps with the [Pi TypeScript SDK](packages/coding-agent/docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
+Use Vertebral [interactively](packages/coding-agent/docs/usage.md), automate it in [print or JSON mode](packages/coding-agent/docs/cli.md), control it over [RPC](packages/coding-agent/docs/rpc.md), or build apps with the [Vertebral TypeScript SDK](packages/coding-agent/docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
 
 ## Getting started
 
@@ -40,16 +40,16 @@ The installer pins all dependencies and updates Pi with `pi update`. Alternative
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 ```
 
-Pi requires Node.js 22.19 or newer. The macOS, Linux, and Windows installers can install it if needed. Pi does not require dependency lifecycle scripts for a normal npm installation.
+Vertebral requires Node.js 22.19 or newer. The macOS, Linux, and Windows installers can install it if needed. Vertebral does not require dependency lifecycle scripts for a normal npm installation.
 
-Start Pi in the directory where you want it to work:
+Start Vertebral in the directory where you want it to work:
 
 ```bash
 cd /path/to/project
 pi
 ```
 
-For a built-in AI provider, run `/login` inside Pi to connect a subscription or API key. Then give Pi a task.
+For a built-in AI provider, run `/login` inside Vertebral to connect a subscription or API key. Then give Vertebral a task.
 
 See the [documentation](https://pi.dev/docs/latest) for full setup and usage instructions, or [visit pi.dev](https://pi.dev) for demos.
 
@@ -71,7 +71,7 @@ npm run update:model-catalog-pin
 
 ## Packages
 
-This monorepo contains the Pi CLI and its supporting libraries.
+This monorepo contains the Vertebral CLI and its supporting libraries.
 
 | Package | Description |
 |---------|-------------|
@@ -87,9 +87,9 @@ For Slack/chat automation and workflows see [earendil-works/pi-chat](https://git
 
 ## Permissions & Containerization
 
-Pi does not include a built-in permission system for restricting filesystem, process, network, or credential access. By default, it runs with the permissions of the user and process that launched it.
+Vertebral does not include a built-in permission system for restricting filesystem, process, network, or credential access. By default, it runs with the permissions of the user and process that launched it.
 
-If you need stronger boundaries, containerize or sandbox Pi. See [packages/coding-agent/docs/containerization.md](packages/coding-agent/docs/containerization.md) for three patterns:
+If you need stronger boundaries, containerize or sandbox Vertebral. See [packages/coding-agent/docs/containerization.md](packages/coding-agent/docs/containerization.md) for three patterns:
 
 - **Gondolin extension**: keep `pi` and provider auth on the host while routing built-in tools and `!` commands into a local Linux micro-VM.
 - **Plain Docker**: run the whole `pi` process in a local container for simple isolation.
@@ -122,7 +122,7 @@ This refreshes model data before building `pi-ai`. To avoid network access when
 model data is already hydrated, pass `--offline-model-data`.
 
 Then configure an external project to consume one package and resolve all of
-its Pi dependencies from the same artifact set. npm is the default:
+its Vertebral dependencies from the same artifact set. npm is the default:
 
 ```bash
 node scripts/use-local-packages.mjs \
@@ -150,7 +150,7 @@ Repeat `--package` for each direct dependency. The command updates the
 consumer's `package.json` with content-addressed local `file:` references. It
 writes transitive overrides to `package.json` for npm or `pnpm-workspace.yaml`
 for pnpm. Keep the artifact directory available while installing or updating
-the consumer. Re-run both commands after changing Pi source.
+the consumer. Re-run both commands after changing Vertebral source.
 
 ## Building standalone binaries from release source
 
@@ -181,7 +181,7 @@ We treat npm dependency changes as reviewed code changes.
 
 ## Share your OSS coding agent sessions
 
-If you use Pi or other coding agents for open source work, please share your sessions.
+If you use Vertebral or other coding agents for open source work, please share your sessions.
 
 Public OSS session data helps improve coding agents with real-world tasks, tool use, failures, and fixes instead of toy benchmarks.
 

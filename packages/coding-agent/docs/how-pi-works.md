@@ -1,22 +1,22 @@
-# How Pi Works
+# How Vertebral Works
 
-Pi coordinates model requests, tool execution, context assembly, and session storage. A session is Pi's record of a conversation, including messages, tool calls and results, model changes, compactions, and other events.
+Vertebral coordinates model requests, tool execution, context assembly, and session storage. A session is Vertebral's record of a conversation, including messages, tool calls and results, model changes, compactions, and other events.
 
 Messages and events in a session form a tree. Each path through that tree is a branch. The branch ending at the current entry is the active branch and supplies the history for the next model request.
 
 ## Agent loop
 
-A submitted message is added to the active branch. Pi builds a model request from the system prompt, active branch, available tools, and model settings, then sends it through the selected provider.
+A submitted message is added to the active branch. Vertebral builds a model request from the system prompt, active branch, available tools, and model settings, then sends it through the selected provider.
 
-The provider streams an assistant response, which can contain text and tool calls. Pi records the response, executes each tool call, and records the results. That completes one turn. If tool results or queued messages require another model request, Pi starts another turn. Otherwise, the run ends.
+The provider streams an assistant response, which can contain text and tool calls. Vertebral records the response, executes each tool call, and records the results. That completes one turn. If tool results or queued messages require another model request, Vertebral starts another turn. Otherwise, the run ends.
 
 Steering messages enter after the current assistant turn. Follow-up messages enter after the agent has finished its pending work. Aborting stops the current run and returns queued messages to the editor.
 
 ## Context
 
-The active branch supplies conversation history. Pi converts its session entries into model-compatible user, assistant, and tool-result messages.
+The active branch supplies conversation history. Vertebral converts its session entries into model-compatible user, assistant, and tool-result messages.
 
-Pi builds the system prompt from its base instructions and discovered context files. The request also carries tool definitions and skill descriptions.
+Vertebral builds the system prompt from its base instructions and discovered context files. The request also carries tool definitions and skill descriptions.
 
 Full skill instructions are loaded on demand. Extensions can add instructions or transform context.
 
@@ -40,10 +40,10 @@ All interfaces use the same agent and session mechanisms.
 
 ## Extensions and resources
 
-Extensions are TypeScript modules loaded into the Pi process. Their factory functions register tools, commands, shortcuts, providers, event handlers, renderers, and terminal UI.
+Extensions are TypeScript modules loaded into the Vertebral process. Their factory functions register tools, commands, shortcuts, providers, event handlers, renderers, and terminal UI.
 
-Skills provide on-demand instructions and supporting files. Prompt templates provide reusable message text. Themes provide terminal colors. Pi packages distribute these resources through npm or git.
+Skills provide on-demand instructions and supporting files. Prompt templates provide reusable message text. Themes provide terminal colors. Vertebral packages distribute these resources through npm or git.
 
 ## Trust and permissions
 
-Pi resolves project trust before loading project settings and resources. After the trust decision and project-resource loading, Pi loads context files. Enabled tools use the operating-system permissions of the Pi process. Extensions execute inside that process.
+Vertebral resolves project trust before loading project settings and resources. After the trust decision and project-resource loading, Vertebral loads context files. Enabled tools use the operating-system permissions of the Vertebral process. Extensions execute inside that process.
