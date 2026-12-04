@@ -3,6 +3,7 @@ import { basename, join, parse } from "node:path";
 import { pathsEqual, resolvePath } from "../utils/paths.ts";
 import type { AgentSession } from "./agent-session.ts";
 import type { AgentSessionRuntimeDiagnostic, AgentSessionServices } from "./agent-session-services.ts";
+import { assertDurableSessionUnlocked } from "./durable/resume-reader.ts";
 import type {
 	ProjectTrustContext,
 	ReplacedSessionContext,
@@ -229,6 +230,9 @@ export class AgentSessionRuntime {
 		const previousSessionFile = this.session.sessionFile;
 		const sessionManager = SessionManager.open(sessionPath, undefined, options?.cwdOverride);
 		assertSessionCwdExists(sessionManager, this.cwd);
+		// Refuse before the running session is torn down: a record another pi is writing cannot be opened, and the
+		// refusal must leave this session alive so the picker can return to the list.
+		assertDurableSessionUnlocked(sessionManager, join(this.services.agentDir, "durable"));
 		await this.teardownCurrent("resume", sessionManager.getSessionFile());
 		this.apply(
 			await this.createRuntime({

@@ -257,6 +257,8 @@ export interface SessionInfo {
 	messageCount: number;
 	firstMessage: string;
 	allMessagesText: string;
+	/** A live writer holds this session's durable record; the row stays listed but cannot be opened until it exits. */
+	inUse?: { pid: number };
 }
 
 export type ReadonlySessionManager = Pick<
@@ -832,6 +834,7 @@ async function buildSessionInfo(
 		let name: string | undefined;
 		let lastActivityTime: number | undefined;
 		let durableTranscriptLinked = false;
+		let inUse: { pid: number } | undefined;
 
 		// No signal for the stream: leaving the loop early stops readline from listening for the stream's
 		// errors, so a later abort would destroy it with an 'error' no listener handles (#11956). The loop
@@ -892,12 +895,16 @@ async function buildSessionInfo(
 		if (!header) return null;
 
 		if (header.durableLocation && durableTranscriptLinked) {
-			const durableInfo = await readDurableResumeInfo(
+			const durable = await readDurableResumeInfo(
 				filePath,
 				header.durableLocation,
 				signal,
 				join(getDefaultAgentDir(), "durable"),
 			);
+			// A record held by a live writer is still read (read-only, without its lock) so the row keeps its preview and
+			// count; only `unreadable` leaves the index's own numbers in place.
+			if (durable.status === "locked") inUse = { pid: durable.pid };
+			const durableInfo = durable.status === "unreadable" ? undefined : durable.info;
 			if (durableInfo) {
 				messageCount = durableInfo.messageCount;
 				firstMessage = durableInfo.firstMessage === "(no messages)" ? "" : durableInfo.firstMessage;
@@ -928,6 +935,7 @@ async function buildSessionInfo(
 			messageCount,
 			firstMessage: firstMessage || "(no messages)",
 			allMessagesText: allMessages.join(" "),
+			inUse,
 		};
 	} catch {
 		signal?.throwIfAborted();

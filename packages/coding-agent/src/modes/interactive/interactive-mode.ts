@@ -81,6 +81,7 @@ import {
 import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/cache-warmer.ts";
 import { findExtensionStackMatches, recordCrash, takeUnnotifiedCrash } from "../../core/crash-log.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../core/defaults.ts";
+import { describeDurableLockedError } from "../../core/durable/storage-lock.ts";
 import type {
 	AutocompleteProviderFactory,
 	EditorFactory,
@@ -2217,7 +2218,9 @@ export class InteractiveMode {
 					return { cancelled: false };
 				},
 				switchSession: async (sessionPath, options) => {
-					return this.handleResumeSession(sessionPath, options);
+					const result = await this.handleResumeSession(sessionPath, options);
+					if (result.locked) this.showStatus(result.locked.message);
+					return { cancelled: result.cancelled };
 				},
 				reload: async () => {
 					await this.handleReloadCommand();
@@ -6015,7 +6018,7 @@ export class InteractiveMode {
 		});
 	}
 
-	private showSessionSelector(): void {
+	private showSessionSelector(statusMessage?: string): void {
 		this.showSelector((done) => {
 			const selector = new SessionSelectorComponent(
 				(onProgress, signal) =>
@@ -6031,7 +6034,9 @@ export class InteractiveMode {
 						: SessionManager.listAll(this.sessionManager.getSessionDir(), onProgress, signal),
 				async (sessionPath) => {
 					done();
-					await this.handleResumeSession(sessionPath);
+					const result = await this.handleResumeSession(sessionPath);
+					// A record another pi is writing is refused, not crashed: the picker comes back with the reason.
+					if (result.locked) this.showSessionSelector(result.locked.message);
 				},
 				() => {
 					done();
@@ -6050,6 +6055,7 @@ export class InteractiveMode {
 					},
 					showRenameHint: true,
 					keybindings: this.keybindings,
+					initialStatusMessage: statusMessage,
 				},
 
 				this.sessionManager.getSessionFile(),
@@ -6061,7 +6067,7 @@ export class InteractiveMode {
 	private async handleResumeSession(
 		sessionPath: string,
 		options?: Parameters<ExtensionCommandContext["switchSession"]>[1],
-	): Promise<{ cancelled: boolean }> {
+	): Promise<{ cancelled: boolean; locked?: { message: string; pid: number } }> {
 		this.clearStatusIndicator();
 		try {
 			const result = await this.runtimeHost.switchSession(sessionPath, {
@@ -6092,6 +6098,9 @@ export class InteractiveMode {
 						return { cancelled: true };
 				}
 			}
+			const locked = describeDurableLockedError(error);
+			// A locked record is a refusal, not a crash: no fatal banner, no exit, and the session in use stays intact.
+			if (locked) return { cancelled: true, locked };
 			return this.handleFatalRuntimeError("Failed to resume session", error);
 		}
 	}

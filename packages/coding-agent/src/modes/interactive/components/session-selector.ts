@@ -474,6 +474,8 @@ class SessionList implements Component, Focusable {
 			const hasName = !!session.name;
 			const displayText = session.name ?? session.firstMessage;
 			const normalizedMessage = displayText.replace(/[\x00-\x1f\x7f]/g, " ").trim();
+			// A record held by a live writer stays listed and says who holds it, before the preview it still reads.
+			const inUseMarker = session.inUse ? `[in use · PID ${session.inUse.pid}] ` : "";
 
 			// Right side: message count and age
 			const age = formatSessionDate(session.modified);
@@ -492,7 +494,7 @@ class SessionList implements Component, Focusable {
 			// Calculate available width for message
 			const prefixWidth = visibleWidth(prefix);
 			const rightWidth = visibleWidth(rightPart) + 2; // +2 for spacing
-			const availableForMsg = width - 2 - prefixWidth - rightWidth; // -2 for cursor
+			const availableForMsg = width - 2 - prefixWidth - rightWidth - visibleWidth(inUseMarker); // -2 for cursor
 
 			const truncatedMsg = truncateToWidth(normalizedMessage, Math.max(10, availableForMsg), "…");
 
@@ -511,7 +513,7 @@ class SessionList implements Component, Focusable {
 			}
 
 			// Build line
-			const leftPart = cursor + theme.fg("dim", prefix) + styledMsg;
+			const leftPart = cursor + theme.fg("dim", prefix) + inUseMarker + styledMsg;
 			const leftWidth = visibleWidth(leftPart);
 			const spacing = Math.max(1, width - leftWidth - visibleWidth(rightPart));
 			const styledRight = theme.fg(isConfirmingDelete ? "error" : "dim", rightPart);
@@ -789,6 +791,8 @@ export class SessionSelectorComponent extends Container implements Focusable {
 			renameSession?: (sessionPath: string, currentName: string | undefined) => Promise<void>;
 			showRenameHint?: boolean;
 			keybindings?: KeybindingsManager;
+			/** Shown once the list opens, for a picker reopened after a refused selection. */
+			initialStatusMessage?: string;
 		},
 		currentSessionFilePath?: string,
 	) {
@@ -802,6 +806,9 @@ export class SessionSelectorComponent extends Container implements Focusable {
 		this.renameSession = renameSession;
 		this.canRename = !!renameSession;
 		this.header.setShowRenameHint(options?.showRenameHint ?? this.canRename);
+		if (options?.initialStatusMessage) {
+			this.header.setStatusMessage({ type: "error", message: options.initialStatusMessage }, 6000);
+		}
 
 		// Create session list (starts empty, will be populated after load)
 		this.sessionList = new SessionList(

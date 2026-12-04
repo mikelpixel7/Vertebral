@@ -7,12 +7,32 @@ import { join, resolve } from "node:path";
 import { isProcessAlive } from "./process-liveness.ts";
 
 export class DurableStorageLockedError extends Error {
+	readonly directory: string;
+	readonly pid: number;
+	readonly claim: string;
+
 	constructor(directory: string, pid: number, claim: string) {
 		super(
 			`Durable storage is locked: ${directory} (PID ${pid}). If the owner is confirmed dead, remove claim ${claim}`,
 		);
 		this.name = "DurableStorageLockedError";
+		this.directory = directory;
+		this.pid = pid;
+		this.claim = claim;
 	}
+}
+
+/**
+ * The one user-facing line for a record held by another running pi, or undefined for every other failure.
+ *
+ * Callers decide the exit: the CLI writes the line and exits 2, the interactive picker returns to the list.
+ */
+export function describeDurableLockedError(error: unknown): { message: string; pid: number } | undefined {
+	if (!(error instanceof DurableStorageLockedError)) return undefined;
+	return {
+		message: `That session is open in another pi (PID ${error.pid}). Quit it there, or --resume once it exits.`,
+		pid: error.pid,
+	};
 }
 
 /** Hold the directory's writer claim until storage has closed. No age timeout can evict a live writer. */
