@@ -27,10 +27,15 @@ export class DurableStorageLockedError extends Error {
  *
  * Callers decide the exit: the CLI writes the line and exits 2, the interactive picker returns to the list.
  */
+/** The one sentence a refused open shows, naming the pid that holds the record. */
+export function durableLockedMessage(pid: number): string {
+	return `That session is open in another pi (PID ${pid}). Quit it there, or --resume once it exits.`;
+}
+
 export function describeDurableLockedError(error: unknown): { message: string; pid: number } | undefined {
 	if (!(error instanceof DurableStorageLockedError)) return undefined;
 	return {
-		message: `That session is open in another pi (PID ${error.pid}). Quit it there, or --resume once it exits.`,
+		message: durableLockedMessage(error.pid),
 		pid: error.pid,
 	};
 }

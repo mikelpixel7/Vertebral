@@ -85,3 +85,34 @@ describe("a durable session whose writer claim is stale", () => {
 		expect(row).toContain(LIVE_WRITER_PROMPT);
 	});
 });
+
+describe("selecting a session another pi is writing", () => {
+	it("refuses in the picker with one line and leaves the list open", async () => {
+		finished = await createFinishedDurableSession();
+		dropWriterClaim(finished.recordDirectory, process.pid);
+		const info = await loadSessionInfo(finished);
+		expect(info.inUse).toEqual({ pid: process.pid });
+
+		const selected: string[] = [];
+		const keybindings = new KeybindingsManager();
+		const selector = new SessionSelectorComponent(
+			async () => [info],
+			async () => [],
+			(path) => selected.push(path),
+			() => {},
+			() => {},
+			() => {},
+			{ keybindings },
+		);
+		await new Promise<void>((resolve) => setImmediate(resolve));
+
+		selector.getSessionList().handleInput("\r");
+
+		expect(selected).toEqual([]);
+		const screen = stripAnsi(selector.render(200).join("\n"));
+		expect(screen).toContain(
+			`That session is open in another pi (PID ${process.pid}). Quit it there, or --resume once it exits.`,
+		);
+		expect(screen).toContain("[in use · PID");
+	});
+});

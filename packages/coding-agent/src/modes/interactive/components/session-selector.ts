@@ -14,6 +14,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { KeybindingsManager } from "../../../core/keybindings.ts";
 import type { SessionInfo, SessionListProgress } from "../../../core/session-manager.ts";
+import { durableLockedMessage } from "../../../core/durable/storage-lock.ts";
 import { canonicalizePath, getPathComparisonKey, shortenHomePath } from "../../../utils/paths.ts";
 import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
@@ -289,7 +290,7 @@ class SessionList implements Component, Focusable {
 	private showPath = false;
 	private confirmingDeletePath: string | null = null;
 	private currentSessionPathKey?: string;
-	public onSelect?: (sessionPath: string) => void;
+	public onSelect?: (sessionPath: string, session?: SessionInfo) => void;
 	public onCancel?: () => void;
 	public onExit: () => void = () => {};
 	public onToggleScope?: () => void;
@@ -335,7 +336,7 @@ class SessionList implements Component, Focusable {
 			if (this.filteredSessions[this.selectedIndex]) {
 				const selected = this.filteredSessions[this.selectedIndex];
 				if (this.onSelect) {
-					this.onSelect(selected.session.path);
+					this.onSelect(selected.session.path, selected.session);
 				}
 			}
 		};
@@ -637,7 +638,7 @@ class SessionList implements Component, Focusable {
 		else if (kb.matches(keyData, "tui.select.confirm")) {
 			const selected = this.filteredSessions[this.selectedIndex];
 			if (selected && this.onSelect) {
-				this.onSelect(selected.session.path);
+				this.onSelect(selected.session.path, selected.session);
 			}
 		}
 		// Escape - cancel
@@ -828,7 +829,14 @@ export class SessionSelectorComponent extends Container implements Focusable {
 
 		// Ensure header status timeouts are cleared when leaving the selector
 		const clearStatusMessage = () => this.header.setStatusMessage(null);
-		this.sessionList.onSelect = (sessionPath) => {
+		this.sessionList.onSelect = (sessionPath, session) => {
+			// A record another pi is writing cannot be opened, and the picker is where that is answered: the row stays,
+			// the reason is shown, and the list stays open. Refusing here also keeps both pickers (startup `--resume` and
+			// the in-session list) from reaching the opener at all, so nothing is torn down and nothing crashes.
+			if (session?.inUse !== undefined) {
+				this.header.setStatusMessage({ type: "error", message: durableLockedMessage(session.inUse.pid) }, 6000);
+				return;
+			}
 			clearStatusMessage();
 			this.cancelLoads();
 			onSelect(sessionPath);

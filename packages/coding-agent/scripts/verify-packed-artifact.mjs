@@ -17,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,33 @@ function run(command, args, options = {}) {
 function fail(message) {
 	console.error(`FAIL ${message}`);
 	process.exit(1);
+}
+
+function newestMtime(directory) {
+	let newest = 0;
+	for (const entry of readdirSync(directory, { withFileTypes: true })) {
+		const path = join(directory, entry.name);
+		newest = Math.max(newest, entry.isDirectory() ? newestMtime(path) : statSync(path).mtimeMs);
+	}
+	return newest;
+}
+
+// 0. Build. `dist/` is gitignored, so packing without a build ships whatever the last build left behind: an artifact
+// that installs, starts and answers, and is not the code under review. Build from the repo root, then refuse to pack a
+// bundle older than the sources it claims to contain - a silent no-op build must fail the gate, not pass it.
+run("npm", ["run", "build:offline"], {
+	cwd: resolve(packageDir, "..", ".."),
+	shell: true,
+	stdio: ["ignore", "inherit", "inherit"],
+});
+const bundleDir = join(packageDir, "dist");
+if (!statSync(bundleDir).isDirectory()) fail(`build produced no ${bundleDir}`);
+const newestSource = newestMtime(join(packageDir, "src"));
+const newestBundle = newestMtime(bundleDir);
+if (newestBundle < newestSource) {
+	fail(
+		`dist/ is older than src/ (bundle ${new Date(newestBundle).toISOString()} < source ${new Date(newestSource).toISOString()}): packing would ship stale code`,
+	);
 }
 
 // 1. Pack. The tarball is the artifact; nothing else is installed below.
