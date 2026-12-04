@@ -1,15 +1,18 @@
 // The refusal for a record another pi holds is mapped in one place and raised before a session switch tears anything
 // down, so the interactive picker can return to its list and `--session` can exit 2 with one line.
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertDurableSessionUnlocked } from "../src/core/durable/resume-reader.ts";
-import { DurableStorageLockedError, describeDurableLockedError } from "../src/core/durable/storage-lock.ts";
+import { DurableStorageLockedError, describeDurableLockedError, lockDurableStorage } from "../src/core/durable/storage-lock.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import {
 	createFinishedDurableSession,
 	dropWriterClaim,
+	startForeignLiveProcess,
 	type FinishedDurableSession,
 	removeFinishedDurableSession,
 } from "./utilities/durable-live-writer.ts";
@@ -18,10 +21,13 @@ const LOCKED_MESSAGE = (pid: number) =>
 	`That session is open in another pi (PID ${pid}). Quit it there, or --resume once it exits.`;
 
 let finished: FinishedDurableSession | undefined;
+let foreign: { pid: number; stop: () => void } | undefined;
 
 afterEach(() => {
 	if (finished) removeFinishedDurableSession(finished);
 	finished = undefined;
+	foreign?.stop();
+	foreign = undefined;
 });
 
 describe("describeDurableLockedError", () => {
@@ -70,7 +76,8 @@ describe("the interactive resume path", () => {
 describe("assertDurableSessionUnlocked", () => {
 	it("refuses a record a live writer holds, before a switch can tear the running session down", async () => {
 		finished = await createFinishedDurableSession();
-		dropWriterClaim(finished.recordDirectory, process.pid);
+		foreign = await startForeignLiveProcess();
+		dropWriterClaim(finished.recordDirectory, foreign.pid);
 
 		const manager = SessionManager.open(finished.sessionFile, finished.sessionsDir, finished.cwd);
 		let thrown: unknown;
@@ -81,7 +88,16 @@ describe("assertDurableSessionUnlocked", () => {
 		}
 
 		expect(thrown).toBeInstanceOf(DurableStorageLockedError);
-		expect(describeDurableLockedError(thrown)?.message).toBe(LOCKED_MESSAGE(process.pid));
+		expect(describeDurableLockedError(thrown)?.message).toBe(LOCKED_MESSAGE(foreign.pid));
+	});
+
+	it("allows a record whose claim this process holds, so a clone is not locked out of its own record", async () => {
+		const session = await createFinishedDurableSession();
+		finished = session;
+		dropWriterClaim(session.recordDirectory, process.pid);
+
+		const manager = SessionManager.open(session.sessionFile, session.sessionsDir, session.cwd);
+		expect(() => assertDurableSessionUnlocked(manager, join(session.cwd, "durable"))).not.toThrow();
 	});
 
 	it("allows a record whose claim is stale", async () => {
@@ -99,5 +115,21 @@ describe("assertDurableSessionUnlocked", () => {
 
 		const manager = SessionManager.open(session.sessionFile, session.sessionsDir, session.cwd);
 		expect(() => assertDurableSessionUnlocked(manager, join(session.cwd, "durable"))).not.toThrow();
+	});
+});
+
+describe("locking a record this process already holds", () => {
+	it("does not lock the process out of its own record", async () => {
+		// An RPC session clone takes a second claim over the same record from the same process. A live owner is never a
+		// stranger to itself: the second acquisition must succeed, and each release must stand on its own.
+		const directory = mkdtempSync(join(tmpdir(), "pi-lock-self-"));
+		const releaseFirst = await lockDurableStorage(directory);
+		try {
+			const releaseSecond = await lockDurableStorage(directory);
+			await releaseSecond();
+		} finally {
+			await releaseFirst();
+			rmSync(directory, { recursive: true, force: true });
+		}
 	});
 });

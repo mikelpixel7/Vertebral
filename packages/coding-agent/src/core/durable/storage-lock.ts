@@ -55,6 +55,10 @@ export async function lockDurableStorage(storageDirectory: string): Promise<() =
 			const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
 			if (!match) continue;
 			const pid = Number(match[1]);
+			// A claim this process already holds - an earlier session, an RPC clone over the same record, a second storage
+			// handle - is never a stranger: this process cannot be locked out of its own storage. Comparing the claim name
+			// alone is not enough, because each acquisition mints a new uuid.
+			if (pid === process.pid) continue;
 			if (!isProcessAlive(pid)) {
 				// A dead writer's claim must not block the next opener, and must not survive: left in place it also hides
 				// the finished session from the resume picker. Reclaim it the way a lock is reclaimed, by name, so a

@@ -1,5 +1,6 @@
 // Shared setup for tests about a durable record another process holds: a real on-disk session plus writer claims.
 
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,4 +91,22 @@ export function dropWriterClaim(recordDirectory: string, pid: number): void {
 export async function loadSessionInfo(session: FinishedDurableSession): Promise<SessionInfo> {
 	const sessions = await SessionManager.list(session.cwd, session.sessionsDir);
 	return sessions.find(({ path }) => path === session.sessionFile)!;
+}
+
+/**
+ * A live process that is not this one, so a claim reads as another pi rather than as this process's own claim.
+ * A claim this process holds is deliberately ignored by the reader and by the lock: a clone or a second handle over
+ * the same record must never lock the owner out of its own storage.
+ */
+export async function startForeignLiveProcess(): Promise<{ pid: number; stop: () => void }> {
+	const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000);"], { stdio: "ignore" });
+	const pid = child.pid;
+	if (pid === undefined) throw new Error("failed to start a foreign process");
+	await new Promise<void>((resolve) => child.once("spawn", () => resolve()));
+	return {
+		pid,
+		stop: () => {
+			child.kill("SIGKILL");
+		},
+	};
 }

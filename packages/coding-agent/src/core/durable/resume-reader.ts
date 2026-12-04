@@ -91,6 +91,9 @@ export function findLiveDurableWriter(recordDirectory: string): LiveWriter | und
 		const match = /^([1-9]\d*)-[a-f0-9-]{36}$/.exec(name);
 		if (!match) continue;
 		const pid = Number(match[1]);
+		// A claim this process holds is not another pi: a clone, a second handle or an earlier session over the same
+		// record must neither be marked in use nor refuse the open that this process is already entitled to.
+		if (pid === process.pid) continue;
 		if (!isProcessAlive(pid)) continue;
 		return { pid, claim: join(claims, name) };
 	}

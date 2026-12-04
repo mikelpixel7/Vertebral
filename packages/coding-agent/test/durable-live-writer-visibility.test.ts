@@ -11,6 +11,7 @@ import { stripAnsi } from "../src/utils/ansi.ts";
 import {
 	createFinishedDurableSession,
 	dropWriterClaim,
+	startForeignLiveProcess,
 	type FinishedDurableSession,
 	LIVE_WRITER_PROMPT,
 	loadSessionInfo,
@@ -18,10 +19,13 @@ import {
 } from "./utilities/durable-live-writer.ts";
 
 let finished: FinishedDurableSession | undefined;
+let foreign: { pid: number; stop: () => void } | undefined;
 
 afterEach(() => {
 	if (finished) removeFinishedDurableSession(finished);
 	finished = undefined;
+	foreign?.stop();
+	foreign = undefined;
 });
 
 beforeAll(() => {
@@ -49,21 +53,37 @@ async function renderSelectorRow(info: SessionInfo): Promise<string> {
 describe("a durable session with a live writer", () => {
 	it("stays listed with an in-use marker, the record's preview and count", async () => {
 		finished = await createFinishedDurableSession();
-		// This process is alive, so the liveness test reads the claim as a live writer.
-		dropWriterClaim(finished.recordDirectory, process.pid);
+		// A different process that is alive: a claim from another pi, not this process's own.
+		foreign = await startForeignLiveProcess();
+		dropWriterClaim(finished.recordDirectory, foreign.pid);
 
 		const info = await loadSessionInfo(finished);
 		expect(info).toBeDefined();
 
-		expect(info.inUse).toEqual({ pid: process.pid });
+		expect(info.inUse).toEqual({ pid: foreign.pid });
 		expect(info.messageCount).toBe(finished.messageCount);
 		expect(info.firstMessage).toBe(LIVE_WRITER_PROMPT);
 		expect(info.firstMessage).not.toBe("(no messages)");
 		expect(info.allMessagesText).toContain("LIVE_WRITER_MARKER_4d2b");
 
 		const row = await renderSelectorRow(info);
-		expect(row).toContain(`[in use · PID ${process.pid}]`);
+		expect(row).toContain(`[in use · PID ${foreign.pid}]`);
 		expect(row).toContain(`${finished.messageCount} `);
+	});
+
+	it("leaves a claim this process holds alone, so a clone is not locked out of its own record", async () => {
+		finished = await createFinishedDurableSession();
+		// An RPC session clone opens a second session over the same record inside this process: the earlier claim has
+		// this process's pid, and a live owner is never a stranger.
+		dropWriterClaim(finished.recordDirectory, process.pid);
+
+		const info = await loadSessionInfo(finished);
+		expect(info.inUse).toBeUndefined();
+		expect(info.messageCount).toBe(finished.messageCount);
+		expect(info.firstMessage).toBe(LIVE_WRITER_PROMPT);
+
+		const row = await renderSelectorRow(info);
+		expect(row).not.toContain("[in use · PID");
 	});
 });
 
@@ -89,9 +109,10 @@ describe("a durable session whose writer claim is stale", () => {
 describe("selecting a session another pi is writing", () => {
 	it("refuses in the picker with one line and leaves the list open", async () => {
 		finished = await createFinishedDurableSession();
-		dropWriterClaim(finished.recordDirectory, process.pid);
+		foreign = await startForeignLiveProcess();
+		dropWriterClaim(finished.recordDirectory, foreign.pid);
 		const info = await loadSessionInfo(finished);
-		expect(info.inUse).toEqual({ pid: process.pid });
+		expect(info.inUse).toEqual({ pid: foreign.pid });
 
 		const selected: string[] = [];
 		const keybindings = new KeybindingsManager();
@@ -111,7 +132,7 @@ describe("selecting a session another pi is writing", () => {
 		expect(selected).toEqual([]);
 		const screen = stripAnsi(selector.render(200).join("\n"));
 		expect(screen).toContain(
-			`That session is open in another pi (PID ${process.pid}). Quit it there, or --resume once it exits.`,
+			`That session is open in another pi (PID ${foreign.pid}). Quit it there, or --resume once it exits.`,
 		);
 		expect(screen).toContain("[in use · PID");
 	});
