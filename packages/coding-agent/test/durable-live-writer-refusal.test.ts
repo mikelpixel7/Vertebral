@@ -6,19 +6,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertDurableSessionUnlocked } from "../src/core/durable/resume-reader.ts";
-import { DurableStorageLockedError, describeDurableLockedError, lockDurableStorage } from "../src/core/durable/storage-lock.ts";
+import {
+	DurableStorageLockedError,
+	describeDurableLockedError,
+	lockDurableStorage,
+} from "../src/core/durable/storage-lock.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import {
 	createFinishedDurableSession,
 	dropWriterClaim,
-	startForeignLiveProcess,
 	type FinishedDurableSession,
 	removeFinishedDurableSession,
+	startForeignLiveProcess,
 } from "./utilities/durable-live-writer.ts";
 
 const LOCKED_MESSAGE = (pid: number) =>
-	`That session is open in another pi (PID ${pid}). Quit it there, or --resume once it exits.`;
+	`That session is open in another Vertebral (PID ${pid}). Quit it there, or --resume once it exits.`;
 
 let finished: FinishedDurableSession | undefined;
 let foreign: { pid: number; stop: () => void } | undefined;

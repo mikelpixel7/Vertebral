@@ -116,7 +116,7 @@
                   },
                   "promptCache": {
                     "$ref": "#/$defs/ModelPromptCache",
-                    "description": "Best-effort prompt cache lifetime in seconds for the short and long retention tiers. Pi warms only tiers with a known lifetime."
+                    "description": "Best-effort prompt cache lifetime in seconds for the short and long retention tiers. Vertebral warms only tiers with a known lifetime."
                   },
                   "contextWindow": {
                     "type": "number",
@@ -295,7 +295,7 @@
                     },
                     "promptCache": {
                       "$ref": "#/$defs/ModelPromptCache",
-                      "description": "Best-effort prompt cache lifetime in seconds for the short and long retention tiers. Pi warms only tiers with a known lifetime."
+                      "description": "Best-effort prompt cache lifetime in seconds for the short and long retention tiers. Vertebral warms only tiers with a known lifetime."
                     },
                     "contextWindow": {
                       "type": "number",
@@ -536,7 +536,7 @@
         },
         "supportsFinishReason": {
           "type": "boolean",
-          "description": "Whether streamed responses include finish_reason. When false, pi infers stop or toolUse when the stream ends.",
+          "description": "Whether streamed responses include finish_reason. When false, Vertebral infers stop or toolUse when the stream ends.",
           "default": true
         },
         "maxTokensField": {
