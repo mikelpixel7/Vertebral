@@ -11,11 +11,11 @@ import { stripAnsi } from "../src/utils/ansi.ts";
 import {
 	createFinishedDurableSession,
 	dropWriterClaim,
-	startForeignLiveProcess,
 	type FinishedDurableSession,
 	LIVE_WRITER_PROMPT,
 	loadSessionInfo,
 	removeFinishedDurableSession,
+	startForeignLiveProcess,
 } from "./utilities/durable-live-writer.ts";
 
 let finished: FinishedDurableSession | undefined;
@@ -132,7 +132,7 @@ describe("selecting a session another pi is writing", () => {
 		expect(selected).toEqual([]);
 		const screen = stripAnsi(selector.render(200).join("\n"));
 		expect(screen).toContain(
-			`That session is open in another pi (PID ${foreign.pid}). Quit it there, or --resume once it exits.`,
+			`That session is open in another Vertebral (PID ${foreign.pid}). Quit it there, or --resume once it exits.`,
 		);
 		expect(screen).toContain("[in use · PID");
 	});

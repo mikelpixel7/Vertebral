@@ -38,7 +38,7 @@ describe("CLI startup refusal for a locked durable record", () => {
 
 		expect(status).toBe(2);
 		expect(stderr.trim()).toBe(
-			"That session is open in another pi (PID 5660). Quit it there, or --resume once it exits.",
+			"That session is open in another Vertebral (PID 5660). Quit it there, or --resume once it exits.",
 		);
 		expect(stderr).not.toContain("DurableStorageLockedError");
 	});

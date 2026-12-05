@@ -25,7 +25,7 @@ cp permission-gate.ts ~/.pi/agent/extensions/
 | `dirty-repo-guard.ts` | Prevents session changes with uncommitted git changes |
 | `gondolin/` | Route built-in tools and `!` commands into a Gondolin micro-VM |
 
-For isolation setup and limitations, see [Run Pi in an isolated environment](../../docs/containerization.md).
+For isolation setup and limitations, see [Run Vertebral in an isolated environment](../../docs/containerization.md).
 
 ### Custom Tools
 
@@ -100,7 +100,7 @@ For isolation setup and limitations, see [Run Pi in an isolated environment](../
 
 | Extension | Description |
 |-----------|-------------|
-| `mac-system-theme.ts` | Syncs pi theme with macOS dark/light mode |
+| `mac-system-theme.ts` | Syncs Vertebral theme with macOS dark/light mode |
 
 ### Resources
 
@@ -144,7 +144,7 @@ For isolation setup and limitations, see [Run Pi in an isolated environment](../
 See [docs/extensions.md](../../docs/extensions.md) for full documentation.
 
 ```typescript
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@vertebral/cli";
 import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {

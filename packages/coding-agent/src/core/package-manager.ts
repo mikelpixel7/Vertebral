@@ -2200,7 +2200,7 @@ export class DefaultPackageManager implements PackageManager {
 				type: "progress",
 				action: "update",
 				source: targetDir,
-				message: `Could not remove all untracked files in ${targetDir} (${reason}). Files may be in use by another pi session; close it and run the update again.`,
+				message: `Could not remove all untracked files in ${targetDir} (${reason}). Files may be in use by another Vertebral session; close it and run the update again.`,
 			});
 		}
 

@@ -17,7 +17,7 @@ import {
 	ModelRuntime,
 	readStoredCredential,
 	SessionManager,
-} from "@earendil-works/pi-coding-agent";
+} from "@vertebral/cli";
 import {
 	attachHarnessRunToError,
 	createHarness,

@@ -83,8 +83,8 @@ export const ThemeJsonSchema = Type.Object(
 		),
 	},
 	{
-		title: "Pi Coding Agent Theme",
-		description: "Theme schema for Pi coding agent",
+		title: "Vertebral Coding Agent Theme",
+		description: "Theme schema for Vertebral coding agent",
 		additionalProperties: false,
 	},
 );

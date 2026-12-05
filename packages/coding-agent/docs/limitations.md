@@ -4,10 +4,11 @@ This is the single list. If another document disagrees with this page, this page
 
 ## What this build deliberately does not do
 
-1. **It does not separate the package name from upstream.** The package is still published under
-   `@earendil-works/pi-coding-agent`, the same name under which the upstream harness is installed
-   globally on some machines. That is why installing into the global prefix is forbidden — see
-   [quickstart.md](quickstart.md). Name separation is pending work.
+1. **It separates the npm package identity from upstream, but still exposes the `pi` binary.** The
+   package is now published under `@vertebral/cli`, separate from upstream's package name. Because it
+   still installs the `pi` command (alongside `vert`), installing into a global prefix where the
+   upstream harness is already installed collides on `pi` — avoid sharing a global prefix with
+   upstream, and see [quickstart.md](quickstart.md).
 
 2. **Its build is reproducible, and you can check that yourself.** The model catalogue is 44 files
    tracked in the commit — 43 provider files and a manifest — and the build reads only those: it fetches

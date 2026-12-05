@@ -218,7 +218,7 @@ const OpenAICompletionsCompatProperties = {
 	supportsFinishReason: opt(
 		bool({
 			description:
-				"Whether streamed responses include finish_reason. When false, pi infers stop or toolUse when the stream ends.",
+				"Whether streamed responses include finish_reason. When false, Vertebral infers stop or toolUse when the stream ends.",
 			default: true,
 		}),
 	),

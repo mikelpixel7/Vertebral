@@ -1,9 +1,9 @@
 ---
 name: release
-description: Prepare, publish, verify, and recover pi releases. Use for release preparation, local release smoke tests, publishing, and failed release CI or announcements.
+description: Prepare, publish, verify, and recover Vertebral releases. Use for release preparation, local release smoke tests, publishing, and failed release CI or announcements.
 ---
 
-# Releasing pi
+# Releasing Vertebral
 
 Run repository commands from the repo root (two directories above this skill), unless instructed otherwise.
 

@@ -20,7 +20,7 @@ import { isRecord, parsePiUsage, postJsonRequest } from "./json-request.ts";
  * and `pi-decision`.
  */
 
-const LABEL = "Pi Image";
+const LABEL = "Vertebral Image";
 
 export interface PiImageOptions extends ImagesOptions {
 	/** Optional session identifier for gateway correlation/analytics. */

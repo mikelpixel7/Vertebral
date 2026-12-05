@@ -6,7 +6,7 @@ This file records the tree-agnostic release notes, known platform defects, and v
 
 - Durable-hosted coding-agent session with codemode enabled by default and coding-agent tools (`read`, `bash`, `edit`, `write`, `find`, `grep`, `ls`, and `powershell` on Windows).
 - Configuration, transcripts/history, built CLI bundle (`packages/coding-agent/dist/bundle/cli.js`), clean-clone build instructions (`docs/VERTEBRAL_BUILD_AND_RUN.md`), and upstream MIT license preserved intact (`LICENSE`).
-- Version: `1.7.0` (unchanged; lockstep with vendored `@earendil-works/*` packages).
+- Version: `1.8.0` (lockstep with vendored `@earendil-works/*` packages).
 
 ## Known limitations
 

@@ -4673,7 +4673,7 @@ A tool result may request `addTools`, `terminate`, or `handoff`. The
 generation's `tools` phase (section 8.5) adds the named tools to the
 conversation's stored tools filter; they take effect at the next preparation. The round
 terminates only when every result of the round requests `terminate`, as in the
-pi agent loop, or when an `afterTools` task completes with `{ terminate: true }`
+Vertebral agent loop, or when an `afterTools` task completes with `{ terminate: true }`
 (section 8.3); the `tools` phase then uses a final boundary. Any
 `handoff` in the round, the last one in call order when several ask, appends a
 `pi.reset` entry with `head: "self"` and the handoff text as a user message
