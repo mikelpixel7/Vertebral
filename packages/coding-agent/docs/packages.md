@@ -105,7 +105,7 @@ Vertebral supplies these packages to extensions and skills:
 
 - `@earendil-works/pi-ai`
 - `@earendil-works/pi-agent-core`
-- `@earendil-works/pi-coding-agent`
+- `@vertebral/cli`
 - `@earendil-works/pi-tui`
 - `typebox`
 

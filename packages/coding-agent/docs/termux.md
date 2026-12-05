@@ -25,7 +25,7 @@ Install Termux from [GitHub or F-Droid](https://github.com/termux/termux-app#ins
 3. Install Vertebral:
 
    ```bash
-   npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+   npm install -g --ignore-scripts @vertebral/cli
    ```
 
 4. Verify the installation:
