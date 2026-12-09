@@ -5,7 +5,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { registerStorageConformance } from "@earendil-works/pi-durable/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { err, FileError, type FileSystem, type Result } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
 import { idFromNumber } from "../src/ids.ts";
@@ -595,7 +595,7 @@ describe("Pico JsonlStorage publication and recovery", () => {
 		});
 	}
 
-	it("orders publication flushes exactly and flushes main only to authorize reclamation", async () => {
+	it("orders publication flushes sidecars-then-main on commit when fsync is enabled", async () => {
 		for (const fsync of [false, true]) {
 			const directory = await tempDirectory();
 			const env = new InstrumentedEnv({ cwd: directory });
@@ -625,6 +625,7 @@ describe("Pico JsonlStorage publication and recovery", () => {
 				`append:doc-${firstId}.jsonl`,
 				...(fsync ? [`flush:doc-${secondId}.jsonl`, `flush:doc-${firstId}.jsonl`] : []),
 				"append:main.jsonl",
+				...(fsync ? ["flush:main.jsonl"] : []),
 			];
 			expect(env.operations).toEqual(expected);
 
@@ -665,7 +666,7 @@ describe("Pico JsonlStorage publication and recovery", () => {
 				],
 				context,
 			);
-			expect(env.operations).toEqual(["append:main.jsonl"]);
+			expect(env.operations).toEqual(["append:main.jsonl", ...(fsync ? ["flush:main.jsonl"] : [])]);
 
 			const taskId = await storage.mintId<TaskId<JsonValue>>();
 			await commitWrites(storage, [{ type: "task", value: pendingTask(taskId) }], context);
@@ -678,6 +679,151 @@ describe("Pico JsonlStorage publication and recovery", () => {
 			]);
 		}
 	});
+
+	it("defaults fsync to true and flushes sidecars before main and main after markers", async () => {
+		const directory = await tempDirectory();
+		const env = new InstrumentedEnv({ cwd: directory });
+		const storage = await openStorage(directory, env);
+		await createRoot(storage);
+		const docId = await storage.mintId<DocumentId>();
+		const entryId = await storage.mintId<EntryId>();
+		env.clear();
+
+		await commitWrites(
+			storage,
+			[
+				{
+					type: "document.create",
+					record: sessionDocument(docId, "default-fsync"),
+					content: { kind: "base", version: 1, value: { ok: true } },
+				},
+				{
+					type: "entry",
+					value: { id: entryId, conversationId: ROOT_CONVERSATION_ID, kind: "note" },
+				},
+			],
+			context,
+		);
+
+		expect(env.operations).toEqual([
+			`append:doc-${docId}.jsonl`,
+			`flush:doc-${docId}.jsonl`,
+			"append:main.jsonl",
+			"flush:main.jsonl",
+		]);
+		const sidecarFlushIndex = env.operations.indexOf(`flush:doc-${docId}.jsonl`);
+		const mainAppendIndex = env.operations.indexOf("append:main.jsonl");
+		const mainFlushIndex = env.operations.indexOf("flush:main.jsonl");
+		expect(sidecarFlushIndex).toBeGreaterThan(-1);
+		expect(sidecarFlushIndex).toBeLessThan(mainAppendIndex);
+		expect(mainFlushIndex).toBeGreaterThan(mainAppendIndex);
+	});
+
+	it("flushes sidecars and main.jsonl by default when opened via openNodeJsonlStorage", async () => {
+		const directory = await tempDirectory();
+		const operations: string[] = [];
+		const originalAppendFile = NodeExecutionEnv.prototype.appendFile;
+		const originalFlushFile = NodeExecutionEnv.prototype.flushFile;
+		const appendSpy = vi.spyOn(NodeExecutionEnv.prototype, "appendFile").mockImplementation(async function (
+			this: NodeExecutionEnv,
+			filePath,
+			content,
+			ctx,
+		) {
+			operations.push(`append:${basename(filePath)}`);
+			return originalAppendFile.call(this, filePath, content, ctx);
+		});
+		const flushSpy = vi.spyOn(NodeExecutionEnv.prototype, "flushFile").mockImplementation(async function (
+			this: NodeExecutionEnv,
+			filePath,
+			ctx,
+		) {
+			operations.push(`flush:${basename(filePath)}`);
+			return originalFlushFile.call(this, filePath, ctx);
+		});
+		try {
+			const storage = await openNodeJsonlStorage(directory, context);
+			openStorages.add(storage);
+			await createRoot(storage);
+			const docId = await storage.mintId<DocumentId>();
+			const entryId = await storage.mintId<EntryId>();
+			operations.length = 0;
+
+			await commitWrites(
+				storage,
+				[
+					{
+						type: "document.create",
+						record: sessionDocument(docId, "node-default-fsync"),
+						content: { kind: "base", version: 1, value: { ok: true } },
+					},
+					{
+						type: "entry",
+						value: { id: entryId, conversationId: ROOT_CONVERSATION_ID, kind: "note" },
+					},
+				],
+				context,
+			);
+
+			expect(operations).toEqual([
+				`append:doc-${docId}.jsonl`,
+				`flush:doc-${docId}.jsonl`,
+				"append:main.jsonl",
+				"flush:main.jsonl",
+			]);
+		} finally {
+			appendSpy.mockRestore();
+			flushSpy.mockRestore();
+		}
+	});
+
+	for (const mode of ["before", "after"] as const) {
+		it(`poisons on main.jsonl flush ${mode} failure during commit`, async () => {
+			const directory = await tempDirectory();
+			const env = new InstrumentedEnv({ cwd: directory });
+			const storage = await openStorage(directory, env, { fsync: true });
+			await createRoot(storage);
+			const id = await storage.mintId<DocumentId>();
+			const nextEntryId = await storage.mintId<EntryId>();
+			env.clear();
+			env.fail({ operation: "flush", call: 2, mode });
+			await expect(
+				commitWrites(
+					storage,
+					[
+						{
+							type: "document.create",
+							record: sessionDocument(id, "main-flush-fail"),
+							content: { kind: "base", version: 1, value: {} },
+						},
+					],
+					context,
+				),
+			).rejects.toThrow("poisoned");
+			expect(env.operations).toEqual([
+				`append:doc-${id}.jsonl`,
+				`flush:doc-${id}.jsonl`,
+				"append:main.jsonl",
+				"flush:main.jsonl",
+			]);
+			await expect(
+				commitWrites(
+					storage,
+					[
+						{
+							type: "entry",
+							value: {
+								id: nextEntryId,
+								conversationId: ROOT_CONVERSATION_ID,
+								kind: "after-poison",
+							},
+						},
+					],
+					context,
+				),
+			).rejects.toThrow("poisoned");
+		});
+	}
 
 	for (const failure of [
 		{ operation: "write", call: 1, mode: "before" },
@@ -773,7 +919,7 @@ describe("Pico JsonlStorage publication and recovery", () => {
 	}
 
 	for (const mode of ["before", "after"] as const) {
-		it(`defers reclamation after authorizing-main flush ${mode} failure`, async () => {
+		it(`defers reclamation after authorizing-main flush ${mode} failure during recovery`, async () => {
 			const directory = await tempDirectory();
 			const env = new InstrumentedEnv({ cwd: directory });
 			const storage = await openStorage(directory, env, { fsync: true });
@@ -790,7 +936,7 @@ describe("Pico JsonlStorage publication and recovery", () => {
 				],
 				context,
 			);
-			env.fail({ operation: "flush", call: 2, mode });
+			env.fail({ operation: "write", call: 1, mode: "before" });
 			await expect(
 				commitWrites(
 					storage,
@@ -804,12 +950,6 @@ describe("Pico JsonlStorage publication and recovery", () => {
 					context,
 				),
 			).resolves.toBe(3);
-			expect(env.operations).toEqual([
-				`append:doc-${id}.jsonl`,
-				`flush:doc-${id}.jsonl`,
-				"append:main.jsonl",
-				"flush:main.jsonl",
-			]);
 			expect((await storage.document(id, "current", context))?.value).toEqual({ count: 2 });
 			expect(await readLines(join(directory, `doc-${id}.jsonl`))).toHaveLength(2);
 			await storage.close(context);

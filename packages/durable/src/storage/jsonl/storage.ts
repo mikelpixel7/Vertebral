@@ -81,7 +81,7 @@ type EncodedCommit = {
 };
 
 export type JsonlStorageOptions = {
-	/** Flush every affected sidecar before appending the main marker. Defaults to false. */
+	/** Flush every affected sidecar and main.jsonl during commits. Defaults to true. */
 	readonly fsync?: boolean;
 	/**
 	 * Open without writing, for a viewer of a directory another process may be writing: recovery skips torn final lines
@@ -279,7 +279,7 @@ export class JsonlStorage implements Storage {
 		this.fs = fs;
 		this.directory = directory;
 		this.mainPath = mainPath;
-		this.fsync = options.fsync ?? false;
+		this.fsync = options.fsync ?? true;
 		this.readOnly = options.readOnly ?? false;
 	}
 
@@ -377,7 +377,7 @@ export class JsonlStorage implements Storage {
 			: { kind: "refused", stored: seqs.length, refused: refused.error };
 	}
 
-	/** Append the sidecar records of `commits`, flushed with `fsync`, then their markers in one write of `main.jsonl`. */
+	/** Append the sidecar records of `commits`, flushed with `fsync`, then their markers in `main.jsonl` (also flushed). */
 	private async append(commits: readonly EncodedCommit[], context: Context): Promise<void> {
 		const contents = new Map<string, string>();
 		for (const commit of commits) {
@@ -403,6 +403,10 @@ export class JsonlStorage implements Storage {
 		const markers = commits.length === 1 ? commits[0]!.marker : commits.map((commit) => commit.marker).join("");
 		const marker = await this.fs.appendFile(this.mainPath, markers, context);
 		if (!marker.ok) throw this.poison(errorFromFile(`append to ${MAIN_FILE}`, marker.error));
+		if (this.fsync) {
+			const flushed = await this.fs.flushFile(this.mainPath, context);
+			if (!flushed.ok) throw this.poison(errorFromFile(`flush of ${MAIN_FILE}`, flushed.error));
+		}
 	}
 
 	async mintId<I extends Id<string>>(): Promise<I> {
@@ -605,11 +609,6 @@ export class JsonlStorage implements Storage {
 
 	/** The marker already published this state, so reclamation is retryable best-effort maintenance. */
 	private async reclaimSidecars(replacements: ReadonlyMap<string, string>, context: Context): Promise<void> {
-		if (replacements.size === 0) return;
-		if (this.fsync) {
-			const flushed = await this.fs.flushFile(this.mainPath, context);
-			if (!flushed.ok) return;
-		}
 		for (const [file, content] of replacements) await this.replaceSidecar(file, content, context);
 	}
 
@@ -859,7 +858,14 @@ export class JsonlStorage implements Storage {
 				reclamations.set(file, retainedLines.map((line) => jsonLine(line.value)).join(""));
 			}
 		}
-		if (!this.readOnly) await this.reclaimSidecars(reclamations, context);
+		if (!this.readOnly && reclamations.size > 0) {
+			let authorized = true;
+			if (this.fsync) {
+				const flushed = await this.fs.flushFile(this.mainPath, context);
+				authorized = flushed.ok;
+			}
+			if (authorized) await this.reclaimSidecars(reclamations, context);
+		}
 
 		for (const id of currentOnlyDocuments) this.currentOnlyDocuments.add(id);
 		for (const [id, live] of finalTaskIsLive) {
