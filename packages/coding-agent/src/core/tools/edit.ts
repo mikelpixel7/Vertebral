@@ -80,6 +80,11 @@ export interface EditOperations {
 	readFile: (absolutePath: string) => Promise<Buffer>;
 	/** Write content to a file */
 	writeFile: (absolutePath: string, content: string) => Promise<void>;
+	/**
+	 * Write raw bytes, so content the caller did not ask to change keeps its exact bytes.
+	 * When omitted, files that are not valid UTF-8 are refused instead of being re-encoded.
+	 */
+	writeFileBuffer?: (absolutePath: string, content: Buffer) => Promise<void>;
 	/** Check if file is readable and writable (throw if not) */
 	access: (absolutePath: string) => Promise<void>;
 }
@@ -87,6 +92,7 @@ export interface EditOperations {
 const defaultEditOperations: EditOperations = {
 	readFile: (path) => fsReadFile(path),
 	writeFile: (path, content) => fsWriteFile(path, content, "utf-8"),
+	writeFileBuffer: (path, content) => fsWriteFile(path, content),
 	access: (path) => fsAccess(path, constants.R_OK | constants.W_OK),
 };
 
@@ -135,6 +141,78 @@ function validateEditInput(input: EditToolInput): { path: string; edits: Edit[] 
 	return { path: input.path, edits: input.edits };
 }
 
+/**
+ * Splice edits into a file that is not valid UTF-8 by matching raw bytes, so every byte the caller did
+ * not target is written back unchanged. Matching is exact and unique: a fuzzy or ambiguous match would
+ * mean guessing which bytes to rewrite, so those cases refuse instead of writing.
+ */
+function applyEditsToBytes(buffer: Buffer, edits: Edit[], path: string): { written: Buffer; details: EditToolDetails } {
+	const spans: { start: number; end: number; newBytes: Buffer }[] = [];
+
+	for (let i = 0; i < edits.length; i++) {
+		const edit = edits[i];
+		if (edit.oldText.length === 0) {
+			throw new Error(`edits[${i}] has empty oldText in ${path}. Provide the exact text to replace.`);
+		}
+
+		// Try the exact UTF-8 bytes of oldText, then the CRLF form, so a mixed-line-ending file is not guessed at.
+		const candidates = [Buffer.from(edit.oldText, "utf-8")];
+		if (edit.oldText.includes("\n")) {
+			candidates.push(Buffer.from(edit.oldText.replace(/\n/g, "\r\n"), "utf-8"));
+		}
+
+		let start = -1;
+		let matched: Buffer | undefined;
+		for (const candidate of candidates) {
+			const at = buffer.indexOf(candidate);
+			if (at === -1) continue;
+			if (buffer.indexOf(candidate, at + 1) !== -1) {
+				throw new Error(
+					`edits[${i}] matches more than one location in ${path} at the byte level. Include more context to make it unique.`,
+				);
+			}
+			start = at;
+			matched = candidate;
+			break;
+		}
+
+		if (matched === undefined) {
+			throw new Error(
+				`Could not edit file: ${path} is not valid UTF-8 and edits[${i}] could not be matched against the raw bytes. Refusing to write, because a byte-level miss would corrupt the file.`,
+			);
+		}
+
+		spans.push({ start, end: start + matched.length, newBytes: Buffer.from(edit.newText, "utf-8") });
+	}
+
+	spans.sort((a, b) => a.start - b.start);
+	for (let i = 1; i < spans.length; i++) {
+		if (spans[i - 1].end > spans[i].start) {
+			throw new Error(`edits overlap in ${path}. Merge them into one edit or target disjoint regions.`);
+		}
+	}
+
+	const parts: Buffer[] = [];
+	let cursor = 0;
+	for (const span of spans) {
+		parts.push(buffer.subarray(cursor, span.start), span.newBytes);
+		cursor = span.end;
+	}
+	parts.push(buffer.subarray(cursor));
+	const written = Buffer.concat(parts);
+
+	// The diff is for display only. latin1 maps one byte to one character, so these offsets are byte offsets
+	// and the written file above is never derived from these strings.
+	const replacements = spans.map((span) => ({
+		matchIndex: span.start,
+		matchLength: span.end - span.start,
+		newText: span.newBytes.toString("latin1"),
+	}));
+	const details = generateEditDiff(path, buffer.toString("latin1"), written.toString("latin1"), replacements);
+
+	return { written, details };
+}
+
 export function createEditToolDefinition(
 	cwd: string,
 	options?: EditToolOptions,
@@ -179,6 +257,39 @@ export function createEditToolDefinition(
 
 				// Read the file.
 				const buffer = await ops.readFile(absolutePath);
+				throwIfAborted();
+
+				// A file that is not valid UTF-8 cannot pass through a string without losing bytes: every invalid
+				// sequence becomes U+FFFD on the way back out. Refuse or splice raw bytes; never rewrite silently.
+				let isUtf8 = true;
+				try {
+					new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+				} catch {
+					isUtf8 = false;
+				}
+
+				if (!isUtf8) {
+					if (!ops.writeFileBuffer) {
+						throw new Error(
+							`Could not edit file: ${path} is not valid UTF-8 and custom edit operations do not support byte-preserving writes.`,
+						);
+					}
+
+					const byteEdit = applyEditsToBytes(buffer, edits, path);
+					await ops.writeFileBuffer(absolutePath, byteEdit.written);
+					throwIfAborted();
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Successfully replaced ${edits.length} block(s) in ${path}.`,
+							},
+						],
+						details: byteEdit.details,
+					};
+				}
+
 				const rawContent = buffer.toString("utf-8");
 				throwIfAborted();
 
@@ -198,7 +309,11 @@ export function createEditToolDefinition(
 				// the original is the normalized text, and the normalized result is already final.
 				const finalContent =
 					bom + (content === normalizedContent ? newContent : applyReplacementsToOriginal(content, replacements));
-				await ops.writeFile(absolutePath, finalContent);
+				if (ops.writeFileBuffer) {
+					await ops.writeFileBuffer(absolutePath, Buffer.from(finalContent, "utf-8"));
+				} else {
+					await ops.writeFile(absolutePath, finalContent);
+				}
 				throwIfAborted();
 
 				return {

@@ -1,7 +1,17 @@
 import { stripVTControlCharacters } from "node:util";
 import type { TUI } from "@earendil-works/pi-tui";
 import { applyPatch } from "diff";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -373,6 +383,67 @@ describe("Coding Agent Tools", () => {
 					edits: [{ oldText: "hello", newText: "world" }],
 				}),
 			).rejects.toThrow(`Could not edit file: ${missingFile}. Error code: ENOENT.`);
+		});
+
+		it("should preserve non-UTF-8 bytes on untouched lines (Latin-1)", async () => {
+			const testFile = join(testDir, "edit-latin1.txt");
+			// "caf\xe9\ntarget\n" - 0xe9 is Latin-1 e-acute, invalid as UTF-8.
+			// Editing the unrelated second line must not rewrite the first line's byte.
+			const original = Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74, 0x0a]);
+			writeFileSync(testFile, original);
+
+			const result = await editTool.execute("test-call-latin1", {
+				path: testFile,
+				edits: [{ oldText: "target", newText: "UPDATED" }],
+			});
+
+			expect(getTextOutput(result)).toContain("Successfully replaced");
+
+			// Assert the file on disk, byte for byte: 0xe9 survived, EF BF BD (U+FFFD) is absent.
+			const actual = readFileSync(testFile);
+			expect(actual).toEqual(
+				Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a, 0x55, 0x50, 0x44, 0x41, 0x54, 0x45, 0x44, 0x0a]),
+			);
+			expect(actual.includes(Buffer.from([0xef, 0xbf, 0xbd]))).toBe(false);
+		});
+
+		it("should reject editing a UTF-16LE file and leave the file untouched", async () => {
+			const testFile = join(testDir, "edit-utf16.txt");
+			const original = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("hello\ntarget\n", "utf16le")]);
+			writeFileSync(testFile, original);
+
+			const bytesBefore = readFileSync(testFile);
+			const mtimeBefore = statSync(testFile).mtimeMs;
+			const entriesBefore = readdirSync(testDir).sort();
+
+			await expect(
+				editTool.execute("test-call-utf16", {
+					path: testFile,
+					edits: [{ oldText: "target", newText: "UPDATED" }],
+				}),
+			).rejects.toThrow(/not valid UTF-8/);
+
+			// A refusal must leave no trace: same bytes, same mtime, no temp or backup file beside it.
+			expect(readFileSync(testFile)).toEqual(bytesBefore);
+			expect(statSync(testFile).mtimeMs).toBe(mtimeBefore);
+			expect(readdirSync(testDir).sort()).toEqual(entriesBefore);
+		});
+
+		it("should still edit a valid UTF-8 file whose text has accented characters", async () => {
+			const testFile = join(testDir, "edit-utf8-accented.txt");
+			const original = "caf\u00e9\nna\u00efve\nr\u00e9sum\u00e9 target\n";
+			writeFileSync(testFile, original, "utf-8");
+
+			const result = await editTool.execute("test-call-accented", {
+				path: testFile,
+				edits: [{ oldText: "target", newText: "UPDATED" }],
+			});
+
+			// Valid UTF-8 must take the normal path, not the refusal path the non-UTF-8 fix added.
+			expect(getTextOutput(result)).toContain("Successfully replaced");
+			const expected = "caf\u00e9\nna\u00efve\nr\u00e9sum\u00e9 UPDATED\n";
+			expect(readFileSync(testFile, "utf-8")).toBe(expected);
+			expect(readFileSync(testFile)).toEqual(Buffer.from(expected, "utf-8"));
 		});
 
 		it("should fail if text appears multiple times", async () => {
