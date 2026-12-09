@@ -98,6 +98,70 @@ describe("Coding Agent Tools", () => {
 	});
 
 	describe("read tool", () => {
+		it("should refuse a binary file and name the reason instead of returning replacement text", async () => {
+			const testFile = join(testDir, "binary.bin");
+			const bytes = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe, 0x00, 0x00]);
+			writeFileSync(testFile, bytes);
+			const mtimeBefore = statSync(testFile).mtimeMs;
+			const entriesBefore = readdirSync(testDir).sort();
+
+			const error: Error | null = await createReadToolDefinition(testDir)
+				.execute("test-call-binary", { path: testFile }, undefined, undefined, undefined as never)
+				.then(
+					() => null,
+					(e: Error) => e,
+				);
+
+			expect(error).toBeInstanceOf(Error);
+			expect(error?.message).toContain("Cannot read binary file");
+			expect(error?.message).toContain("binary.bin");
+			// Never a garbled payload dressed up as the file's text.
+			expect(error?.message).not.toContain("\uFFFD");
+			// A refusal must leave the file untouched: same bytes, same mtime, no stray file.
+			expect(readFileSync(testFile)).toEqual(bytes);
+			expect(statSync(testFile).mtimeMs).toBe(mtimeBefore);
+			expect(readdirSync(testDir).sort()).toEqual(entriesBefore);
+		});
+
+		it("should decode a UTF-16LE file and say so, not return NUL-interleaved text", async () => {
+			const testFile = join(testDir, "utf16le.txt");
+			writeFileSync(testFile, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("hello\nworld\n", "utf16le")]));
+
+			const result = await createReadToolDefinition(testDir).execute(
+				"test-call-utf16",
+				{ path: testFile },
+				undefined,
+				undefined,
+				undefined as never,
+			);
+			const output = getTextOutput(result);
+
+			expect(output).toContain("[Decoded from UTF-16LE]");
+			expect(output).toContain("hello\nworld");
+			expect(output).not.toContain("\u0000");
+			expect(output).not.toContain("\uFFFD");
+			// The exact corruption this item exists to stop.
+			expect(output).not.toContain("h\u0000e\u0000l\u0000l\u0000o\u0000");
+		});
+
+		it("should warn that a text file is not valid UTF-8 instead of showing it silently", async () => {
+			const testFile = join(testDir, "latin1.txt");
+			writeFileSync(testFile, Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+
+			const result = await createReadToolDefinition(testDir).execute(
+				"test-call-latin1",
+				{ path: testFile },
+				undefined,
+				undefined,
+				undefined as never,
+			);
+			const output = getTextOutput(result);
+
+			expect(output).toContain("[Warning: file is not valid UTF-8");
+			// The byte still displays, as U+FFFD, but the caller is told it is lossy.
+			expect(output).toContain("caf\uFFFD");
+		});
+
 		it("should read file contents that fit within limits", async () => {
 			const testFile = join(testDir, "test.txt");
 			const content = "Hello, world!\nLine 2\nLine 3";

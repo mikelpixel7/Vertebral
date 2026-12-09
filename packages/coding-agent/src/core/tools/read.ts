@@ -126,9 +126,88 @@ function isStreamableRange(offset: number | undefined, limit: number | undefined
 	);
 }
 
+/** How many bytes are sampled to decide whether a file is text, and in which encoding. */
+const READ_PREFIX_SAMPLE_BYTES = 8 * 1024;
+
+/** The encoding a file's bytes are decoded with, and the notice to show if decoding was not plain UTF-8. */
+interface TextFileProfile {
+	encoding: "utf-8" | "utf-16le" | "utf-16be";
+	notice?: string;
+}
+
+/**
+ * Bytes that cannot appear in ordinary text: NUL and the C0 controls that are not whitespace or escape.
+ * Escape is excluded so terminal-coloured fixtures and captured coloured output still read as text.
+ */
+function isDisallowedControlByte(byte: number): boolean {
+	if (byte === 0x7f) return true;
+	if (byte > 0x1f) return false;
+	return byte !== 0x09 && byte !== 0x0a && byte !== 0x0b && byte !== 0x0c && byte !== 0x0d && byte !== 0x1b;
+}
+
+function isValidUtf8(bytes: Buffer): boolean {
+	try {
+		// stream: true tolerates a sample that ends mid-character, which a fixed byte window always can.
+		new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Decide how to decode a file from its first bytes, so a UTF-16 file is decoded rather than mangled into
+ * NUL-interleaved text, and a binary file is refused rather than shown as replacement characters.
+ * Throws for non-text content: the caller must not present lossy output as if it were the file.
+ */
+function profileTextFile(sample: Buffer, path: string): TextFileProfile {
+	// A byte order mark is the one reliable signal, and it must be at the start of the file.
+	if (sample.length >= 2) {
+		if (sample[0] === 0xff && sample[1] === 0xfe) {
+			return { encoding: "utf-16le", notice: "[Decoded from UTF-16LE]" };
+		}
+		if (sample[0] === 0xfe && sample[1] === 0xff) {
+			return { encoding: "utf-16be", notice: "[Decoded from UTF-16BE]" };
+		}
+	}
+
+	// NUL outside UTF-16 is decisive: no text encoding a terminal renders produces it.
+	let disallowed = 0;
+	for (const byte of sample) {
+		if (isDisallowedControlByte(byte)) disallowed++;
+	}
+	if (disallowed > 0 && (sample.includes(0x00) || disallowed / sample.length > 0.1)) {
+		throw new Error(
+			`Cannot read binary file "${path}". Non-text bytes found in the first ${formatSize(sample.length)}; use the bash tool with a binary-aware command if the bytes are needed.`,
+		);
+	}
+
+	if (isValidUtf8(sample)) {
+		return { encoding: "utf-8" };
+	}
+
+	// Text with undecodable bytes, such as Latin-1: readable, but the caller must know it is lossy.
+	return {
+		encoding: "utf-8",
+		notice: "[Warning: file is not valid UTF-8; undecodable bytes are shown as U+FFFD]",
+	};
+}
+
+/** Decode a whole buffer with the profile's encoding. UTF-8 keeps Buffer's own decoding, as before. */
+function decodeBufferText(buffer: Buffer, encoding: TextFileProfile["encoding"]): string {
+	if (encoding === "utf-8") return buffer.toString("utf-8");
+	// TextDecoder strips the byte order mark for the matching encoding.
+	return new TextDecoder(encoding).decode(buffer);
+}
+
 /** Select lines from a whole file in memory: for operations without createReadStream and unusual ranges. */
-function selectLinesFromBuffer(buffer: Buffer, startLine: number, limit: number | undefined): SelectedLines {
-	const allLines = buffer.toString("utf-8").split("\n");
+function selectLinesFromBuffer(
+	buffer: Buffer,
+	startLine: number,
+	limit: number | undefined,
+	encoding: TextFileProfile["encoding"],
+): SelectedLines {
+	const allLines = decodeBufferText(buffer, encoding).split("\n");
 	const endLine = limit === undefined ? undefined : Math.min(startLine + limit, allLines.length);
 	const truncation = truncateHead(allLines.slice(startLine, endLine).join("\n"));
 	const firstLineBytes = truncation.firstLineExceedsLimit ? Buffer.byteLength(allLines[startLine], "utf-8") : 0;
@@ -144,10 +223,11 @@ async function selectLinesFromStream(
 	startLine: number,
 	limit: number | undefined,
 	signal: AbortSignal | undefined,
+	encoding: TextFileProfile["encoding"],
 ): Promise<SelectedLines> {
 	const endLine = limit === undefined ? Number.POSITIVE_INFINITY : startLine + limit;
-	// Non-fatal UTF-8 that keeps a byte order mark decodes like Buffer.toString("utf-8").
-	const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+	// UTF-8 keeps a byte order mark so it decodes like Buffer.toString("utf-8"); UTF-16 has the mark stripped.
+	const decoder = encoding === "utf-8" ? new TextDecoder("utf-8", { ignoreBOM: true }) : new TextDecoder(encoding);
 	const storedLines: string[] = [];
 	let storedBytes = 0;
 	let storedPastCaps = false;
@@ -226,6 +306,66 @@ async function selectLinesFromStream(
 	return { totalFileLines: line + 1, truncation, firstLineBytes };
 }
 
+/** Quote a path for a POSIX shell, so a space, quote or dollar sign in it cannot split the command. */
+function shellQuote(value: string): string {
+	return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Pull enough of a stream to sniff its encoding, without deciding it on a first chunk whose size depends on
+ * the stream: a 1-byte chunk would cut a multi-byte character and misreport valid UTF-8 as broken.
+ * Stops early when the signal aborts, leaving the abort to the caller's reading loop.
+ */
+async function peekPrefix(
+	iterator: AsyncIterator<Uint8Array>,
+	signal: AbortSignal | undefined,
+): Promise<{ sample: Buffer; chunks: Uint8Array[]; done: boolean }> {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	let done = false;
+	while (size < READ_PREFIX_SAMPLE_BYTES) {
+		if (signal?.aborted) break;
+		const next = await iterator.next();
+		if (next.done) {
+			done = true;
+			break;
+		}
+		chunks.push(next.value);
+		size += next.value.byteLength;
+	}
+
+	let sample: Buffer;
+	if (chunks.length === 0) {
+		sample = Buffer.alloc(0);
+	} else if (chunks.length === 1) {
+		sample = Buffer.from(chunks[0].subarray(0, READ_PREFIX_SAMPLE_BYTES));
+	} else {
+		sample = Buffer.concat(chunks).subarray(0, READ_PREFIX_SAMPLE_BYTES);
+	}
+	return { sample, chunks, done };
+}
+
+/** Re-yield the chunks already pulled for sniffing, then continue the stream they came from. */
+async function* replayChunks(
+	chunks: Uint8Array[],
+	done: boolean,
+	iterator: AsyncIterator<Uint8Array>,
+): AsyncIterable<Uint8Array> {
+	try {
+		for (const chunk of chunks) yield chunk;
+		if (done) return;
+		while (true) {
+			const next = await iterator.next();
+			if (next.done) return;
+			yield next.value;
+		}
+	} finally {
+		// The caller stops early on abort or on a refusal, so the source must be closed here or its
+		// file handle stays open until the garbage collector gets to it.
+		await iterator.return?.(undefined);
+	}
+}
+
 export function createReadToolDefinition(
 	cwd: string,
 	options?: ReadToolOptions,
@@ -297,15 +437,32 @@ export function createReadToolDefinition(
 								// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
 								const startLine = offset ? Math.max(0, offset - 1) : 0;
 								const startLineDisplay = startLine + 1;
-								const { totalFileLines, truncation, firstLineBytes } =
-									ops.createReadStream && isStreamableRange(offset, limit)
-										? await selectLinesFromStream(
-												ops.createReadStream(absolutePath, { signal }),
-												startLine,
-												limit,
-												signal,
-											)
-										: selectLinesFromBuffer(await ops.readFile(absolutePath), startLine, limit);
+								let selected: SelectedLines;
+								let profile: TextFileProfile;
+								if (ops.createReadStream && isStreamableRange(offset, limit)) {
+									// Sample before decoding, so the whole file is never assumed to be UTF-8.
+									const iterator = ops.createReadStream(absolutePath, { signal })[Symbol.asyncIterator]();
+									const { sample, chunks, done } = await peekPrefix(iterator, signal);
+									try {
+										profile = profileTextFile(sample, path);
+									} catch (error) {
+										// Refusing must not leave the file handle open behind us.
+										await iterator.return?.(undefined);
+										throw error;
+									}
+									selected = await selectLinesFromStream(
+										replayChunks(chunks, done, iterator),
+										startLine,
+										limit,
+										signal,
+										profile.encoding,
+									);
+								} else {
+									const buffer = await ops.readFile(absolutePath);
+									profile = profileTextFile(buffer.subarray(0, READ_PREFIX_SAMPLE_BYTES), path);
+									selected = selectLinesFromBuffer(buffer, startLine, limit, profile.encoding);
+								}
+								const { totalFileLines, truncation, firstLineBytes } = selected;
 								if (aborted) return;
 								// Check if offset is out of bounds.
 								if (startLine >= totalFileLines) {
@@ -318,7 +475,7 @@ export function createReadToolDefinition(
 								if (truncation.firstLineExceedsLimit) {
 									// First line alone exceeds the byte limit. Point the model at a bash fallback.
 									const firstLineSize = formatSize(firstLineBytes);
-									outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${path} | head -c ${DEFAULT_MAX_BYTES}]`;
+									outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${shellQuote(path)} | head -c ${DEFAULT_MAX_BYTES}]`;
 									details = { truncation };
 								} else if (truncation.truncated) {
 									// Truncation occurred. Build an actionable continuation notice.
@@ -340,6 +497,8 @@ export function createReadToolDefinition(
 									// No truncation and no remaining user-limited content.
 									outputText = truncation.content;
 								}
+								// The notice goes first: a lossy or re-encoded decode must be stated before the content.
+								if (profile.notice) outputText = `${profile.notice}\n${outputText}`;
 								content = [{ type: "text", text: outputText }];
 							}
 

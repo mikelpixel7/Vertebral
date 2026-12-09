@@ -61,7 +61,7 @@ function referenceRead(
 	let details: { truncation: TruncationResult } | undefined;
 	if (truncation.firstLineExceedsLimit) {
 		const firstLineSize = formatSize(Buffer.byteLength(allLines[startLine], "utf-8"));
-		outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${path} | head -c ${DEFAULT_MAX_BYTES}]`;
+		outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' '${path}' | head -c ${DEFAULT_MAX_BYTES}]`;
 		details = { truncation };
 	} else if (truncation.truncated) {
 		const endLineDisplay = startLineDisplay + truncation.outputLines - 1;
@@ -181,15 +181,21 @@ describe("read tool streaming", () => {
 		expect(JSON.stringify(streamed.details)).toBe(JSON.stringify(expected.details));
 	});
 
-	it("decodes multi-byte characters split across chunks and invalid UTF-8 like Buffer.toString", async () => {
+	it("decodes multi-byte characters split across chunks like Buffer.toString and labels invalid UTF-8", async () => {
 		const bytes = Buffer.concat([
 			Buffer.from("aé€😀\n😀b\u{10348}\n", "utf-8"),
 			Buffer.from([0x61, 0xc3, 0x0a, 0xe2, 0x82, 0x0a, 0xff, 0xfe, 0x80, 0xf0, 0x9f, 0x98, 0x0a, 0xed, 0xa0, 0x80]),
 		]);
 		for (const chunkSize of [1, 2, 3]) {
-			expect(await readWith(streamingOps(bytes, chunkSize), undefined, undefined)).toEqual(
-				referenceOutcome(bytes.toString("utf-8"), undefined, undefined),
-			);
+			const expected = referenceOutcome(bytes.toString("utf-8"), undefined, undefined);
+			if (!("text" in expected)) throw new Error("fixture must decode");
+			const result = await readWith(streamingOps(bytes, chunkSize), undefined, undefined);
+			// Decoding is unchanged: the characters still match Buffer.toString exactly, whatever the chunk size.
+			// What changed: lossy output is no longer presented as if it were the file.
+			expect(result).toEqual({
+				text: `[Warning: file is not valid UTF-8; undecodable bytes are shown as U+FFFD]\n${expected.text}`,
+				details: expected.details,
+			});
 		}
 	});
 
@@ -317,7 +323,7 @@ describe("read tool streaming", () => {
 			{ encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] },
 		);
 		expect(output).toBe(
-			`[Line 1 is 200.0MB, exceeds 50.0KB limit. Use bash: sed -n '1p' big.log | head -c ${DEFAULT_MAX_BYTES}]`,
+			`[Line 1 is 200.0MB, exceeds 50.0KB limit. Use bash: sed -n '1p' 'big.log' | head -c ${DEFAULT_MAX_BYTES}]`,
 		);
 	});
 
