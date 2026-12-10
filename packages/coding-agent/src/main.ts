@@ -46,6 +46,7 @@ import {
 } from "./core/agent-session-services.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth-guidance.ts";
 import { AuthStorage, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
+import { isBackgroundNetworkEnabled } from "./core/background-network.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.ts";
@@ -1025,7 +1026,16 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	}
 
 	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
-	if (!offlineMode && appMode === "rpc") {
+	// Startup network requests are opt-in (allowBackgroundNetwork setting or --online); PI_OFFLINE and
+	// --offline suppress them regardless of the setting.
+	if (
+		appMode === "rpc" &&
+		isBackgroundNetworkEnabled({
+			offline: offlineMode,
+			online: parsed.online === true,
+			allowBackgroundNetwork: settingsManager.getAllowBackgroundNetwork(),
+		})
+	) {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 15_000);
 		void modelRuntime
@@ -1049,6 +1059,8 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			initialImages,
 			initialMessages: parsed.messages,
 			verbose: parsed.verbose,
+			offline: offlineMode,
+			online: parsed.online === true,
 			tuiMode: parsed.tuiMode,
 			initialThemeSetting: parsed.useTheme,
 			programResumeToken,

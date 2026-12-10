@@ -275,6 +275,11 @@
       "description": "Show the condensed changelog after update; use /changelog for the full changelog.",
       "default": false
     },
+    "allowBackgroundNetwork": {
+      "type": "boolean",
+      "description": "Opt in to startup background network requests: the pi.dev new-version check, model catalog refresh and extension package update check. PI_OFFLINE or --offline suppresses all of them regardless of this setting. Global setting only.",
+      "default": false
+    },
     "enableAnalytics": {
       "type": "boolean",
       "description": "Opt in to analytics data sharing.",

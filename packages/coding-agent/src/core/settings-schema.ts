@@ -317,6 +317,13 @@ export const SettingsSchema = Type.Object(
 				default: SETTINGS_DEFAULTS.collapseChangelog,
 			}),
 		),
+		allowBackgroundNetwork: Type.Optional(
+			Type.Boolean({
+				description:
+					"Opt in to startup background network requests: the pi.dev new-version check, model catalog refresh and extension package update check. PI_OFFLINE or --offline suppresses all of them regardless of this setting. Global setting only.",
+				default: SETTINGS_DEFAULTS.allowBackgroundNetwork,
+			}),
+		),
 		enableAnalytics: Type.Optional(
 			Type.Boolean({
 				description: "Opt in to analytics data sharing.",

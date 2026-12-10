@@ -1064,6 +1064,22 @@ export class SettingsManager {
 		this.save();
 	}
 
+	/**
+	 * Whether startup background network requests (version check, model catalog refresh,
+	 * package update check) are allowed. Project settings are ignored: a committed project
+	 * settings file must not be able to make every clone phone home. PI_OFFLINE and
+	 * --offline still override this at the call site.
+	 */
+	getAllowBackgroundNetwork(): boolean {
+		return this.globalSettings.allowBackgroundNetwork ?? SETTINGS_DEFAULTS.allowBackgroundNetwork;
+	}
+
+	setAllowBackgroundNetwork(enabled: boolean): void {
+		this.globalSettings.allowBackgroundNetwork = enabled;
+		this.markModified("allowBackgroundNetwork");
+		this.save();
+	}
+
 	getEnableAnalytics(): boolean {
 		return this.settings.enableAnalytics ?? SETTINGS_DEFAULTS.enableAnalytics;
 	}

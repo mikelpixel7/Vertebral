@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { normalizeSessionName, parseArgs } from "../src/cli/args.ts";
+import { describe, expect, test, vi } from "vitest";
+import { normalizeSessionName, parseArgs, printHelp } from "../src/cli/args.ts";
 
 describe("parseArgs", () => {
 	describe("--version flag", () => {
@@ -406,6 +406,34 @@ describe("parseArgs", () => {
 		test("parses --offline flag", () => {
 			const result = parseArgs(["--offline"]);
 			expect(result.offline).toBe(true);
+		});
+	});
+
+	describe("--online flag", () => {
+		test("parses --online flag", () => {
+			const result = parseArgs(["--online"]);
+			expect(result.online).toBe(true);
+		});
+
+		test("parses --online together with --offline; the offline override wins at the call site", () => {
+			const result = parseArgs(["--online", "--offline"]);
+			expect(result.online).toBe(true);
+			expect(result.offline).toBe(true);
+		});
+
+		test("help discloses the exact endpoints startup may contact", () => {
+			const log = vi.spyOn(console, "log").mockImplementation(() => {});
+			let output = "";
+			try {
+				printHelp();
+				output = log.mock.calls.flat().join("\n");
+			} finally {
+				log.mockRestore();
+			}
+			expect(output).toContain("--online");
+			expect(output).toContain("https://pi.dev/api/latest-version");
+			expect(output).toContain("https://pi.dev/api/models/providers/<provider-id>");
+			expect(output).toContain("extension package update check");
 		});
 	});
 

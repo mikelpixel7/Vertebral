@@ -28,6 +28,7 @@ export const SETTINGS_DEFAULTS = {
 	quietStartup: false,
 	defaultProjectTrust: "ask",
 	collapseChangelog: false,
+	allowBackgroundNetwork: false,
 	enableAnalytics: false,
 	enableSkillCommands: true,
 	terminal: {

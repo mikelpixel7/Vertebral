@@ -171,5 +171,6 @@ The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:c
 | Setting | Type | Default | Description |
 |---|---|---|---|
 | `collapseChangelog` | boolean | `false` | Show a condensed changelog after an update. Also condenses extension package changelogs to one line per package. |
+| `allowBackgroundNetwork` | boolean | `false` | Opt in to startup background network requests: the pi.dev new-version check, model catalog refresh and extension package update check. `PI_OFFLINE` or `--offline` suppresses all of them regardless of this setting. Global setting only. |
 | `enableAnalytics` | boolean | `false` | Opt in to analytics data sharing. Currently used only by the experimental first-run setup. |
 | `warnings.anthropicExtraUsage` | boolean | `true` | Warn when Anthropic subscription authentication may use paid extra usage. |
