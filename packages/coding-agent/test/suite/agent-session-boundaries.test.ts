@@ -557,7 +557,9 @@ describe("AgentSession actionable boundaries", () => {
 		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toEqual([]);
-		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_000);
+		// The omitted usage is what this asserts; the default system prompt itself now carries
+		// seven tool definitions, so the sanity bound sits above that baseline.
+		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_500);
 	});
 
 	it("does not trigger successful-response overflow from usage captured before a boundary edit", async () => {
@@ -595,7 +597,9 @@ describe("AgentSession actionable boundaries", () => {
 		await harness.session.waitForIdle();
 
 		expect(harness.eventsOfType("compaction_start")).toEqual([]);
-		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_000);
+		// The omitted usage is what this asserts; the default system prompt itself now carries
+		// seven tool definitions, so the sanity bound sits above that baseline.
+		expect((await harness.session.getContextUsage())?.tokens).toBeLessThan(2_500);
 	});
 
 	it("does not trigger threshold compaction from post-edit usage captured before a later compaction", async () => {

@@ -836,7 +836,9 @@ describe("AgentSession compaction characterization", () => {
 	it("compacts at threshold through the public path while an agent-level follow-up is queued", async () => {
 		vi.useFakeTimers();
 		const harness = await createHarness({
-			models: [{ id: "faux-1", contextWindow: 1500, maxTokens: 100 }],
+			// The default system prompt carries seven tool definitions (~2.3k estimated tokens).
+			// Keep the window just above the first turn so only the queued follow-up crosses it.
+			models: [{ id: "faux-1", contextWindow: 2400, maxTokens: 100 }],
 			settings: { compaction: { enabled: true, keepRecentTokens: 1, reserveTokens: 0 } },
 			extensionFactories: [
 				(pi) => {
@@ -854,7 +856,7 @@ describe("AgentSession compaction characterization", () => {
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
 		await harness.session.prompt("first ".repeat(100));
-		await harness.session.prompt("second ".repeat(100), { streamingBehavior: "followUp" });
+		await harness.session.prompt("second ".repeat(200), { streamingBehavior: "followUp" });
 
 		harness.session.agent.followUp({
 			role: "custom",
