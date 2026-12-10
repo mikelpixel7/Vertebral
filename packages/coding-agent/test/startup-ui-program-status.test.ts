@@ -5,7 +5,7 @@ import type * as PiTui from "@earendil-works/pi-tui";
 import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectTrustContext } from "../src/cli/project-trust.ts";
-import { showFirstTimeSetup, showStartupInput, showStartupSelector } from "../src/cli/startup-ui.ts";
+import { showStartupInput, showStartupSelector } from "../src/cli/startup-ui.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
 import { resolveProjectTrusted } from "../src/core/project-trust.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
@@ -159,17 +159,6 @@ describe("startup dialog program status", () => {
 
 		terminal.type("\r");
 		expect(await result).toBe("Run");
-	});
-
-	it("reports first-time setup as a permission request", async () => {
-		const done = showFirstTimeSetup(SettingsManager.inMemory());
-		const terminal = await startedTerminal();
-		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "pi", kind: "permission", message: "Opt-in to anonymous usage data sharing?" },
-		]);
-
-		terminal.type("\x1b");
-		await done;
 	});
 
 	it("reports an input as blocked on its title", async () => {
