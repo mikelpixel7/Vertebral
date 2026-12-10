@@ -2,7 +2,27 @@
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-10
+
+### Security
+
+- Remote model catalogs can no longer override a provider's `baseUrl` or inject request headers: catalog metadata is whitelisted and every endpoint is pinned to the locally built-in baseline, including offline restore and previously poisoned stores.
+- Project migrations no longer run before project trust is resolved, so an untrusted repository can no longer have its `.pi/commands` rewritten; the migration hint points at shipped documentation.
+- `/reload` no longer auto-trusts the working directory or loads newly added `.pi/extensions` without an explicit prompt, and fails closed when no UI is available.
+- `/bug` no longer uploads transcripts to an upstream endpoint under another project's branding. Upload requires an explicitly configured `VERTEBRAL_BUG_REPORT_URL`, shows the exact destination before sending, and defaults to a zip export.
+- Startup performs no network calls unless asked: catalog refresh, version check and package-update check are opt-in through `allowBackgroundNetwork` or `--online`, and `--offline`/`PI_OFFLINE` remain hard overrides.
+- Tool downloads require consent: `rg`/`fd` are fetched only after an explicit prompt or `pi --install-tools rg,fd`, and `grep`/`find` fail with an actionable error instead of silently degrading.
+- Removed the dead analytics consent UI, the `/privacy` claim with no implementation behind it, and `trackingId` generation.
+
 ### Fixed
+
+- `edit` refuses to corrupt a file that is not valid UTF-8 instead of replacing its bytes.
+- `read` no longer mangles binary and UTF-16 files as U+FFFD.
+- `grep` keeps the matches it already collected when ripgrep reports an error mid-run and warns that the search was incomplete; `find` warns when its results may be incomplete instead of presenting them as complete.
+- `grep`, `find` and `ls` are part of the default toolset.
+- A standalone binary install is pointed at the published `@vertebral/cli` package instead of an unrelated upstream release page.
+
+### Also in this release
 
 - Fixed WSL detection in terminals that start the shell without the WSL environment variables (for example from a systemd user service): the Windows keybinding defaults (`alt+v` image paste, `ctrl+q` follow-up) and the footer's branch polling for repos under `/mnt/<drive>` now apply there too, because all WSL checks share one detection that falls back to `/proc/version`.
 - Fixed HTML export dropping the `$` from the session cost and altering the embedded highlight.js, because `$$` and `$&` in inserted files were expanded as replacement patterns ([#12608](https://github.com/earendil-works/pi/issues/12608), [#12609](https://github.com/earendil-works/pi/pull/12609) by [@acmerfight](https://github.com/acmerfight))
