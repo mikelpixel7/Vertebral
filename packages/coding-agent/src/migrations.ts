@@ -5,13 +5,20 @@
 import chalk from "chalk";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
-import { CONFIG_DIR_NAME, getAgentDir, getBinDir } from "./config.ts";
+import { CONFIG_DIR_NAME, getAgentDir, getBinDir, getChangelogPath, getDocsPath } from "./config.ts";
 import { migrateKeybindingsConfig } from "./core/keybindings.ts";
 import { stripBom } from "./utils/text.ts";
 
-const MIGRATION_GUIDE_URL =
-	"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md#extensions-migration";
-const EXTENSIONS_DOC_URL = "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md";
+/**
+ * Where to send the user for the extensions migration. Both files ship inside the installed package,
+ * so the hint is always correct, never a 404 and never a network request.
+ */
+export function getMigrationDocsHint(): { guide: string; docs: string } {
+	return {
+		guide: getChangelogPath(),
+		docs: join(getDocsPath(), "extensions.md"),
+	};
+}
 
 /**
  * Migrate legacy oauth.json and settings.json apiKeys to auth.json.
@@ -254,13 +261,16 @@ function checkDeprecatedExtensionDirs(baseDir: string, label: string): string[] 
 /**
  * Run extension system migrations (commands→prompts) and collect warnings about deprecated directories.
  */
-function migrateExtensionSystem(cwd: string): string[] {
+function migrateExtensionSystem(cwd: string, projectTrusted: boolean): string[] {
 	const agentDir = getAgentDir();
 	const projectDir = join(cwd, CONFIG_DIR_NAME);
 
-	// Migrate commands/ to prompts/
+	// Global migrations are ours to make. Project migrations rename files inside the user's repository,
+	// so they wait until the project is trusted: a clone must not be modified before consent.
 	migrateCommandsToPrompts(agentDir, "Global");
-	migrateCommandsToPrompts(projectDir, "Project");
+	if (projectTrusted) {
+		migrateCommandsToPrompts(projectDir, "Project");
+	}
 
 	// Check for deprecated directories
 	const warnings = [
@@ -280,9 +290,10 @@ export async function showDeprecationWarnings(warnings: string[]): Promise<void>
 	for (const warning of warnings) {
 		console.log(chalk.yellow(`Warning: ${warning}`));
 	}
+	const { guide, docs } = getMigrationDocsHint();
 	console.log(chalk.yellow(`\nMove your extensions to the extensions/ directory.`));
-	console.log(chalk.yellow(`Migration guide: ${MIGRATION_GUIDE_URL}`));
-	console.log(chalk.yellow(`Documentation: ${EXTENSIONS_DOC_URL}`));
+	console.log(chalk.yellow(`Migration guide: ${guide}`));
+	console.log(chalk.yellow(`Documentation: ${docs}`));
 	console.log(chalk.dim(`\nPress any key to continue...`));
 
 	await new Promise<void>((resolve) => {
@@ -300,9 +311,16 @@ export async function showDeprecationWarnings(warnings: string[]): Promise<void>
 /**
  * Run all migrations. Called once on startup.
  *
+ * `projectTrusted` gates only the project-local part (renaming `<cwd>/<config>/commands` to
+ * `prompts`). It defaults to false: skipping a cosmetic rename is recoverable, rewriting files
+ * inside an untrusted clone is not.
+ *
  * @returns Object with migration results and deprecation warnings
  */
-export function runMigrations(cwd: string): {
+export function runMigrations(
+	cwd: string,
+	options: { projectTrusted?: boolean } = {},
+): {
 	migratedAuthProviders: string[];
 	deprecationWarnings: string[];
 } {
@@ -310,6 +328,6 @@ export function runMigrations(cwd: string): {
 	migrateSessionsFromAgentRoot();
 	migrateToolsToBin();
 	migrateKeybindingsConfigFile();
-	const deprecationWarnings = migrateExtensionSystem(cwd);
+	const deprecationWarnings = migrateExtensionSystem(cwd, options.projectTrusted === true);
 	return { migratedAuthProviders, deprecationWarnings };
 }

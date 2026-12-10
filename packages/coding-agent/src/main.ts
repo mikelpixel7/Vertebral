@@ -738,8 +738,14 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
 
-	// Run migrations (pass cwd for project-local migrations)
-	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
+	// Run migrations (pass cwd for project-local migrations). Project-local migrations rename files
+	// inside the repository, so they only run once the project is trusted; a clone must not be
+	// modified before the trust decision. Global (agent dir) migrations are unaffected.
+	const startupProjectTrusted =
+		!hasTrustRequiringProjectResources(cwd) || new ProjectTrustStore(agentDir).get(cwd) === true;
+	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd, {
+		projectTrusted: startupProjectTrusted,
+	});
 	time("runMigrations");
 
 	const startupSettingsManager = SettingsManager.create(cwd, agentDir);
