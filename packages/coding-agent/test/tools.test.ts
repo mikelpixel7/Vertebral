@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import type { TUI } from "@earendil-works/pi-tui";
+import { execFileSync } from "child_process";
 import { applyPatch } from "diff";
 import {
 	chmodSync,
@@ -80,6 +81,32 @@ function createTinyBmp1x1Red24bpp(): Buffer {
 	buffer.writeUInt32LE(4, 34);
 	buffer[56] = 0xff;
 	return buffer;
+}
+
+const isRootPosix = process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() === 0;
+
+async function withUnreadableDir(dir: string, fn: () => Promise<void>): Promise<void> {
+	if (process.platform === "win32") {
+		const whoamiCsv = execFileSync("whoami", ["/user", "/fo", "csv", "/nh"], { encoding: "utf-8" }).trim();
+		const sidMatch = /"(S-[\d-]+)"/.exec(whoamiCsv);
+		if (!sidMatch?.[1]) {
+			throw new Error(`Could not determine current user SID from whoami output: ${whoamiCsv}`);
+		}
+		const sid = sidMatch[1];
+		execFileSync("icacls", [dir, "/deny", `*${sid}:(OI)(CI)(RX)`], { stdio: "ignore" });
+		try {
+			await fn();
+		} finally {
+			execFileSync("icacls", [dir, "/remove:d", `*${sid}`], { stdio: "ignore" });
+		}
+		return;
+	}
+	chmodSync(dir, 0o000);
+	try {
+		await fn();
+	} finally {
+		chmodSync(dir, 0o755);
+	}
 }
 
 describe("Coding Agent Tools", () => {
@@ -1383,6 +1410,46 @@ describe("Coding Agent Tools", () => {
 			expect(getTextOutput(result)).toContain("No matches found");
 			expect(existsSync(marker)).toBe(false);
 		});
+
+		it.skipIf(isRootPosix)(
+			"should keep matches and warn when an unreadable directory causes ripgrep to exit 2",
+			async () => {
+				const readableDir = join(testDir, "readable");
+				const blockedDir = join(testDir, "blocked");
+				mkdirSync(readableDir, { recursive: true });
+				mkdirSync(blockedDir, { recursive: true });
+				writeFileSync(join(readableDir, "hit.txt"), "needle\n");
+
+				await withUnreadableDir(blockedDir, async () => {
+					const result = await grepTool.execute("test-call-grep-unreadable", {
+						pattern: "needle",
+						path: testDir,
+					});
+					const output = getTextOutput(result);
+					expect(output).toContain("readable/hit.txt:1: needle");
+					expect(output).toContain("[Warning: search was incomplete; ripgrep reported errors (code 2):");
+					expect(result.details?.incomplete).toBe(true);
+					expect(result.details?.warning).toContain("code 2");
+				});
+			},
+		);
+
+		it.skipIf(isRootPosix)("should reject when ripgrep exits 2 with zero matches", async () => {
+			const readableDir = join(testDir, "readable");
+			const blockedDir = join(testDir, "blocked");
+			mkdirSync(readableDir, { recursive: true });
+			mkdirSync(blockedDir, { recursive: true });
+			writeFileSync(join(readableDir, "miss.txt"), "other\n");
+
+			await withUnreadableDir(blockedDir, async () => {
+				await expect(
+					grepTool.execute("test-call-grep-unreadable-empty", {
+						pattern: "needle",
+						path: testDir,
+					}),
+				).rejects.toThrow();
+			});
+		});
 	});
 
 	describe("find tool", () => {
@@ -1540,6 +1607,42 @@ describe("Coding Agent Tools", () => {
 			expect(getTextOutput(over)).toBe("a.txt\n\n[1 results limit reached]");
 			expect(over.details).toEqual({ resultLimitReached: 1 });
 			expect(requestedLimits).toEqual([3, 2]);
+		});
+
+		it.skipIf(isRootPosix)("should warn on partial results when an unreadable directory is encountered", async () => {
+			const readableDir = join(testDir, "readable");
+			const blockedDir = join(testDir, "blocked");
+			mkdirSync(readableDir, { recursive: true });
+			mkdirSync(blockedDir, { recursive: true });
+			writeFileSync(join(readableDir, "hit.txt"), "needle\n");
+
+			await withUnreadableDir(blockedDir, async () => {
+				const result = await findTool.execute("test-call-find-unreadable", {
+					pattern: "*.txt",
+					path: testDir,
+				});
+				const output = getTextOutput(result);
+				expect(output).toContain("readable/hit.txt");
+				expect(output).toContain("[Warning: results may be incomplete;");
+				expect(result.details?.incomplete).toBe(true);
+				expect(typeof result.details?.warning).toBe("string");
+			});
+		});
+
+		it("should not emit an incomplete warning when stopping fd at the result limit", async () => {
+			const subDir = join(testDir, "sub");
+			mkdirSync(subDir, { recursive: true });
+			writeFileSync(join(subDir, "a.txt"), "a\n");
+			writeFileSync(join(subDir, "b.txt"), "b\n");
+
+			const result = await findTool.execute("test-call-find-limit-no-warning", {
+				pattern: "sub/*.txt",
+				path: testDir,
+				limit: 1,
+			});
+			expect(result.details?.resultLimitReached).toBe(1);
+			expect(result.details?.incomplete).toBeUndefined();
+			expect(getTextOutput(result)).not.toContain("Warning: results may be incomplete");
 		});
 	});
 

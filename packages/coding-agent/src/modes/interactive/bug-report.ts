@@ -1,6 +1,5 @@
 import * as path from "node:path";
 import type { Container, EditorComponent, TUI } from "@earendil-works/pi-tui";
-import { getAuthCredential } from "../../cli/auth-command.ts";
 import type { AgentSession } from "../../core/agent-session.ts";
 import {
 	BUG_REPORT_CUSTOM_ENTRY_TYPE,
@@ -11,10 +10,9 @@ import {
 	collectBugReportMetadata,
 	writeBugReportArchive,
 } from "../../core/bug-report.ts";
-import { uploadBugReport } from "../../core/bug-report-upload.ts";
+import { getBugReportUploadUrl, uploadBugReport } from "../../core/bug-report-upload.ts";
 import { clearCrashLog, readCrashLog } from "../../core/crash-log.ts";
 import type { KeybindingsManager } from "../../core/keybindings.ts";
-import { getRadiusGatewayUrl, RADIUS_PROVIDER_ID } from "../../core/radius.ts";
 import { serializeSessionBranch } from "../../core/session-export.ts";
 import { BorderedLoader } from "./components/bordered-loader.ts";
 import { ExtensionEditorComponent } from "./components/extension-editor.ts";
@@ -37,12 +35,13 @@ interface BugReportOptions {
 	includeSession: boolean;
 	includeSummary: boolean;
 	delivery: "upload" | "zip";
+	uploadUrl?: string;
 }
 
 type Overlay = Container & { dispose?: () => void };
 
 const DISCLAIMER =
-	"This report goes to the Vertebral developers (Earendil) and is not shared publicly. It includes your Vertebral version, operating system, the current model and provider configuration (without API keys), loaded extensions, settings, and provider error diagnostics from this session.";
+	"This creates a Vertebral bug report bundle containing your Vertebral version, operating system, the current model and provider configuration (without API keys), loaded extensions, settings, and provider error diagnostics from this session. Nothing is uploaded unless you explicitly confirm an upload to a configured endpoint; otherwise it is exported locally as a zip archive.";
 const TRANSCRIPT_NOTE =
 	"The transcript contains your messages, model output, tool calls and their results, including file contents and command output read during this session.";
 
@@ -88,7 +87,7 @@ export async function reportBug(context: BugReportContext, initialHint?: string)
 	}
 
 	if (options.delivery === "upload") {
-		const failure = await upload(context, bundle);
+		const failure = await upload(context, bundle, options.uploadUrl);
 		if (failure === undefined) return;
 		const fallback = await choose(
 			context,
@@ -131,18 +130,35 @@ async function promptForOptions(
 		includeSummary = summary !== "No";
 	}
 	const description = hint.trim();
-	const delivery = await choose(
-		context,
-		"Bug report",
-		["Upload Report", "Export as Zip", "Cancel"],
-		`Description: ${description || "none"}\nTranscript: ${includeSession ? "included" : "not included"}\nSummary: ${includeSummary ? `written by ${context.session.model?.name ?? "the current model"}` : "none"}\n\nUpload sends the report to ${new URL(getRadiusGatewayUrl()).host}. Export writes a zip archive to the current directory instead.`,
-	);
+	const uploadUrl = getBugReportUploadUrl();
+	const deliveryOptions = uploadUrl ? ["Export as Zip", "Upload Report", "Cancel"] : ["Export as Zip", "Cancel"];
+	const summaryLines = `Description: ${description || "none"}\nTranscript: ${includeSession ? "included" : "not included"}\nSummary: ${includeSummary ? `written by ${context.session.model?.name ?? "the current model"}` : "none"}`;
+	const deliveryDescription = uploadUrl
+		? `${summaryLines}\n\nExport writes a zip archive to the current directory. Upload sends the report to ${uploadUrl}.`
+		: `${summaryLines}\n\nRemote upload is disabled because no Vertebral bug report endpoint is configured. Export writes a zip archive to the current directory.`;
+	const delivery = await choose(context, "Bug report", deliveryOptions, deliveryDescription);
 	if (!delivery || delivery === "Cancel") return undefined;
+	if (delivery === "Upload Report" && uploadUrl) {
+		const confirmed = await choose(
+			context,
+			"Confirm bug report upload",
+			["Cancel", "Confirm upload"],
+			`This will upload the report${includeSession ? " (including the full session transcript and any file contents read during this session)" : ""} to:\n${uploadUrl}\n\nOnly proceed if you trust this destination.`,
+		);
+		if (confirmed !== "Confirm upload") return undefined;
+		return {
+			hint: description || undefined,
+			includeSession,
+			includeSummary,
+			delivery: "upload",
+			uploadUrl,
+		};
+	}
 	return {
 		hint: description || undefined,
 		includeSession,
 		includeSummary,
-		delivery: delivery === "Upload Report" ? "upload" : "zip",
+		delivery: "zip",
 	};
 }
 
@@ -179,16 +195,14 @@ async function buildBundle(
 	};
 }
 
-async function upload(context: BugReportContext, bundle: BugReportBundle): Promise<string | undefined> {
+async function upload(
+	context: BugReportContext,
+	bundle: BugReportBundle,
+	uploadUrl: string | undefined,
+): Promise<string | undefined> {
 	const loader = showLoader(context, "Uploading bug report...");
 	try {
-		const provider = context.session.modelRuntime.getProvider(RADIUS_PROVIDER_ID);
-		const token = provider
-			? getAuthCredential(
-					await context.session.modelRuntime.getAuth(RADIUS_PROVIDER_ID, { minOAuthValidityMs: 5 * 60_000 }),
-				)
-			: undefined;
-		const result = await uploadBugReport(bundle, { token, signal: loader.signal });
+		const result = await uploadBugReport(bundle, { gatewayUrl: uploadUrl, signal: loader.signal });
 		restoreEditor(context, loader);
 		recordInSession(context.session, bundle, { delivery: "upload" });
 		context.showStatus(`Bug report uploaded. Report ID: ${result.id}`);

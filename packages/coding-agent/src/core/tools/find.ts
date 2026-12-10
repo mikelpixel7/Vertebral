@@ -44,6 +44,8 @@ const DEFAULT_LIMIT = 1000;
 export interface FindToolDetails {
 	truncation?: TruncationResult;
 	resultLimitReached?: number;
+	incomplete?: boolean;
+	warning?: string;
 }
 
 /**
@@ -184,7 +186,7 @@ export function createFindToolDefinition(
 							return;
 						}
 
-						const args: string[] = ["--color=never", "--hidden"];
+						const args: string[] = ["--color=never", "--hidden", "--show-errors"];
 
 						// fd normally ignores .gitignore outside git repos, so keep --no-require-git
 						// there. Inside repos, use fd's default git-aware behavior so parent
@@ -261,6 +263,7 @@ export function createFindToolDefinition(
 						// Byte size of all results within the limit, each counted with a trailing newline.
 						let outputBytes = 0;
 						let resultLimitReached = false;
+						let killedDueToLimit = false;
 
 						stopChild = () => {
 							if (!child.killed) {
@@ -284,7 +287,10 @@ export function createFindToolDefinition(
 							if (resultCount === effectiveLimit) {
 								resultLimitReached = true;
 								// Without --max-results, fd keeps listing after the limit.
-								if (windowsPathMatcher) stopChild?.();
+								if (windowsPathMatcher) {
+									killedDueToLimit = true;
+									stopChild?.();
+								}
 								return;
 							}
 							resultCount++;
@@ -303,12 +309,29 @@ export function createFindToolDefinition(
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
-							if (code !== 0 && resultCount === 0) {
-								const errorMsg = stderr.trim() || `fd exited with code ${code}`;
+							const trimmedStderr = stderr.trim();
+							const firstStderrLine = trimmedStderr
+								.split(/\r?\n/)
+								.map((line) => line.trim())
+								.find((line) => line.length > 0);
+							const hasExitError = !killedDueToLimit && code !== 0;
+							const hasStderrError = !killedDueToLimit && Boolean(firstStderrLine);
+							if (hasExitError && resultCount === 0) {
+								const errorMsg = trimmedStderr || `fd exited with code ${code}`;
 								settle(() => reject(new Error(errorMsg)));
 								return;
 							}
 							if (resultCount === 0) {
+								if (hasStderrError) {
+									const warning = `Warning: results may be incomplete; fd reported errors: ${firstStderrLine}`;
+									settle(() =>
+										resolve({
+											content: [{ type: "text", text: `No files found matching pattern\n\n[${warning}]` }],
+											details: { incomplete: true, warning },
+										}),
+									);
+									return;
+								}
 								settle(() =>
 									resolve({
 										content: [{ type: "text", text: "No files found matching pattern" }],
@@ -340,6 +363,16 @@ export function createFindToolDefinition(
 							}
 							if (notices.length > 0) {
 								resultOutput += `\n\n[${notices.join(". ")}]`;
+							}
+							if (hasExitError || hasStderrError) {
+								const warning = hasExitError
+									? firstStderrLine
+										? `Warning: results may be incomplete; fd exited with code ${code}: ${firstStderrLine}`
+										: `Warning: results may be incomplete; fd exited with code ${code}`
+									: `Warning: results may be incomplete; fd reported errors: ${firstStderrLine}`;
+								details.incomplete = true;
+								details.warning = warning;
+								resultOutput += `\n\n[${warning}]`;
 							}
 							settle(() =>
 								resolve({

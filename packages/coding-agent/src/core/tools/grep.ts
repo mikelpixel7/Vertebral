@@ -48,6 +48,8 @@ export interface GrepToolDetails {
 	truncation?: TruncationResult;
 	matchLimitReached?: number;
 	linesTruncated?: boolean;
+	incomplete?: boolean;
+	warning?: string;
 }
 
 /**
@@ -277,7 +279,8 @@ export function createGrepToolDefinition(
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
-							if (!killedDueToLimit && code !== 0 && code !== 1) {
+							const hasSearchError = !killedDueToLimit && code !== 0 && code !== 1;
+							if (hasSearchError && matchCount === 0) {
 								const errorMsg = stderr.trim() || `ripgrep exited with code ${code}`;
 								settle(() => reject(new Error(errorMsg)));
 								return;
@@ -315,6 +318,18 @@ export function createGrepToolDefinition(
 								details.linesTruncated = true;
 							}
 							if (notices.length > 0) output += `\n\n[${notices.join(". ")}]`;
+							if (hasSearchError) {
+								const firstStderrLine = stderr
+									.split(/\r?\n/)
+									.map((line) => line.trim())
+									.find((line) => line.length > 0);
+								const warning = firstStderrLine
+									? `Warning: search was incomplete; ripgrep reported errors (code ${code}): ${firstStderrLine}`
+									: `Warning: search was incomplete; ripgrep reported errors (code ${code})`;
+								details.incomplete = true;
+								details.warning = warning;
+								output += `\n\n[${warning}]`;
+							}
 							settle(() =>
 								resolve({
 									content: [{ type: "text", text: output }],
