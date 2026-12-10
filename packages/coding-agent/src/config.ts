@@ -364,11 +364,13 @@ export function getSelfUpdateUnavailableInstruction(
 	packageName: string,
 	npmCommand?: string[],
 	updatePackageTarget: SelfUpdatePackageTarget = packageName,
+	method: InstallMethod = detectInstallMethod(),
 ): string {
-	const method = detectInstallMethod();
 	const target = normalizeSelfUpdatePackageTarget(updatePackageTarget);
 	if (method === "bun-binary") {
-		return `Download from: https://github.com/earendil-works/pi/releases/latest`;
+		// A standalone bun binary has no package manager to update it, and Vertebral publishes no binaries,
+		// so name the channel that does exist instead of pointing at someone else's release page.
+		return `This standalone binary cannot self-update. Vertebral is published as ${packageName}; install the latest version with: npm install -g ${packageName}@latest`;
 	}
 	const command = getSelfUpdateCommandForMethod(method, packageName, target, npmCommand);
 	// Path-based detection also matches installs that only live under a package manager's directory,

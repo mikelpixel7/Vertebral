@@ -11,6 +11,7 @@ import {
 	getSelfUpdateUnavailableInstruction,
 	getUpdateInstruction,
 	makeConfiguredSelfUpdateCommand,
+	PACKAGE_NAME,
 } from "../src/config.ts";
 
 const execPathDescriptor = Object.getOwnPropertyDescriptor(process, "execPath");
@@ -477,6 +478,35 @@ describe("detectInstallMethod", () => {
 		expect(getSelfUpdateUnavailableInstruction("@earendil-works/pi-coding-agent")).toContain(
 			"the install path is not writable",
 		);
+	});
+});
+
+describe("self-update instruction for a standalone binary", () => {
+	// The install method is injected rather than mocked: `getSelfUpdateUnavailableInstruction` calls the
+	// module-local `detectInstallMethod`, so replacing the module export (vi.mock/vi.spyOn) would not reach
+	// that call and the test would pass while exercising the host's real install method. `method` is the same
+	// injected-default pattern the function already uses for `updatePackageTarget`.
+	test("names the published package and its reinstall command instead of an upstream download page", () => {
+		const instruction = getSelfUpdateUnavailableInstruction(PACKAGE_NAME, undefined, undefined, "bun-binary");
+
+		expect(PACKAGE_NAME).toBe("@vertebral/cli");
+		expect(instruction).toContain("cannot self-update");
+		expect(instruction).toContain("@vertebral/cli");
+		expect(instruction).toContain("npm install -g @vertebral/cli@latest");
+		expect(instruction).not.toContain("earendil-works");
+		expect(instruction).not.toContain("http");
+	});
+
+	test("uses the package name it is given, so a fork is told about its own package", () => {
+		expect(getSelfUpdateUnavailableInstruction("@acme/fork-cli", undefined, undefined, "bun-binary")).toContain(
+			"npm install -g @acme/fork-cli@latest",
+		);
+	});
+
+	test("still resolves the install method by detection when none is injected", () => {
+		// Not a bun binary on this host, so the generic branch must remain reachable.
+		expect(detectInstallMethod()).not.toBe("bun-binary");
+		expect(getSelfUpdateUnavailableInstruction("@vertebral/cli")).not.toContain("cannot self-update");
 	});
 });
 
