@@ -1,6 +1,7 @@
 import { APP_NAME, CONFIG_DIR_NAME } from "../config.ts";
 import { emitProjectTrustEvent } from "./extensions/runner.ts";
 import type { LoadExtensionsResult, ProjectTrustContext } from "./extensions/types.ts";
+import type { ResourceLoaderReloadOptions } from "./resource-loader.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type { DefaultProjectTrust } from "./settings-manager.ts";
 import {
@@ -95,4 +96,53 @@ export async function resolveProjectTrusted(options: ResolveProjectTrustedOption
 		return selected.trusted;
 	}
 	return false;
+}
+
+export type ReloadProjectTrustResolver = (options?: {
+	projectTrustContext?: ProjectTrustContext;
+	projectTrustContextFactory?: (cwd: string) => ProjectTrustContext;
+}) => ResourceLoaderReloadOptions["resolveProjectTrust"] | undefined;
+
+export interface CreateReloadProjectTrustResolverOptions {
+	cwd: string;
+	trustStore: ProjectTrustStore;
+	trustOverride?: boolean;
+	projectTrustByCwd: Map<string, boolean>;
+	getDefaultProjectTrust: () => DefaultProjectTrust;
+	createDefaultProjectTrustContext: (cwd: string) => ProjectTrustContext;
+	onExtensionError?: (message: string) => void;
+}
+
+/**
+ * Create a reload-time project trust resolver that prompts before loading project
+ * resources added after startup unless trust was already decided for this session or cwd.
+ */
+export function createReloadProjectTrustResolver(
+	options: CreateReloadProjectTrustResolverOptions,
+): ReloadProjectTrustResolver {
+	return (reloadOptions) => {
+		if (
+			options.trustOverride !== undefined ||
+			options.projectTrustByCwd.has(options.cwd) ||
+			!hasTrustRequiringProjectResources(options.cwd)
+		) {
+			return undefined;
+		}
+		return async ({ extensionsResult }) => {
+			const trusted = await resolveProjectTrusted({
+				cwd: options.cwd,
+				trustStore: options.trustStore,
+				trustOverride: options.trustOverride,
+				defaultProjectTrust: options.getDefaultProjectTrust(),
+				extensionsResult,
+				projectTrustContext:
+					reloadOptions?.projectTrustContext ??
+					reloadOptions?.projectTrustContextFactory?.(options.cwd) ??
+					options.createDefaultProjectTrustContext(options.cwd),
+				onExtensionError: options.onExtensionError,
+			});
+			options.projectTrustByCwd.set(options.cwd, trusted);
+			return trusted;
+		};
+	};
 }

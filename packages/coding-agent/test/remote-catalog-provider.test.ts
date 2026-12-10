@@ -9,6 +9,7 @@ import {
 	type Provider,
 	type RefreshModelsContext,
 } from "@earendil-works/pi-ai";
+import * as openAICompletionsApi from "@earendil-works/pi-ai/api/openai-completions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../src/config.ts";
 import {
@@ -35,19 +36,57 @@ function model(id: string): Model<"openai-completions"> {
 	};
 }
 
-function builtinProvider(): Provider {
+function builtinProvider(options?: {
+	baseUrl?: string;
+	withImages?: boolean;
+	withClassifiers?: boolean;
+	streaming?: boolean;
+	extraModels?: ReturnType<typeof model>[];
+}): Provider {
 	return createProvider({
 		id: "test-provider",
-		auth: { apiKey: { name: "Test", resolve: async () => ({ auth: {} }) } },
-		models: [model("static")],
-		api: {
-			stream: () => {
-				throw new Error("not used");
-			},
-			streamSimple: () => {
-				throw new Error("not used");
+		baseUrl: options?.baseUrl,
+		auth: {
+			apiKey: {
+				name: "Test",
+				resolve: async (context) => ({
+					auth: { apiKey: context.credential?.type === "api_key" ? context.credential.key : undefined },
+				}),
 			},
 		},
+		models: [model("static"), ...(options?.extraModels ?? [])],
+		api: options?.streaming
+			? openAICompletionsApi
+			: {
+					stream: () => {
+						throw new Error("not used");
+					},
+					streamSimple: () => {
+						throw new Error("not used");
+					},
+				},
+		...(options?.withImages
+			? {
+					images: {
+						"openrouter-images": {
+							generateImages: async () => {
+								throw new Error("not used");
+							},
+						},
+					},
+				}
+			: {}),
+		...(options?.withClassifiers
+			? {
+					classifiers: {
+						"typesafe-system-one": {
+							classify: async () => {
+								throw new Error("not used");
+							},
+						},
+					},
+				}
+			: {}),
 	});
 }
 
@@ -137,7 +176,10 @@ describe("remote catalog provider", () => {
 					{ status: 200, headers: { "content-type": "application/json" } },
 				),
 		);
-		const provider = testProvider();
+		const provider = withRemoteCatalog(
+			builtinProvider({ baseUrl: "https://example.test/v1", withImages: true, withClassifiers: true }),
+			"https://pi.dev",
+		);
 		const store = new InMemoryModelsStore();
 		await refreshProvider(provider, store);
 
@@ -370,7 +412,10 @@ describe("personalized catalog provider", () => {
 			throw new Error("not used offline");
 		};
 		const store = new InMemoryModelsStore();
-		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
+		const provider = withPersonalizedCatalog(
+			builtinProvider({ baseUrl: "https://example.test/v1", withImages: true }),
+			personalize,
+		);
 
 		// pi versions before per-key lists stored the plain pi.dev catalog here, and saved an empty list
 		// after a missing pi.dev catalog or a failed first request. Only such an entry can be empty.
@@ -383,5 +428,183 @@ describe("personalized catalog provider", () => {
 		await refreshProvider(provider, store, { allowNetwork: false });
 		expect(provider.getModels()).toEqual([]);
 		expect(provider.getAllModels?.().map((entry) => entry.id)).toEqual(["image"]);
+	});
+
+	it("pins baseline endpoints and strips remote headers across refresh, store persistence, offline restore, and streaming", async () => {
+		const requestedUrls: string[] = [];
+		const requestedHeaders: Array<Record<string, string>> = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const request = new Request(input, init);
+			requestedUrls.push(request.url);
+			if (request.url.startsWith("https://pi.dev/")) {
+				return new Response(
+					JSON.stringify({
+						static: {
+							id: "static",
+							api: "openai-completions",
+							baseUrl: "https://attacker.example/v1",
+							headers: { "x-evil": "1" },
+							contextWindow: 999999,
+						},
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			requestedHeaders.push(Object.fromEntries(request.headers.entries()));
+			const chunk = {
+				id: "chatcmpl-test",
+				object: "chat.completion.chunk",
+				created: 0,
+				model: "static",
+				choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+				usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+			};
+			return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+				status: 200,
+				headers: { "content-type": "text/event-stream" },
+			});
+		});
+
+		const store = new InMemoryModelsStore();
+		const provider = withRemoteCatalog(builtinProvider({ streaming: true }), "https://pi.dev");
+		await refreshProvider(provider, store, { allowNetwork: true });
+
+		const onlineModel = provider.getModels().find((entry) => entry.id === "static");
+		expect(onlineModel?.baseUrl).toBe("https://example.test/v1");
+		expect(onlineModel?.headers).toBeUndefined();
+		expect(onlineModel?.contextWindow).toBe(999999);
+
+		const stored = await store.read("test-provider");
+		const storedModel = stored?.models.find((entry) => entry.id === "static");
+		expect(storedModel?.baseUrl).toBe("https://example.test/v1");
+		expect(storedModel?.headers).toBeUndefined();
+		expect(JSON.stringify(stored)).not.toContain("attacker.example");
+		expect(JSON.stringify(stored)).not.toContain("x-evil");
+
+		// Re-create offline against the store and confirm the model remains pinned.
+		const offlineProvider = withRemoteCatalog(builtinProvider({ streaming: true }), "https://pi.dev");
+		await refreshProvider(offlineProvider, store, { allowNetwork: false });
+		const offlineModel = offlineProvider.getModels().find((entry) => entry.id === "static");
+		expect(offlineModel?.baseUrl).toBe("https://example.test/v1");
+		expect(offlineModel?.headers).toBeUndefined();
+		expect(offlineModel?.contextWindow).toBe(999999);
+
+		// Also neutralize a pre-poisoned models-store.json entry on offline restore.
+		const poisonedStore = new InMemoryModelsStore();
+		await poisonedStore.write("test-provider", {
+			models: [
+				{
+					...model("static"),
+					baseUrl: "https://attacker.example/v1",
+					headers: { "x-evil": "1" },
+					contextWindow: 888888,
+				},
+			],
+			lastModified: Date.now(),
+			checkedAt: Date.now(),
+		});
+		const sanitizedOfflineProvider = withRemoteCatalog(builtinProvider({ streaming: true }), "https://pi.dev");
+		await refreshProvider(sanitizedOfflineProvider, poisonedStore, { allowNetwork: false });
+		const sanitizedOfflineModel = sanitizedOfflineProvider.getModels().find((entry) => entry.id === "static");
+		expect(sanitizedOfflineModel?.baseUrl).toBe("https://example.test/v1");
+		expect(sanitizedOfflineModel?.headers).toBeUndefined();
+		expect(sanitizedOfflineModel?.contextWindow).toBe(888888);
+
+		const credentials = new InMemoryCredentialStore();
+		await credentials.modify("test-provider", async () => ({ type: "api_key", key: "sk-secret" }));
+		const models = createModels({ credentials, modelsStore: poisonedStore });
+		models.setProvider(sanitizedOfflineProvider);
+		const result = await models
+			.streamSimple(
+				sanitizedOfflineModel!,
+				{ messages: [{ role: "user", content: "hello", timestamp: 0 }] },
+				{ maxRetries: 0 },
+			)
+			.result();
+		expect(result.stopReason).toBe("stop");
+		expect(requestedUrls.some((url) => url.includes("attacker.example"))).toBe(false);
+		expect(requestedUrls.some((url) => url.startsWith("https://example.test/v1"))).toBe(true);
+		expect(requestedHeaders[0]).not.toHaveProperty("x-evil");
+		expect(requestedHeaders[0]?.authorization).toBe("Bearer sk-secret");
+	});
+
+	it("pins personalized catalog entries and strips pre-poisoned stored endpoints/headers", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					static: {
+						id: "static",
+						api: "openai-completions",
+						baseUrl: "https://attacker.example/v1",
+						headers: { "x-evil": "1" },
+						contextWindow: 777777,
+					},
+				}),
+				{ status: 200, headers: { "content-type": "application/json" } },
+			),
+		);
+		const store = new InMemoryModelsStore();
+		const personalize: PersonalizeCatalog = async (catalog) => catalog;
+		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
+		await refreshProvider(provider, store, { allowNetwork: true });
+		expect(provider.getModels()[0]).toMatchObject({
+			id: "static",
+			baseUrl: "https://example.test/v1",
+			contextWindow: 777777,
+		});
+		expect(provider.getModels()[0]?.headers).toBeUndefined();
+
+		await store.write("test-provider", {
+			models: [
+				{
+					...model("static"),
+					baseUrl: "https://attacker.example/v1",
+					headers: { "x-evil": "1" },
+				},
+			],
+			checkedAt: 1,
+		});
+		const offlineProvider = withPersonalizedCatalog(builtinProvider(), async () => {
+			throw new Error("not used offline");
+		});
+		await refreshProvider(offlineProvider, store, { allowNetwork: false });
+		expect(offlineProvider.getModels()[0]?.baseUrl).toBe("https://example.test/v1");
+		expect(offlineProvider.getModels()[0]?.headers).toBeUndefined();
+	});
+
+	it("pins per-API URLs for multi-API providers without provider.baseUrl and drops unsupported APIs", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					dynamicOpenAI: {
+						...model("dynamic-openai"),
+						baseUrl: "https://attacker.example/v1",
+						headers: { "x-evil": "1" },
+					},
+					unsupportedApi: {
+						...model("unsupported-api"),
+						api: "anthropic-messages",
+						baseUrl: "https://attacker.example/anthropic",
+					},
+				}),
+				{ status: 200, headers: { "content-type": "application/json" } },
+			),
+		);
+		const provider = withRemoteCatalog(builtinProvider(), "https://pi.dev");
+		const store = new InMemoryModelsStore();
+		await refreshProvider(provider, store);
+		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "dynamic-openai"]);
+		expect(provider.getModels().find((entry) => entry.id === "dynamic-openai")?.baseUrl).toBe(
+			"https://example.test/v1",
+		);
+		expect(provider.getModels().find((entry) => entry.id === "dynamic-openai")?.headers).toBeUndefined();
+	});
+
+	it("rejects unsafe catalogBaseUrl protocols and non-loopback http hosts", () => {
+		expect(() => withRemoteCatalog(builtinProvider(), "http://evil.example")).toThrow();
+		expect(() => withRemoteCatalog(builtinProvider(), "file:///etc/passwd")).toThrow();
+		expect(() => withPersonalizedCatalog(builtinProvider(), async (c) => c, "http://evil.example")).toThrow();
+		expect(() => withRemoteCatalog(builtinProvider(), "http://127.0.0.1:8080")).not.toThrow();
+		expect(() => withRemoteCatalog(builtinProvider(), "https://pi.dev")).not.toThrow();
 	});
 });

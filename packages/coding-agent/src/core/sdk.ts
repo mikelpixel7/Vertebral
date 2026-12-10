@@ -25,6 +25,7 @@ import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { convertToLlm } from "./messages.ts";
 import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
+import type { ReloadProjectTrustResolver } from "./project-trust.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
 import { assertValidSessionId, getDefaultSessionDir, SessionManager } from "./session-manager.ts";
@@ -114,6 +115,8 @@ export interface CreateAgentSessionOptions {
 	settingsManager?: SettingsManager;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Optional resolver supplying resolveProjectTrust during session reload. */
+	resolveProjectTrustOnReload?: ReloadProjectTrustResolver;
 }
 
 /** Result from createAgentSession */
@@ -665,6 +668,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		resolveProjectTrustOnReload: options.resolveProjectTrustOnReload,
 		durable,
 		durableReopen: { initialId, open: openDurable },
 	});
