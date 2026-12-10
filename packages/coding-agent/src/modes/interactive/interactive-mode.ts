@@ -71,7 +71,7 @@ import {
 import { type AgentSession, type AgentSessionEvent, parseSkillBlock } from "../../core/agent-session.ts";
 import { type AgentSessionRuntime, SessionImportFileNotFoundError } from "../../core/agent-session-runtime.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../core/agent-session-services.ts";
-import { type BackgroundNetworkPolicy, startStartupNetworkChecks } from "../../core/background-network.ts";
+import { startStartupNetworkChecks } from "../../core/background-network.ts";
 import {
 	CACHE_TTL_MS,
 	type CacheMiss,
@@ -485,10 +485,11 @@ export interface InteractiveModeOptions {
 	initialMessages?: string[];
 	/** Force verbose startup (overrides quietStartup setting) */
 	verbose?: boolean;
-	/** --offline: suppress every startup network request. */
-	offline?: boolean;
-	/** --online: allow startup network requests for this session only (never persisted). */
-	online?: boolean;
+	/**
+	 * Whether startup may contact the network. Resolved in main from allowBackgroundNetwork,
+	 * --online, PI_OFFLINE and --offline so the policy lives in one place.
+	 */
+	backgroundNetwork?: boolean;
 	/** TUI layout mode. */
 	tuiMode?: TuiMode;
 	/** Initial interactive theme setting for this invocation. */
@@ -1301,38 +1302,41 @@ export class InteractiveMode {
 
 		// Unprompted startup network requests are opt-in: allowBackgroundNetwork in settings,
 		// or --online for this session. PI_OFFLINE/--offline still suppresses all of them.
-		startStartupNetworkChecks(this.backgroundNetworkPolicy(), {
-			refreshModelCatalogs: async () => {
-				const controller = new AbortController();
-				const timeout = setTimeout(() => controller.abort(), 15_000);
-				try {
-					await refreshModelCatalogs(this.session.modelRuntime, controller.signal);
-					this.updateAvailableProviderCount();
-				} finally {
-					clearTimeout(timeout);
-				}
-			},
-			checkForNewPiVersion: async () => {
-				const newRelease = await checkForNewPiVersion(this.version);
-				if (newRelease) {
-					this.showNewVersionNotification(newRelease);
-				}
-			},
-			checkForPackageUpdates: async () => {
-				try {
-					const updates = await this.checkForPackageUpdates();
-					if (updates.length > 0) {
-						this.showPackageUpdateNotification(updates);
+		startStartupNetworkChecks(
+			{ allowBackgroundNetwork: this.options.backgroundNetwork === true },
+			{
+				refreshModelCatalogs: async () => {
+					const controller = new AbortController();
+					const timeout = setTimeout(() => controller.abort(), 15_000);
+					try {
+						await refreshModelCatalogs(this.session.modelRuntime, controller.signal);
+						this.updateAvailableProviderCount();
+					} finally {
+						clearTimeout(timeout);
 					}
-				} finally {
-					// On Windows, npm can overwrite the shared console title while checking
-					// extension package versions. Restore Pi's title after the startup check.
-					if (process.platform === "win32" && this.isInitialized) {
-						this.updateTerminalTitle();
+				},
+				checkForNewPiVersion: async () => {
+					const newRelease = await checkForNewPiVersion(this.version);
+					if (newRelease) {
+						this.showNewVersionNotification(newRelease);
 					}
-				}
+				},
+				checkForPackageUpdates: async () => {
+					try {
+						const updates = await this.checkForPackageUpdates();
+						if (updates.length > 0) {
+							this.showPackageUpdateNotification(updates);
+						}
+					} finally {
+						// On Windows, npm can overwrite the shared console title while checking
+						// extension package versions. Restore Pi's title after the startup check.
+						if (process.platform === "win32" && this.isInitialized) {
+							this.updateTerminalTitle();
+						}
+					}
+				},
 			},
-		});
+		);
 
 		// Check tmux keyboard setup asynchronously
 		this.checkTmuxKeyboardSetup().then((warning) => {
@@ -1404,18 +1408,6 @@ export class InteractiveMode {
 				this.showError(errorMessage);
 			}
 		}
-	}
-
-	/**
-	 * Policy for unprompted startup network requests. The setting is global-only, so a project
-	 * settings file cannot opt a clone into network traffic; --online covers one session.
-	 */
-	private backgroundNetworkPolicy(): BackgroundNetworkPolicy {
-		return {
-			offline: this.options.offline === true,
-			online: this.options.online === true,
-			allowBackgroundNetwork: this.settingsManager.getAllowBackgroundNetwork(),
-		};
 	}
 
 	private async checkForPackageUpdates(): Promise<string[]> {

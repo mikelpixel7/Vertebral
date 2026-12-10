@@ -409,6 +409,13 @@ describe("parseArgs", () => {
 		});
 	});
 
+	describe("--install-tools flag", () => {
+		test("captures the raw tool list", () => {
+			const result = parseArgs(["--install-tools", "rg,fd"]);
+			expect(result.installTools).toBe("rg,fd");
+		});
+	});
+
 	describe("--online flag", () => {
 		test("parses --online flag", () => {
 			const result = parseArgs(["--online"]);

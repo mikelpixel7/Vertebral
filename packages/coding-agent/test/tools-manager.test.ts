@@ -3,7 +3,12 @@ import type * as Fs from "node:fs";
 import type * as Os from "node:os";
 import { arch, platform } from "os";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
+import {
+	ensureTool,
+	getLatestVersion,
+	setToolDownloadConsentProvider,
+	type ToolStatus,
+} from "../src/utils/tools-manager.ts";
 
 const originalOffline = process.env.PI_OFFLINE;
 
@@ -35,6 +40,7 @@ vi.mock("child_process", async (importOriginal) => {
 afterEach(() => {
 	if (originalOffline === undefined) delete process.env.PI_OFFLINE;
 	else process.env.PI_OFFLINE = originalOffline;
+	setToolDownloadConsentProvider(undefined);
 	vi.unstubAllGlobals();
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
@@ -132,6 +138,7 @@ describe("ensureTool", () => {
 
 	it("surfaces the error cause chain when a download fails", async () => {
 		delete process.env.PI_OFFLINE;
+		setToolDownloadConsentProvider(() => true);
 		const cause = new Error("connect ETIMEDOUT 140.82.113.3:443");
 		vi.stubGlobal(
 			"fetch",
@@ -151,6 +158,55 @@ describe("ensureTool", () => {
 				message: "Failed to download fd: fetch failed: connect ETIMEDOUT 140.82.113.3:443",
 			},
 		]);
+	});
+
+	// Downloads are opt-in: no consent provider, no fetch, and the message names the fix.
+	it.each(["rg", "fd"] as const)(
+		"refuses to download %s without consent and prints the install command",
+		async (tool) => {
+			delete process.env.PI_OFFLINE;
+			const fetchMock = vi.fn();
+			vi.stubGlobal("fetch", fetchMock);
+			const statuses: ToolStatus[] = [];
+
+			const result = await ensureTool(tool, (status) => statuses.push(status));
+
+			expect(result).toBeUndefined();
+			expect(fetchMock).not.toHaveBeenCalled();
+			expect(statuses).toHaveLength(1);
+			expect(statuses[0]).toMatchObject({ type: "warning" });
+			expect(statuses[0]?.message).toContain(`pi --install-tools ${tool}`);
+			expect(statuses[0]?.message).toContain("system package manager");
+			expect(statuses[0]?.message).toContain("allowToolDownloads");
+		},
+	);
+
+	it("downloads when the consent provider grants it", async () => {
+		delete process.env.PI_OFFLINE;
+		setToolDownloadConsentProvider(() => true);
+		const fetchMock = vi.fn(async () => {
+			throw new TypeError("fetch failed", { cause: new Error("connect ETIMEDOUT") });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		await ensureTool("fd", () => {});
+
+		expect(fetchMock).toHaveBeenCalled();
+	});
+
+	it("allowDownload bypasses the consent provider", async () => {
+		delete process.env.PI_OFFLINE;
+		const provider = vi.fn(() => false);
+		setToolDownloadConsentProvider(provider);
+		const fetchMock = vi.fn(async () => {
+			throw new TypeError("fetch failed", { cause: new Error("connect ETIMEDOUT") });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		await ensureTool("rg", () => {}, { allowDownload: true });
+
+		expect(provider).not.toHaveBeenCalled();
+		expect(fetchMock).toHaveBeenCalled();
 	});
 
 	// #11209: ARM32 previously fell back to x86-64 release archives.

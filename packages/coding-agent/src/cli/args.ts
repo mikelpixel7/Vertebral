@@ -50,6 +50,8 @@ export interface Args {
 	offline?: boolean;
 	/** Enable startup network requests for this run only; never written to settings. */
 	online?: boolean;
+	/** Raw tool list to download and install before anything else (`--install-tools rg,fd`). */
+	installTools?: string;
 	tuiMode?: TuiMode;
 	verbose?: boolean;
 	projectTrustOverride?: boolean;
@@ -292,6 +294,8 @@ export function parseArgs(args: string[]): Args {
 			result.offline = true;
 		} else if (arg === "--online") {
 			result.online = true;
+		} else if (arg === "--install-tools" && i + 1 < args.length) {
+			result.installTools = args[++i];
 		} else if (arg.startsWith("@")) {
 			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
 		} else if (arg.startsWith("--")) {
@@ -397,6 +401,7 @@ ${chalk.bold("Options:")}
   --no-approve, -na              Ignore project-local files for this run
   --offline                      Disable startup network operations (same as PI_OFFLINE=1); wins over --online
   --online                       Allow startup network operations for this run without changing settings
+  --install-tools <names>        Download missing helper binaries and exit: rg, fd (comma-separated)
 
 Startup network operations are off unless allowBackgroundNetwork is true in settings.json or
 --online is passed. When on, startup may contact:

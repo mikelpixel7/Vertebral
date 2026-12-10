@@ -2,23 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { isBackgroundNetworkEnabled, startStartupNetworkChecks } from "../src/core/background-network.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import type { Settings } from "../src/core/settings-schema.ts";
-import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { checkForNewPiVersion } from "../src/utils/version-check.ts";
-
-type BackgroundNetworkPolicyContext = {
-	options: { offline?: boolean; online?: boolean };
-	settingsManager: SettingsManager;
-};
-
-const backgroundNetworkPolicyOf = (
-	InteractiveMode.prototype as unknown as {
-		backgroundNetworkPolicy(this: BackgroundNetworkPolicyContext): {
-			offline: boolean;
-			online: boolean;
-			allowBackgroundNetwork: boolean;
-		};
-	}
-).backgroundNetworkPolicy;
 
 function policyFor(
 	settings: Partial<Settings>,
@@ -136,35 +120,14 @@ describe("startup background network policy", () => {
 	});
 });
 
-describe("InteractiveMode.backgroundNetworkPolicy", () => {
-	test("reads the global setting and the session flags", () => {
+describe("allowBackgroundNetwork setting", () => {
+	test("defaults to false and persists the opt-in globally", () => {
 		const settingsManager = SettingsManager.inMemory({});
-		const context: BackgroundNetworkPolicyContext = { options: {}, settingsManager };
+		expect(settingsManager.getAllowBackgroundNetwork()).toBe(false);
 
-		expect(backgroundNetworkPolicyOf.call(context)).toEqual({
-			offline: false,
-			online: false,
-			allowBackgroundNetwork: false,
-		});
-
-		expect(backgroundNetworkPolicyOf.call({ options: { online: true }, settingsManager })).toEqual({
-			offline: false,
-			online: true,
-			allowBackgroundNetwork: false,
-		});
-
-		expect(
-			backgroundNetworkPolicyOf.call({
-				options: { offline: true },
-				settingsManager: SettingsManager.inMemory({ allowBackgroundNetwork: true }),
-			}),
-		).toEqual({ offline: true, online: false, allowBackgroundNetwork: true });
-	});
-
-	test("persists the setting globally", () => {
-		const settingsManager = SettingsManager.inMemory({});
 		settingsManager.setAllowBackgroundNetwork(true);
 		expect(settingsManager.getAllowBackgroundNetwork()).toBe(true);
+
 		settingsManager.setAllowBackgroundNetwork(false);
 		expect(settingsManager.getAllowBackgroundNetwork()).toBe(false);
 	});

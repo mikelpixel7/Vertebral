@@ -67,6 +67,40 @@ function commandExists(cmd: string): boolean {
 	}
 }
 
+export type ToolName = "fd" | "rg";
+
+const TOOL_NAMES: readonly ToolName[] = ["rg", "fd"];
+
+/** Short human name for a tool, e.g. "ripgrep (rg)". */
+export function getToolDisplayName(tool: ToolName): string {
+	const config = TOOLS[tool];
+	return `${config?.name ?? tool} (${tool})`;
+}
+
+/**
+ * Actionable instructions for a missing tool. Downloads are opt-in, so every refusal path
+ * names the explicit command, the system package manager and the persistent setting.
+ */
+export function getToolDownloadHint(tool: ToolName): string {
+	return `Run \`pi --install-tools ${tool}\` to download it, install it with your system package manager, or set allowToolDownloads: true in settings.json.`;
+}
+
+/**
+ * Consent for downloading a missing tool. The CLI registers this; with no provider the answer
+ * is no, so a library or SDK consumer never triggers an unprompted download.
+ */
+let downloadConsentProvider: ((tool: ToolName) => boolean | Promise<boolean>) | undefined;
+
+export function setToolDownloadConsentProvider(
+	provider: ((tool: ToolName) => boolean | Promise<boolean>) | undefined,
+): void {
+	downloadConsentProvider = provider;
+}
+
+export function getDownloadableToolNames(): readonly ToolName[] {
+	return TOOL_NAMES;
+}
+
 // Get the path to a tool (system-wide or in our tools dir).
 // Reads the agent dir: do not call it while modules load, before main() has applied --agent-dir.
 export function getToolPath(tool: "fd" | "rg"): string | null {
@@ -330,14 +364,18 @@ export interface ToolStatus {
 }
 
 /**
- * Ensure a tool is available, downloading if necessary.
+ * Ensure a tool is available. A download happens only with consent: a registered consent
+ * provider must grant it, or the caller must pass `allowDownload` (the explicit
+ * `pi --install-tools` path). This is deliberately NOT gated by allowBackgroundNetwork: the
+ * default toolset needs rg/fd, so a silent refusal would ship broken default tools.
  * Reports progress through `onStatus`; status messages are otherwise silent.
  * Returns the tool path, or undefined if unavailable.
  * Reads the agent dir: do not call it while modules load, before main() has applied --agent-dir.
  */
 export async function ensureTool(
-	tool: "fd" | "rg",
+	tool: ToolName,
 	onStatus?: (status: ToolStatus) => void,
+	options: { allowDownload?: boolean } = {},
 ): Promise<string | undefined> {
 	const existingPath = getToolPath(tool);
 	if (existingPath) {
@@ -367,6 +405,15 @@ export async function ensureTool(
 			message: `${config.name} not found. Automatic download is not supported on ${platform()}/${arch()}. Install ${config.name} with your system package manager.`,
 		});
 		return undefined;
+	}
+
+	// Explicit consent, or the explicit installer command, is required before any download.
+	if (options.allowDownload !== true) {
+		const granted = downloadConsentProvider === undefined ? false : await downloadConsentProvider(tool);
+		if (!granted) {
+			onStatus?.({ type: "warning", message: `${config.name} not found. ${getToolDownloadHint(tool)}` });
+			return undefined;
+		}
 	}
 
 	// Tool not found - download it

@@ -1080,6 +1080,20 @@ export class SettingsManager {
 		this.save();
 	}
 
+	/**
+	 * Whether pi may download missing helper binaries. Tri-state and global-only: unset asks once
+	 * in interactive mode, and a project settings file can never opt a clone into a download.
+	 */
+	getAllowToolDownloads(): boolean | undefined {
+		return this.globalSettings.allowToolDownloads;
+	}
+
+	setAllowToolDownloads(allowed: boolean): void {
+		this.globalSettings.allowToolDownloads = allowed;
+		this.markModified("allowToolDownloads");
+		this.save();
+	}
+
 	getEnableAnalytics(): boolean {
 		return this.settings.enableAnalytics ?? SETTINGS_DEFAULTS.enableAnalytics;
 	}

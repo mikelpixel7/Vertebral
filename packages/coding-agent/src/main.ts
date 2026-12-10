@@ -33,6 +33,7 @@ import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
 import { buildInitialMessage } from "./cli/initial-message.ts";
+import { parseInstallToolsList, runInstallTools } from "./cli/install-tools.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
@@ -66,6 +67,7 @@ import { assertValidSessionId, SessionManager } from "./core/session-manager.ts"
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
+import { ensureToolDownloadConsent } from "./core/tool-download-consent.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli.lazy.ts";
@@ -76,6 +78,7 @@ import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/inte
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
+import { setToolDownloadConsentProvider } from "./utils/tools-manager.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
 const EXTENSION_LOAD_FAILURE_HINT = `Hint: Start without extensions using "${APP_NAME} -ne".`;
@@ -677,6 +680,20 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	}
 
 	const parsed = parseArgs(args);
+
+	// Explicit, consented tool download. Runs before any session so it works on a bare install.
+	if (parsed.installTools !== undefined) {
+		const { tools, invalid } = parseInstallToolsList(parsed.installTools);
+		if (invalid.length > 0) {
+			console.error(chalk.red(`Error: unknown tool(s): ${invalid.join(", ")}. Valid names: rg, fd`));
+			process.exit(1);
+		}
+		if (tools.length === 0) {
+			console.error(chalk.red("Error: --install-tools requires at least one tool name: rg, fd"));
+			process.exit(1);
+		}
+		process.exit(await runInstallTools(tools));
+	}
 	if (parsed.diagnostics.length > 0) {
 		for (const d of parsed.diagnostics) {
 			const color = d.type === "error" ? chalk.red : chalk.yellow;
@@ -959,6 +976,18 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
 
+	// Tool downloads are opt-in and never silent. Interactive mode asks once before the TUI
+	// starts (a mid-turn dialog would deadlock the tool waiting on the UI) and remembers the
+	// answer globally; every other mode refuses with the explicit install command.
+	setToolDownloadConsentProvider(() => settingsManager.getAllowToolDownloads() === true);
+	if (appMode === "interactive") {
+		await ensureToolDownloadConsent({
+			settingsManager,
+			select: (prompt, choices) => showStartupSelector<boolean>(settingsManager, prompt, choices),
+			onStatus: (status) => console.error(chalk.dim(status.message)),
+		});
+	}
+
 	// Taking them marks them reported, so the modes do not report them again after a session replacement.
 	const startupDiagnostics = deduplicateDiagnostics([
 		...startupSettingsDiagnostics,
@@ -1025,17 +1054,16 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		process.exit(1);
 	}
 
-	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
 	// Startup network requests are opt-in (allowBackgroundNetwork setting or --online); PI_OFFLINE and
-	// --offline suppress them regardless of the setting.
-	if (
-		appMode === "rpc" &&
-		isBackgroundNetworkEnabled({
-			offline: offlineMode,
-			online: parsed.online === true,
-			allowBackgroundNetwork: settingsManager.getAllowBackgroundNetwork(),
-		})
-	) {
+	// --offline suppress them regardless of the setting. Resolved once here and handed to interactive mode.
+	const backgroundNetwork = isBackgroundNetworkEnabled({
+		offline: offlineMode,
+		online: parsed.online === true,
+		allowBackgroundNetwork: settingsManager.getAllowBackgroundNetwork(),
+	});
+
+	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
+	if (appMode === "rpc" && backgroundNetwork) {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 15_000);
 		void modelRuntime
@@ -1059,8 +1087,7 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			initialImages,
 			initialMessages: parsed.messages,
 			verbose: parsed.verbose,
-			offline: offlineMode,
-			online: parsed.online === true,
+			backgroundNetwork,
 			tuiMode: parsed.tuiMode,
 			initialThemeSetting: parsed.useTheme,
 			programResumeToken,

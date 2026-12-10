@@ -324,6 +324,12 @@ export const SettingsSchema = Type.Object(
 				default: SETTINGS_DEFAULTS.allowBackgroundNetwork,
 			}),
 		),
+		allowToolDownloads: Type.Optional(
+			Type.Boolean({
+				description:
+					"Allow pi to download missing helper binaries (ripgrep for grep, fd for find) when a tool needs them. Unset asks once in interactive mode; false refuses and prints the install command. Global setting only.",
+			}),
+		),
 		enableAnalytics: Type.Optional(
 			Type.Boolean({
 				description: "Opt in to analytics data sharing.",
