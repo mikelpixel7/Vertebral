@@ -199,7 +199,7 @@ export async function openDurableHost(options: DurableHostOptions): Promise<Dura
 	}
 	const release = await lockDurableStorage(directory);
 	try {
-		const storage = await openNodeJsonlStorage(directory, BACKGROUND_CONTEXT);
+		const storage = await openNodeJsonlStorage(directory, BACKGROUND_CONTEXT, { fsync: true });
 		try {
 			const host = await openHost(options, storage);
 			let closing: Promise<void> | undefined;

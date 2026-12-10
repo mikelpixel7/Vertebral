@@ -3,8 +3,21 @@
  */
 
 import chalk from "chalk";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
-import { dirname, join } from "path";
+import { randomBytes } from "crypto";
+import {
+	closeSync,
+	existsSync,
+	fsyncSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "fs";
+import { basename, dirname, join } from "path";
 import { CONFIG_DIR_NAME, getAgentDir, getBinDir, getChangelogPath, getDocsPath } from "./config.ts";
 import { migrateKeybindingsConfig } from "./core/keybindings.ts";
 import { stripBom } from "./utils/text.ts";
@@ -20,6 +33,29 @@ export function getMigrationDocsHint(): { guide: string; docs: string } {
 	};
 }
 
+function writeFileAtomicSync(targetPath: string, content: string, mode: number): void {
+	const dir = dirname(targetPath);
+	mkdirSync(dir, { recursive: true });
+	const tempPath = join(dir, `.${basename(targetPath)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
+	try {
+		const fd = openSync(tempPath, "wx", mode);
+		try {
+			writeFileSync(fd, content, "utf-8");
+			fsyncSync(fd);
+		} finally {
+			closeSync(fd);
+		}
+		renameSync(tempPath, targetPath);
+	} catch (err) {
+		try {
+			rmSync(tempPath, { force: true });
+		} catch {
+			// Best-effort cleanup of temp file
+		}
+		throw err;
+	}
+}
+
 /**
  * Migrate legacy oauth.json and settings.json apiKeys to auth.json.
  *
@@ -31,49 +67,136 @@ export function migrateAuthToAuthJson(): string[] {
 	const oauthPath = join(agentDir, "oauth.json");
 	const settingsPath = join(agentDir, "settings.json");
 
-	// Skip if auth.json already exists
-	if (existsSync(authPath)) return [];
-
-	const migrated: Record<string, unknown> = {};
-	const providers: string[] = [];
-
-	// Migrate oauth.json
-	if (existsSync(oauthPath)) {
+	// Skip if auth.json already exists as a file; do not treat a directory at authPath as migrated.
+	if (existsSync(authPath)) {
 		try {
-			const oauth = JSON.parse(stripBom(readFileSync(oauthPath, "utf-8")));
-			for (const [provider, cred] of Object.entries(oauth)) {
-				migrated[provider] = { type: "oauth", ...(cred as object) };
-				providers.push(provider);
+			if (!statSync(authPath).isDirectory()) {
+				return [];
 			}
-			renameSync(oauthPath, `${oauthPath}.migrated`);
 		} catch {
-			// Skip on error
+			return [];
 		}
 	}
 
-	// Migrate settings.json apiKeys
+	const migrated: Record<string, unknown> = {};
+	const providers: string[] = [];
+	let hasOauthToRename = false;
+	let settingsWithoutApiKeys: Record<string, unknown> | undefined;
+
+	// Collect oauth.json credentials in memory without mutating the source file
+	if (existsSync(oauthPath)) {
+		try {
+			const oauth = JSON.parse(stripBom(readFileSync(oauthPath, "utf-8"))) as unknown;
+			if (typeof oauth !== "object" || oauth === null || Array.isArray(oauth)) {
+				throw new Error("Expected a JSON object");
+			}
+			for (const [provider, cred] of Object.entries(oauth)) {
+				if (typeof cred !== "object" || cred === null || Array.isArray(cred)) {
+					throw new Error(`Invalid credential entry for provider "${provider}"`);
+				}
+				migrated[provider] = { type: "oauth", ...(cred as Record<string, unknown>) };
+				providers.push(provider);
+			}
+			hasOauthToRename = true;
+		} catch (err) {
+			console.warn(
+				chalk.yellow(
+					`Warning: Could not read credentials from ${oauthPath}: ${err instanceof Error ? err.message : err}`,
+				),
+			);
+		}
+	}
+
+	// Collect settings.json apiKeys in memory without mutating settings.json
 	if (existsSync(settingsPath)) {
 		try {
 			const content = readFileSync(settingsPath, "utf-8");
-			const settings = JSON.parse(stripBom(content));
-			if (settings.apiKeys && typeof settings.apiKeys === "object") {
-				for (const [provider, key] of Object.entries(settings.apiKeys)) {
+			const settings = JSON.parse(stripBom(content)) as unknown;
+			if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
+				throw new Error("Expected a JSON object");
+			}
+			const settingsRecord = settings as Record<string, unknown>;
+			if (
+				settingsRecord.apiKeys !== undefined &&
+				(typeof settingsRecord.apiKeys !== "object" ||
+					settingsRecord.apiKeys === null ||
+					Array.isArray(settingsRecord.apiKeys))
+			) {
+				throw new Error("Expected settings.apiKeys to be an object");
+			}
+			if (settingsRecord.apiKeys && typeof settingsRecord.apiKeys === "object") {
+				for (const [provider, key] of Object.entries(settingsRecord.apiKeys)) {
 					if (!migrated[provider] && typeof key === "string") {
 						migrated[provider] = { type: "api_key", key };
 						providers.push(provider);
 					}
 				}
-				delete settings.apiKeys;
-				writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+				const updatedSettings = { ...settingsRecord };
+				delete updatedSettings.apiKeys;
+				settingsWithoutApiKeys = updatedSettings;
 			}
-		} catch {
-			// Skip on error
+		} catch (err) {
+			console.warn(
+				chalk.yellow(
+					`Warning: Could not read credentials from ${settingsPath}: ${err instanceof Error ? err.message : err}`,
+				),
+			);
 		}
 	}
 
-	if (Object.keys(migrated).length > 0) {
-		mkdirSync(dirname(authPath), { recursive: true });
-		writeFileSync(authPath, JSON.stringify(migrated, null, 2), { mode: 0o600 });
+	if (Object.keys(migrated).length === 0) {
+		return [];
+	}
+
+	// Write auth.json atomically and verify it parses with all migrated providers before touching sources
+	try {
+		writeFileAtomicSync(authPath, JSON.stringify(migrated, null, 2), 0o600);
+		const verifiedRaw = readFileSync(authPath, "utf-8");
+		const verified = JSON.parse(stripBom(verifiedRaw)) as unknown;
+		if (typeof verified !== "object" || verified === null || Array.isArray(verified)) {
+			throw new Error("auth.json verification failed: expected a JSON object");
+		}
+		for (const provider of providers) {
+			if (!Object.hasOwn(verified, provider)) {
+				throw new Error(`auth.json verification failed: missing migrated provider "${provider}"`);
+			}
+		}
+	} catch (err) {
+		console.error(
+			chalk.red(`Error: Could not migrate credentials to ${authPath}: ${err instanceof Error ? err.message : err}`),
+		);
+		return [];
+	}
+
+	// Only after auth.json is verified on disk, archive oauth.json and strip apiKeys from settings.json
+	if (hasOauthToRename) {
+		try {
+			renameSync(oauthPath, `${oauthPath}.migrated`);
+		} catch (err) {
+			console.warn(
+				chalk.yellow(
+					`Warning: Migrated credentials to ${authPath}, but could not rename ${oauthPath}: ${err instanceof Error ? err.message : err}`,
+				),
+			);
+		}
+	}
+
+	if (settingsWithoutApiKeys !== undefined) {
+		try {
+			let settingsMode = 0o600;
+			try {
+				settingsMode = statSync(settingsPath).mode & 0o777;
+			} catch {
+				// Fall back to 0o600 if mode cannot be read
+			}
+			writeFileAtomicSync(settingsPath, JSON.stringify(settingsWithoutApiKeys, null, 2), settingsMode);
+		} catch (err) {
+			console.warn(
+				chalk.yellow(
+					`Warning: Migrated credentials to ${authPath}, but could not remove apiKeys from ${settingsPath}: ${err instanceof Error ? err.message : err}`,
+				),
+			);
+		}
 	}
 
 	return providers;
