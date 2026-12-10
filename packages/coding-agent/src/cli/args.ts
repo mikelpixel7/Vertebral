@@ -402,15 +402,15 @@ ${chalk.bold("Options:")}
   --offline                      Disable startup network operations (same as PI_OFFLINE=1); wins over --online
   --online                       Allow startup network operations for this run without changing settings
   --install-tools <names>        Download missing helper binaries and exit: rg, fd (comma-separated)
+  --                             End option parsing; treat remaining arguments as messages/files
+  --help, -h                     Show this help
+  --version, -v                  Show version number
 
 Startup network operations are off unless allowBackgroundNetwork is true in settings.json or
 --online is passed. When on, startup may contact:
   https://pi.dev/api/latest-version                  new-version check
   https://pi.dev/api/models/providers/<provider-id>  model catalog refresh
   the configured npm registry and git remotes        extension package update check
-  --                             End option parsing; treat remaining arguments as messages/files
-  --help, -h                     Show this help
-  --version, -v                  Show version number
 
 Extensions can register additional flags (e.g., --plan from plan-mode extension).${extensionFlagsText}
 
