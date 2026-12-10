@@ -53,7 +53,7 @@ import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } f
 import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
 import type { ProgressEvent } from "./core/package-manager.ts";
-import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
+import { type AppMode, createReloadProjectTrustResolver, resolveProjectTrusted } from "./core/project-trust.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
 	formatMissingSessionCwdPrompt,
@@ -785,11 +785,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	time("createSessionManager");
 
 	const trustStore = new ProjectTrustStore(agentDir);
-	const sessionCwd = sessionManager.getCwd();
-	const autoTrustOnReloadCwd =
-		parsed.projectTrustOverride === undefined && !hasTrustRequiringProjectResources(sessionCwd)
-			? sessionCwd
-			: undefined;
 	const trustPromptMode: AppMode = parsed.help || parsed.listModels !== undefined ? "print" : appMode;
 	const projectTrustByCwd = new Map<string, boolean>();
 
@@ -921,6 +916,21 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			}
 		}
 
+		const resolveProjectTrustOnReload = createReloadProjectTrustResolver({
+			cwd,
+			trustStore,
+			trustOverride: parsed.projectTrustOverride,
+			projectTrustByCwd,
+			getDefaultProjectTrust: () => startupSettingsManager.getDefaultProjectTrust(),
+			createDefaultProjectTrustContext: (targetCwd) =>
+				createProjectTrustContext({
+					cwd: targetCwd,
+					mode: appMode,
+					settingsManager: startupSettingsManager,
+					hasUI: false,
+				}),
+		});
+
 		const created = await createAgentSessionFromServices({
 			services,
 			sessionManager,
@@ -932,6 +942,7 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			resolveProjectTrustOnReload,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {
@@ -1049,7 +1060,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			startupDiagnostics,
 			// A fallback to another model is already in startupDiagnostics.
 			modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
-			autoTrustOnReloadCwd,
 			initialMessage,
 			initialImages,
 			initialMessages: parsed.messages,

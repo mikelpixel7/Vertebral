@@ -177,6 +177,7 @@ import {
 	type MessageEndEvent,
 	type MessageStartEvent,
 	type MessageUpdateEvent,
+	type ProjectTrustContext,
 	type ReplacedSessionContext,
 	type SessionBeforeCompactResult,
 	type SessionBeforeTreeResult,
@@ -208,8 +209,9 @@ import {
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
+import type { ReloadProjectTrustResolver } from "./project-trust.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
-import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import type { ResourceExtensionPaths, ResourceLoader, ResourceLoaderReloadOptions } from "./resource-loader.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
 	type BranchSummaryEntry,
@@ -414,6 +416,8 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Optional resolver that supplies resolveProjectTrust during reload() when project resources appear. */
+	resolveProjectTrustOnReload?: ReloadProjectTrustResolver;
 }
 
 export interface ExtensionBindings {
@@ -722,6 +726,7 @@ export class AgentSession {
 	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
 	/** Prompt options after before_agent_start mutations for the active run. */
 	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
+	private _resolveProjectTrustOnReload?: ReloadProjectTrustResolver;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -735,6 +740,7 @@ export class AgentSession {
 		this._durable = config.durable;
 		this._durableId = config.durableReopen?.initialId;
 		this._openDurable = config.durableReopen?.open;
+		this._resolveProjectTrustOnReload = config.resolveProjectTrustOnReload;
 		this._cacheWarmer = config.cacheWarmer;
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = (entry) => this._emit({ type: "entry_appended", entry });
@@ -6316,7 +6322,12 @@ export class AgentSession {
 		});
 	}
 
-	async reload(options?: { beforeSessionStart?: () => void | Promise<void> }): Promise<void> {
+	async reload(options?: {
+		beforeSessionStart?: () => void | Promise<void>;
+		resolveProjectTrust?: ResourceLoaderReloadOptions["resolveProjectTrust"];
+		projectTrustContext?: ProjectTrustContext;
+		projectTrustContextFactory?: (cwd: string) => ProjectTrustContext;
+	}): Promise<void> {
 		if (this.isStreaming) {
 			throw new Error("Wait for the current response to finish before reloading.");
 		}
@@ -6328,6 +6339,12 @@ export class AgentSession {
 		const previousFlagValues = oldRunner.getFlagValues();
 		await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
 		oldRunner.invalidate();
+		const resolveProjectTrust =
+			options?.resolveProjectTrust ??
+			this._resolveProjectTrustOnReload?.({
+				projectTrustContext: options?.projectTrustContext,
+				projectTrustContextFactory: options?.projectTrustContextFactory,
+			});
 		const getDefaultTools = () =>
 			this._usesDefaultTools
 				? applyToolModifiers(
@@ -6336,10 +6353,12 @@ export class AgentSession {
 					)
 				: [];
 		const previousDefaultTools = new Set(getDefaultTools());
-		await this.settingsManager.reload();
-		this.syncQueueModesFromSettings();
+		if (!resolveProjectTrust) {
+			await this.settingsManager.reload();
+		}
 		resetApiProviders();
-		await this._resourceLoader.reload();
+		await this._resourceLoader.reload(resolveProjectTrust ? { resolveProjectTrust } : undefined);
+		this.syncQueueModesFromSettings();
 		await this.flushDurableConfig();
 		const activeBeforeReload = this.getActiveToolNames();
 		// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
