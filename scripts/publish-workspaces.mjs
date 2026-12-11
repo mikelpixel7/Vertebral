@@ -11,7 +11,12 @@
  *   node scripts/publish-workspaces.mjs --list                 # order only, no npm calls
  *   node scripts/publish-workspaces.mjs --dry-run              # npm publish --dry-run each
  *   node scripts/publish-workspaces.mjs                        # real publish (needs OIDC)
+ *   node scripts/publish-workspaces.mjs --tag next             # publish under a dist-tag
  *   node scripts/publish-workspaces.mjs --only @vertebral/cli   # single package
+ *
+ * A dist-tag is mandatory when a package already exists at a higher version: @vertebral/cli was
+ * published at 1.8.0, so npm refuses to move `latest` back to 0.1.0. Publishing the 0.1.0 stack
+ * under `next` leaves `latest` where it is until the operator promotes it on purpose.
  */
 
 import { execFileSync } from "node:child_process";
@@ -25,6 +30,12 @@ const listOnly = args.includes("--list");
 const dryRun = args.includes("--dry-run");
 const onlyIndex = args.indexOf("--only");
 const only = onlyIndex === -1 ? null : args[onlyIndex + 1];
+const tagIndex = args.indexOf("--tag");
+const tag = tagIndex === -1 ? "latest" : args[tagIndex + 1];
+if (!tag || tag.startsWith("--")) {
+	console.error("--tag needs a value, e.g. --tag next");
+	process.exit(2);
+}
 
 function loadWorkspacePackages() {
 	const packages = new Map();
@@ -103,17 +114,28 @@ for (const [index, name] of target.entries()) {
 	console.log(`  ${String(index + 1).padStart(2)}. ${name}@${packages.get(name).version}`);
 }
 
+// Windows ships npm as a .cmd shim, which execFile cannot start without a shell.
+function npmCommand() {
+	return process.platform === "win32" ? "npm.cmd" : "npm";
+}
+
 if (listOnly) process.exit(0);
 
 for (const [index, name] of target.entries()) {
 	const pkg = packages.get(name);
 	console.log(`\n=== ${index + 1}/${target.length} ${name}@${pkg.version} ===`);
-	const npmArgs = ["publish", "--access", "public", "--provenance"];
+	const npmArgs = ["publish", "--access", "public", "--provenance", "--tag", tag];
 	if (dryRun) npmArgs.push("--dry-run");
 	try {
-		execFileSync("npm", npmArgs, { cwd: pkg.dir, stdio: "inherit", env: process.env });
+		execFileSync(npmCommand(), npmArgs, {
+			cwd: pkg.dir,
+			stdio: "inherit",
+			env: process.env,
+			// Node refuses to start a .cmd shim without a shell, and npm is one on Windows.
+			shell: process.platform === "win32",
+		});
 	} catch (error) {
-		console.error(`\npublish FAILED at ${name}@${pkg.version} (exit ${error.status ?? "?"}).`);
+		console.error(`\npublish FAILED at ${name}@${pkg.version} (exit ${error.status ?? error.message}).`);
 		console.error(
 			"A partially published stack cannot be withdrawn, only deprecated. Correct the cause, then resume with --only for the remaining packages.",
 		);
