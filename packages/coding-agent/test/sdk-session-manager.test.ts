@@ -8,6 +8,7 @@ import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
+import { wrapToolDefinition } from "../src/core/tools/tool-definition-wrapper.ts";
 import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 describe("createAgentSession session manager defaults", () => {
@@ -84,9 +85,10 @@ describe("createAgentSession session manager defaults", () => {
 		expect(session.sessionManager).toBe(sessionManager);
 		expect(session.systemPrompt).toContain(`<cwd>\n${sessionCwd}\n</cwd>`);
 
-		const bashTool = session.agent.state.tools.find((tool) => tool.name === "bash");
+		expect(session.getActiveToolNames()).toContain("bash");
+		const bashTool = session.getToolDefinition("bash");
 		expect(bashTool).toBeTruthy();
-		const result = await bashTool!.execute("test", { command: "pwd" });
+		const result = await wrapToolDefinition(bashTool!).execute("test", { command: "pwd" });
 		const output = result.content
 			.filter((item): item is { type: "text"; text: string } => item.type === "text")
 			.map((item) => item.text)

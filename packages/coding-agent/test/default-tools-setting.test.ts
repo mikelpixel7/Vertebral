@@ -15,6 +15,17 @@ import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 type ToolOptions = Pick<CreateAgentSessionOptions, "tools" | "excludeTools" | "noTools" | "customTools">;
 
+const builtinToolNames = [
+	"bash",
+	"edit",
+	"find",
+	"grep",
+	"ls",
+	...(process.platform === "win32" ? ["powershell"] : []),
+	"read",
+	"write",
+];
+
 describe("defaultTools setting", () => {
 	let tempDir: string;
 	let agentDir: string;
@@ -92,18 +103,24 @@ describe("defaultTools setting", () => {
 				.getAllTools()
 				.map((tool) => tool.name)
 				.sort(),
-		).toEqual(["bash", "edit", "find", "grep", "ls", "powershell", "read", "write"]);
+		).toEqual(builtinToolNames);
 		expect(session.getActiveToolNames()).toEqual(["grep", "find"]);
 		expect(session.systemPrompt).toContain("- grep:");
 		expect(session.systemPrompt).not.toContain("- read:");
 		session.dispose();
 	});
 
-	it("can select powershell instead of bash", async () => {
+	it("selects powershell instead of bash only where the built-in PowerShell tool ships", async () => {
 		const session = await createSession(["read", "powershell", "edit", "write"]);
 
-		expect(session.getActiveToolNames()).toEqual(["read", "powershell", "edit", "write"]);
-		expect(session.systemPrompt).toContain("- powershell: Execute PowerShell commands");
+		const expected =
+			process.platform === "win32"
+				? ["read", "powershell", "edit", "write"]
+				: ["read", "edit", "write"];
+		expect(session.getActiveToolNames()).toEqual(expected);
+		if (process.platform === "win32") {
+			expect(session.systemPrompt).toContain("- powershell: Execute PowerShell commands");
+		}
 		expect(session.systemPrompt).not.toContain("- bash:");
 		session.dispose();
 	});
@@ -562,7 +579,7 @@ describe("defaultTools setting", () => {
 				.getAllTools()
 				.map((tool) => tool.name)
 				.sort(),
-		).toEqual(["bash", "edit", "find", "grep", "ls", "powershell", "read", "write"]);
+		).toEqual(builtinToolNames);
 		expect(session.getActiveToolNames()).toEqual(["ls"]);
 		session.dispose();
 	});
