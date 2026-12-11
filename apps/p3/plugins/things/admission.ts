@@ -15,7 +15,7 @@ import {
 	type P3Principal,
 	until,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Answers } from "./access.ts";
 import { AccessHandles, Gives } from "./contract.server.ts";
 import type { Caller } from "./contract.ts";

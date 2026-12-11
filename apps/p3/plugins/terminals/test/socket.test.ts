@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, until } from "@vertebral/p3/v1";
 import { eventually, within } from "../../../test/until.ts";
 import { TERMINAL_BACKLOG } from "../../environments/contract.terminal-host.server.ts";
 import { SOCKET_PATH, SOCKET_REFUSED } from "../kind.ts";

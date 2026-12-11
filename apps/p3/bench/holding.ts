@@ -9,7 +9,7 @@
 // Run from apps/p3 with Node 26:
 //   node --expose-gc --conditions=source --disable-warning=ExperimentalWarning bench/holding.ts
 
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
 import {
 	type ChordStore,
 	createHost,
@@ -20,8 +20,8 @@ import {
 	type PluginFacet,
 	Session,
 	until,
-} from "@earendil-works/p3/v1";
-import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@vertebral/p3/v1/worker";
 import { serveAgentThings } from "../plugins/sessions/agent-things.ts";
 import { serveHolding } from "../plugins/sessions/holding.ts";
 import { ThingsStore } from "../plugins/things/contract.server.ts";
@@ -33,7 +33,7 @@ import thingsWorker from "../plugins/things/worker.ts";
 
 const BY: Source = { kind: "plugin", plugin: "bench" };
 
-const SESSIONS = "@earendil-works/p3-sessions";
+const SESSIONS = "@vertebral/p3-sessions";
 
 const RUNS = 30;
 
@@ -60,7 +60,7 @@ async function setup(n: number): Promise<{ w: World; worker: Host<P3Principal>; 
 			name: "p3.worker",
 			facet: defineFacet((host) => host.serve(WorkerRuntimeRegistry, { compose: (): WorkerRuntime => runtime })),
 		},
-		{ name: "@earendil-works/p3-things", facet: thingsWorker },
+		{ name: "@vertebral/p3-things", facet: thingsWorker },
 		{
 			name: "bench-part",
 			facet: defineFacet((_host, self) => {

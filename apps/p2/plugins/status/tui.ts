@@ -5,9 +5,9 @@
 // without either, tokens show without a percentage. The session total (children and tools included,
 // `SessionMetrics`) is labeled "session". `/session` lists the same numbers with their scopes.
 
-import type { Usage } from "@earendil-works/pi-ai";
-import type { AgentState, ConversationView, UsageState } from "@earendil-works/pi-durable";
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import type { Usage } from "@vertebral/pi-ai";
+import type { AgentState, ConversationView, UsageState } from "@vertebral/pi-durable";
+import { truncateToWidth } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT, followRegistry, liveWith } from "@p2/app/v1";
 import {
 	cacheHitRate,

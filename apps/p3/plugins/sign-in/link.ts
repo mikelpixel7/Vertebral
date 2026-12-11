@@ -3,8 +3,8 @@
 // link answers with. A sign-in issued for a person a removal took meanwhile is revoked before it is answered: the
 // removal ends the sign-ins it sees after its commit, the issuer checks after issuing, so none outlives both.
 
-import type { Ctx } from "@earendil-works/p3/v1";
-import type { HttpRequest, HttpResponse } from "@earendil-works/p3/v1/server";
+import type { Ctx } from "@vertebral/p3/v1";
+import type { HttpRequest, HttpResponse } from "@vertebral/p3/v1/server";
 import { ThingsStore } from "../things/contract.server.ts";
 import { SignIns } from "./contract.ts";
 

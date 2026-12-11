@@ -4,7 +4,7 @@
 // give. Each caller reads them with its own live queries; Chord shares identical reads (ERNDL-1176), so a hundred
 // holders of one checklist are one read of its items. Its items go when the thing goes (`delete`).
 
-import { defineFacet } from "@earendil-works/p3/v1";
+import { defineFacet } from "@vertebral/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
 import { serveThing } from "../things/serve.ts";
 import { ChecklistKind, MAX_ITEMS } from "./kind.ts";

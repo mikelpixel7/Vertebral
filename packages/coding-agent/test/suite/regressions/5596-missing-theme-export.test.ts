@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fauxAssistantMessage, registerFauxProvider } from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { fauxAssistantMessage, registerFauxProvider } from "@vertebral/pi-ai/compat";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthStorage } from "../../../src/core/auth-storage.ts";
 import { openDurableHost } from "../../../src/core/durable/host.ts";

@@ -157,11 +157,11 @@ Settings also accept built-in extensions as `builtin:<name>` entries; see [Setti
 | Package | Purpose |
 |---------|---------|
 | `@vertebral/cli` | Extension types (`ExtensionAPI`, `ExtensionContext`, events) and helpers |
-| `@earendil-works/pi-agent-core` | Agent message and tool types |
+| `@vertebral/pi-agent-core` | Agent message and tool types |
 | `typebox`, `typebox/compile`, `typebox/value` | Schema definitions for tool parameters |
-| `@earendil-works/pi-ai` | AI utilities (`StringEnum` for string enums, transcript helpers, model types). Inside Pi it also exports TypeBox's `Type`, `Static` and `TSchema`, which the published package no longer re-exports; import them from `typebox` in new code |
-| `@earendil-works/pi-ai/compat`, `/models`, `/oauth`, `/providers/all` | Provider construction, built-in APIs, and OAuth helpers |
-| `@earendil-works/pi-tui` | TUI components for custom rendering |
+| `@vertebral/pi-ai` | AI utilities (`StringEnum` for string enums, transcript helpers, model types). Inside Pi it also exports TypeBox's `Type`, `Static` and `TSchema`, which the published package no longer re-exports; import them from `typebox` in new code |
+| `@vertebral/pi-ai/compat`, `/models`, `/oauth`, `/providers/all` | Provider construction, built-in APIs, and OAuth helpers |
+| `@vertebral/pi-tui` | TUI components for custom rendering |
 
 Vertebral maps these imports to its own copies, so extensions share Vertebral's classes and registries. The legacy `@mariozechner/*` and `@sinclair/typebox` names map to the same modules.
 
@@ -171,7 +171,7 @@ For distributed Pi packages installed with `pi install` (npm or git), runtime de
 
 ### Tool parameter schemas and TypeBox
 
-Pi validates tool arguments as JSON Schema with `@earendil-works/pi-schema`, whatever built the schema; TypeBox schemas are JSON Schema and work unchanged. Before validation, loosely typed arguments are coerced: numeric strings to numbers, `"true"` to `true`, a single value to a one-item array, `null` in an optional property dropped. TypeBox features outside JSON Schema do not apply to tool arguments:
+Pi validates tool arguments as JSON Schema with `@vertebral/pi-schema`, whatever built the schema; TypeBox schemas are JSON Schema and work unchanged. Before validation, loosely typed arguments are coerced: numeric strings to numbers, `"true"` to `true`, a single value to a one-item array, `null` in an optional property dropped. TypeBox features outside JSON Schema do not apply to tool arguments:
 
 - `Type.Refine()` refinements are not run. Check such constraints in `execute()`.
 - `Type.BigInt()`, `Type.Undefined()` and `Type.Void()` reject every argument, since JSON has no such values. Codecs (`Type.Codec()`) do not decode: `execute()` receives the JSON value.
@@ -831,7 +831,7 @@ pi.on("context", async (event, ctx) => {
 Fired before each LLM call, after every `context` handler has run and Vertebral has restored the prompt and tool state. `event.messages` is the full transcript, including the leading system message and any mid-conversation prompt or tool patches (see [Session Format](session-format.md#sessionmessageentry)). The returned messages are sent as they are: this hook owns the prompt and tool declarations for the request.
 
 ```typescript
-import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
+import { getCurrentSystemMessage } from "@vertebral/pi-ai";
 
 pi.on("context_with_system", async (event, ctx) => {
   const cut = findCutIndex(event.messages);
@@ -841,7 +841,7 @@ pi.on("context_with_system", async (event, ctx) => {
 });
 ```
 
-Rules: keep a system message at index 0 (providers read the prompt and initial tool declarations there; Pi reports an error if a handler drops it). Removing a system message removes the tool declarations and section patches it carries. Check your output with `getCurrentSystemPrompt()` and `getCurrentTools()` from `@earendil-works/pi-ai`. Handlers run in extension load order; a `systemPrompt` forced from `before_agent_start` is still projected onto the request afterwards.
+Rules: keep a system message at index 0 (providers read the prompt and initial tool declarations there; Pi reports an error if a handler drops it). Removing a system message removes the tool declarations and section patches it carries. Check your output with `getCurrentSystemPrompt()` and `getCurrentTools()` from `@vertebral/pi-ai`. Handlers run in extension load order; a `systemPrompt` forced from `before_agent_start` is still projected onto the request afterwards.
 
 #### before_provider_headers
 
@@ -1595,7 +1595,7 @@ See [dynamic-tools.ts](../examples/extensions/dynamic-tools.ts) for a full examp
 
 ```typescript
 import { Type } from "typebox";
-import { StringEnum } from "@earendil-works/pi-ai";
+import { StringEnum } from "@vertebral/pi-ai";
 
 pi.registerTool({
   name: "my_tool",
@@ -1753,7 +1753,7 @@ pi.registerCommand("stats", {
 Optional: add argument auto-completion for `/command ...`. `getArgumentCompletions` can also return a `Promise`:
 
 ```typescript
-import type { AutocompleteItem } from "@earendil-works/pi-tui";
+import type { AutocompleteItem } from "@vertebral/pi-tui";
 
 pi.registerCommand("deploy", {
   description: "Deploy to an environment",
@@ -1847,7 +1847,7 @@ If a transformer throws, Vertebral keeps the Markdown produced so far and contin
 Register a custom TUI renderer for custom entries with your `customType`. Custom entries are created with `pi.appendEntry()` and do not participate in LLM context.
 
 ```typescript
-import { Box, Text } from "@earendil-works/pi-tui";
+import { Box, Text } from "@vertebral/pi-tui";
 
 pi.registerEntryRenderer("status-card", (entry, { expanded }, theme) => {
   const data = entry.data as { title: string; count: number };
@@ -1981,10 +1981,10 @@ Dynamic providers can implement `refreshModels`. Vertebral calls it during model
 
 `context.signal` is always a concrete signal and provider callbacks must pass it to blocking I/O. Public `ModelRuntime.refresh()` and `ModelRegistry.refresh()` calls accept an optional signal and are unbounded when it is omitted; extensions and applications choose their own deadlines. Cancellation stops the caller waiting even if a provider ignores the signal, but cooperation is still required to stop the underlying work.
 
-Extensions that need native provider auth, filtering, refresh, or stream behavior can register a complete `Provider` from `@earendil-works/pi-ai`. The provider becomes the composition base and `models.json` overrides still apply above it.
+Extensions that need native provider auth, filtering, refresh, or stream behavior can register a complete `Provider` from `@vertebral/pi-ai`. The provider becomes the composition base and `models.json` overrides still apply above it.
 
 ```typescript
-import { createProvider, openAICompletionsApi } from "@earendil-works/pi-ai/compat";
+import { createProvider, openAICompletionsApi } from "@vertebral/pi-ai/compat";
 
 const provider = createProvider({
   id: "local-server",
@@ -2223,7 +2223,7 @@ async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 
 ```typescript
 import { type Static, Type } from "typebox";
-import { StringEnum } from "@earendil-works/pi-ai";
+import { StringEnum } from "@vertebral/pi-ai";
 
 const myToolSchema = Type.Object({
   action: StringEnum(["list", "add"] as const),
@@ -2298,7 +2298,7 @@ async execute(toolCallId, params) {
 }
 ```
 
-**String enums:** Prefer `StringEnum` from `@earendil-works/pi-ai`. It produces a plain `enum` schema that every provider accepts.
+**String enums:** Prefer `StringEnum` from `@vertebral/pi-ai`. It produces a plain `enum` schema that every provider accepts.
 
 **Structured output:** Declare `outputSchema` and return a matching `structuredContent` when the result is data. The model still receives `content`; programmatic callers such as codemode scripts receive `structuredContent` instead of the text. Tools without `outputSchema` are passed to scripts as their text content. To report a failure that still carries data, return the result with `isError: true` instead of throwing: the model sees an error, and scripts still receive `structuredContent`.
 
@@ -2561,7 +2561,7 @@ Use `context.state` for cross-slot shared state. Keep slot-local caches on the r
 Renders the tool call or header:
 
 ```typescript
-import { Text } from "@earendil-works/pi-tui";
+import { Text } from "@vertebral/pi-tui";
 
 renderCall(args, theme, context) {
   const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
@@ -3060,7 +3060,7 @@ See [github-issue-autocomplete.ts](../examples/extensions/github-issue-autocompl
 For complex UI, use `ctx.ui.custom()`. This temporarily replaces the editor with your component until `done()` is called:
 
 ```typescript
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth } from "@vertebral/pi-tui";
 
 const result = await ctx.ui.custom<boolean>((tui, theme, keybindings, done) => ({
   render(width: number): string[] {
@@ -3127,7 +3127,7 @@ Replace the main input editor with a custom implementation (vim mode, emacs mode
 
 ```typescript
 import { CustomEditor, type ExtensionAPI } from "@vertebral/cli";
-import { matchesKey } from "@earendil-works/pi-tui";
+import { matchesKey } from "@vertebral/pi-tui";
 
 class VimEditor extends CustomEditor {
   private mode: "normal" | "insert" = "insert";
@@ -3178,7 +3178,7 @@ See [modal-editor.ts](../examples/extensions/modal-editor.ts) for a complete exa
 Register a custom renderer for messages with your `customType`. Use message renderers for content that should participate in LLM context:
 
 ```typescript
-import { Text } from "@earendil-works/pi-tui";
+import { Text } from "@vertebral/pi-tui";
 
 pi.registerMessageRenderer("my-extension", (message, options, theme) => {
   const { expanded, outputPad } = options;

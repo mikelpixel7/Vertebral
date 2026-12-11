@@ -5,7 +5,7 @@
 // agents Use and nobody else anything (decision 116). The credential appears in no state, argument or result but
 // `authorize`'s, which only the session's worker gets.
 
-import { arr, map, method, nul, obj, oneOf, opt, type Static, str, union } from "@earendil-works/p3/v1";
+import { arr, map, method, nul, obj, oneOf, opt, type Static, str, union } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { ModelInfo, SignInMethod } from "./contract.ts";
 import { messages } from "./messages.ts";

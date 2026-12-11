@@ -9,9 +9,9 @@
 // owner key of the server's data directory (`--data`, P2_DATA_DIR or ~/.pi/p2). Without `--report` that directory is
 // also reported now. Exits 1 on a difference.
 import { readFileSync } from "node:fs";
-import { type WebSocketLike, webSocketLink } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { ConversationView } from "@earendil-works/pi-durable";
+import { type WebSocketLike, webSocketLink } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { WebSocket } from "ws";
 import { Chat } from "../plugins/chat/contract.ts";
 import { Sessions } from "../plugins/sessions/contract.ts";

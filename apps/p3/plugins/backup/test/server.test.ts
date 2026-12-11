@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -30,13 +30,13 @@ import {
 	Session,
 	sqliteBackend,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type ServerRuntime,
 	ServerRuntime as ServerRuntimeRegistry,
 	WorkerRunners,
-} from "@earendil-works/p3/v1/server";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import environmentsServer from "../../environments/server.ts";
 import { SessionKind } from "../../sessions/kind.ts";
 import sessionsServer from "../../sessions/server.ts";
@@ -70,9 +70,9 @@ async function withServerFacet(
 	test: (t: Awaited<ReturnType<typeof testPlugin>>, owner: P3Principal, sessions: [string, string]) => Promise<void>,
 ): Promise<void> {
 	const stubs = [
-		{ name: "@earendil-works/p3-things", facet: thingsServer },
-		{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
-		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+		{ name: "@vertebral/p3-things", facet: thingsServer },
+		{ name: "@vertebral/p3-sessions", facet: sessionsServer },
+		{ name: "@vertebral/p3-environments", facet: environmentsServer },
 	];
 	const t = await testPlugin(PLUGIN, { kind: "server", stubs }, context);
 	try {
@@ -365,7 +365,7 @@ describe("a store version 1 wrote (decision 125)", () => {
 					};
 				}),
 			);
-			await host.load([{ name: "@earendil-works/p3-backup", facet: v1 }], context);
+			await host.load([{ name: "@vertebral/p3-backup", facet: v1 }], context);
 			const store = await host.get(StoreV1, {}, context);
 			await store.setSession({ session: "s1", choice: "on" }, context);
 			await store.setSession({ session: "s2", choice: "off" }, context);
@@ -410,9 +410,9 @@ async function opened(
 					facetHost.serve(WorkerRunners, { compose: () => undefined });
 				}),
 			},
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-			{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
-			{ name: "@earendil-works/p3-backup", facet: backupServer },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-sessions", facet: sessionsServer },
+			{ name: "@vertebral/p3-backup", facet: backupServer },
 		],
 		path,
 	);

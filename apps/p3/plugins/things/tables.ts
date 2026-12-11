@@ -2,7 +2,7 @@
 // who is put in where, switches and grant rows (item 112), with the indexes their named queries and writes search; the
 // people tables are `people.ts`'s. What a write tells besides what it touched (`Changes`).
 
-import { arr, bool, defineColumns, defineTable, int, json, str, type TableOf } from "@earendil-works/p3/v1";
+import { arr, bool, defineColumns, defineTable, int, json, str, type TableOf } from "@vertebral/p3/v1";
 import type { Touched } from "./access.ts";
 import { Item, Party, Source as SourceSchema } from "./contract.ts";
 import type { Pending } from "./lifecycle.ts";

@@ -1,4 +1,4 @@
-// p3's API v1 for plugin tests (`@earendil-works/p3/v1/testing`), so a built-in and a third-party plugin test the same
+// p3's API v1 for plugin tests (`@vertebral/p3/v1/testing`), so a built-in and a third-party plugin test the same
 // way, in the plugin's own `test/` folder, and no plugin test imports p3's base. `testPlugin`: one facet built as
 // production builds it, on a host of its own beside the base's facet. `testServer`: p3's real server in the test's
 // process with the built-in plugins and the plugins under test, its session workers as real processes, clients signed
@@ -15,16 +15,16 @@ import {
 	type PluginFacet,
 	type Watchable,
 	webSocketLink,
-} from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
+} from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
 import {
 	testPlugin as chordTestPlugin,
 	type PluginsState,
 	type RolloutResult,
 	type TestedPlugin,
-} from "@earendil-works/chord/plugins";
-import { Server, Session } from "@earendil-works/p3/v1";
-import type { ServerRuntime, WorkerState } from "@earendil-works/p3/v1/server";
+} from "@vertebral/chord/plugins";
+import { Server, Session } from "@vertebral/p3/v1";
+import type { ServerRuntime, WorkerState } from "@vertebral/p3/v1/server";
 import { SignIns } from "../../../plugins/sign-in/contract.ts";
 import { API, KINDS, type P3Principal, SERVER, workerPrincipal } from "../../app.ts";
 import { PLUGINS, WORKER } from "../../install.ts";
@@ -33,7 +33,7 @@ import { ASK_MS, askServer } from "../../local-socket.ts";
 import { admitRoute, IDLE_MS, SERVER_MODULES, type ServerError, serverCoreFacet, startServer } from "../../server.ts";
 import { WORKER_MODULES, workerCoreFacet } from "../../worker.ts";
 
-export type { TestedPlugin } from "@earendil-works/chord/plugins";
+export type { TestedPlugin } from "@vertebral/chord/plugins";
 export type { ServerError } from "../../server.ts";
 
 /**

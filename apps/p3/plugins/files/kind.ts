@@ -7,7 +7,7 @@
 // let in with no tick gets an empty object. File content never goes through a state member: it travels on the two
 // routes (transfers.ts).
 
-import { arr, bool, int, method, obj, oneOf, opt, type Static, str } from "@earendil-works/p3/v1";
+import { arr, bool, int, method, obj, oneOf, opt, type Static, str } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";
 

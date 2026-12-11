@@ -11,7 +11,7 @@ import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-te
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@vertebral/pi-agent-core";
 import type {
 	AssistantMessage,
 	AssistantMessageEvent,
@@ -25,9 +25,9 @@ import type {
 	ToolCall,
 	TranscriptContext,
 	Usage,
-} from "@earendil-works/pi-ai";
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+} from "@vertebral/pi-ai";
+import { createAssistantMessageEventStream } from "@vertebral/pi-ai";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import type { AgentSession, AgentSessionEvent } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { openDurableHost } from "../src/core/durable/host.ts";

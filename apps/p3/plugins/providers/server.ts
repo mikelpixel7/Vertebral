@@ -15,8 +15,8 @@ import {
 	type P3Principal,
 	type Self,
 	type Watchable,
-} from "@earendil-works/p3/v1";
-import { builtinProviders } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { builtinProviders } from "@vertebral/p3/v1/server";
 import { serveThing } from "../things/serve.ts";
 import { serveBuiltinCatalogs } from "./builtin-catalogs.ts";
 import { serveCatalogStore } from "./catalog-store.ts";

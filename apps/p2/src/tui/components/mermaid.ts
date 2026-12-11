@@ -2,7 +2,7 @@
 // blocks become Unicode diagrams (grok-mermaid: pure, no I/O, so it runs in the permission-dropped worker). The mode
 // is the visitor's `markdown.mermaid` setting (pi's default "streaming") and the theme the instance theme, both from
 // the transform context instead of pi's settings manager and global theme.
-import { Marked, type Token } from "@earendil-works/pi-tui";
+import { Marked, type Token } from "@vertebral/pi-tui";
 import { type MermaidArt, render, type Span } from "grok-mermaid";
 import type { MarkdownTransformer } from "../../runtime/tui-renderers.ts";
 import type { Theme } from "../theme/theme.ts";

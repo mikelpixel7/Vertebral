@@ -1,6 +1,6 @@
-import type { Component, EditorTheme, TUI } from "@earendil-works/pi-tui";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { CustomEditor, type ExtensionAPI, type ExtensionContext, type KeybindingsManager } from "@vertebral/cli";
+import type { Component, EditorTheme, TUI } from "@vertebral/pi-tui";
+import { truncateToWidth, visibleWidth } from "@vertebral/pi-tui";
 
 function fitBorder(
 	left: string,

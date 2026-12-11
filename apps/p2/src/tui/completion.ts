@@ -3,7 +3,7 @@
 // pi's `@`); a forced Tab on a path-like token lists that directory (`FileIndex.list`) and filters it locally. Never
 // pi-tui's own provider: it reads the local filesystem and spawns fd. Requests are aborted when superseded (the
 // editor's signal) and debounced by the editor for `@`.
-import type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions } from "@earendil-works/pi-tui";
+import type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions } from "@vertebral/pi-tui";
 import {
 	applyFileCompletion,
 	atItems,

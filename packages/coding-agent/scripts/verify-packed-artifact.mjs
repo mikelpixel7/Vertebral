@@ -86,7 +86,7 @@ try {
 	const installed = run("npm", ["ls", "-g", "--prefix", prefix, "--depth", "0", "--json"], { shell: true });
 	const installedNames = Object.keys(JSON.parse(installed).dependencies ?? {});
 
-	// `@earendil-works/pi-durable` must resolve from the installed tree, not from a monorepo sibling.
+	// `@vertebral/pi-durable` must resolve from the installed tree, not from a monorepo sibling.
 	const durableDir = join(
 		prefix,
 		"node_modules",
@@ -101,7 +101,7 @@ try {
 	} catch {
 		// reported below as absent
 	}
-	if (durableResolved !== "installed") fail(`@earendil-works/pi-durable is not installed at ${durableDir}`);
+	if (durableResolved !== "installed") fail(`@vertebral/pi-durable is not installed at ${durableDir}`);
 
 	console.log(`OK artifact ${tarball}`);
 	console.log(`   bytes  ${bytes}`);

@@ -2,8 +2,8 @@
 // stand-ins for what the harness hands it (a held thing, the session), and a tool run as the agent would run it.
 
 import assert from "node:assert/strict";
-import { BACKGROUND_CONTEXT, type P3Principal } from "@earendil-works/p3/v1";
-import type { TestedPlugin } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT, type P3Principal } from "@vertebral/p3/v1";
+import type { TestedPlugin } from "@vertebral/p3/v1/testing";
 import {
 	type HarnessExtension,
 	type HarnessSession,

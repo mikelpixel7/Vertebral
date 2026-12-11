@@ -5,7 +5,7 @@
 // here". Its own file: other plugins name the kind by `MACHINE_KIND` only, since a plugin may not bundle the things
 // plugin's kind code from another plugin's file.
 
-import { obj, oneOf, type Static, str, unknown } from "@earendil-works/p3/v1";
+import { obj, oneOf, type Static, str, unknown } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { MACHINE_KIND } from "./contract.ts";
 import { messages } from "./messages.ts";

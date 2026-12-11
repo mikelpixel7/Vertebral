@@ -8,7 +8,7 @@ import {
 	CACHE_WARMING_MAX_IDLE_AGE_MS,
 	getPromptCacheTtlMs,
 	type Model,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	AgentDoc,
 	type CompactionResult,
@@ -21,7 +21,7 @@ import {
 	LiveDoc,
 	section,
 	type TaskId,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, type Context, defineFacet, local } from "@p2/app/v1";
 import { processLogs } from "@p2/app/v1/node";
 import {

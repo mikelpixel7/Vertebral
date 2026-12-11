@@ -19,7 +19,7 @@ import {
 	reportError,
 	type Static,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
 import { type MachineHost, MachineHosts, type MachineType, MachineTypes } from "./contract.server.ts";
 import { MachineInfo, MachineInput } from "./kind.ts";

@@ -10,8 +10,8 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, withCancel } from "@earendil-works/chord/context";
-import { processLock } from "@earendil-works/chord/workers/child";
+import { BACKGROUND_CONTEXT as context, withCancel } from "@vertebral/chord/context";
+import { processLock } from "@vertebral/chord/workers/child";
 import {
 	askServer,
 	askSupervisor,

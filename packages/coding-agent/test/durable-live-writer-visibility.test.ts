@@ -1,7 +1,7 @@
 // A session whose durable record a live writer holds must stay in the resume list with a marker naming the holder and
 // the preview and count the record already holds. A claim whose pid is dead must behave exactly as it did before.
 
-import { setKeybindings } from "@earendil-works/pi-tui";
+import { setKeybindings } from "@vertebral/pi-tui";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { KeybindingsManager } from "../src/core/keybindings.ts";
 import type { SessionInfo } from "../src/core/session-manager.ts";

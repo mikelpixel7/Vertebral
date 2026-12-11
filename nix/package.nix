@@ -80,14 +80,14 @@ let
     # The install lock points internal packages at registry releases. Replace
     # them with the packages built from this checkout.
     packageSourceOverrides = {
-      "node_modules/@earendil-works/pi-agent-core" = workspacePackages + "/agent.tgz";
-      "node_modules/@earendil-works/pi-ai" = workspacePackages + "/ai.tgz";
-      "node_modules/@earendil-works/pi-codemode" = workspacePackages + "/codemode.tgz";
+      "node_modules/@vertebral/pi-agent-core" = workspacePackages + "/agent.tgz";
+      "node_modules/@vertebral/pi-ai" = workspacePackages + "/ai.tgz";
+      "node_modules/@vertebral/pi-codemode" = workspacePackages + "/codemode.tgz";
       "node_modules/@vertebral/cli" = workspacePackages + "/coding-agent.tgz";
-      "node_modules/@earendil-works/pi-mcp" = workspacePackages + "/mcp.tgz";
-      "node_modules/@earendil-works/pi-schema" = workspacePackages + "/schema.tgz";
-      "node_modules/@earendil-works/pi-telemetry" = workspacePackages + "/telemetry.tgz";
-      "node_modules/@earendil-works/pi-tui" = workspacePackages + "/tui.tgz";
+      "node_modules/@vertebral/pi-mcp" = workspacePackages + "/mcp.tgz";
+      "node_modules/@vertebral/pi-schema" = workspacePackages + "/schema.tgz";
+      "node_modules/@vertebral/pi-telemetry" = workspacePackages + "/telemetry.tgz";
+      "node_modules/@vertebral/pi-tui" = workspacePackages + "/tui.tgz";
     };
   };
 in
@@ -152,7 +152,7 @@ stdenv.mkDerivation {
     ${nodejs}/bin/node -e \
       "const fs = require('node:fs');
        const path = require('node:path');
-       const dir = '$out/lib/pi/node_modules/@earendil-works/pi-tui/native/' + process.platform + '/prebuilds/' + process.platform + '-' + process.arch;
+       const dir = '$out/lib/pi/node_modules/@vertebral/pi-tui/native/' + process.platform + '/prebuilds/' + process.platform + '-' + process.arch;
        if (fs.existsSync(dir)) {
          for (const file of fs.readdirSync(dir)) {
            if (file.endsWith('.node')) require(path.join(dir, file));

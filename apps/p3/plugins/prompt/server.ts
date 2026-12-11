@@ -3,7 +3,7 @@
 // seeded at start (`one`) with a default text. A set of skills hands out its shared read (`set.ts`: the folder's
 // skills, watched) and `read`, a skill's text, read from the Pi's disk when asked for.
 
-import { defineFacet } from "@earendil-works/p3/v1";
+import { defineFacet } from "@vertebral/p3/v1";
 import { serveThing } from "../things/serve.ts";
 import { InstructionsKind, type InstructionsSettings } from "./instructions-kind.ts";
 import { SkillSet, serveSet } from "./set.ts";
@@ -11,7 +11,7 @@ import { SkillsKind } from "./skills-kind.ts";
 import { PromptStore, serveStore, UNSET_INSTRUCTIONS } from "./store.ts";
 
 /** This plugin's name: the maker of the things it seeds. */
-const PLUGIN = "@earendil-works/p3-prompt";
+const PLUGIN = "@vertebral/p3-prompt";
 
 /** What Pi's seeded instructions say at first. */
 const SEED: InstructionsSettings = {

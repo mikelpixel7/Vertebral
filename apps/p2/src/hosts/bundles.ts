@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { esbuildBuild } from "@earendil-works/chord/plugins";
+import { esbuildBuild } from "@vertebral/chord/plugins";
 import type { BuildOptions, Loader, Plugin } from "esbuild";
 import { type FacetKind, listRoots } from "./plugins.ts";
 import { MAX_TUI_BUNDLE } from "./tui-sandbox.ts";

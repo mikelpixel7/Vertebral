@@ -7,7 +7,7 @@
 // for the model. No MCP process or credential is ever in a worker.
 
 import { setTimeout as sleep } from "node:timers/promises";
-import { type ConversationId, type Extension, type Harness, ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import { type ConversationId, type Extension, type Harness, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import {
 	type Context,
 	type Ctx,

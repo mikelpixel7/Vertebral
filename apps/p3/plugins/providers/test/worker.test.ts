@@ -11,7 +11,7 @@ import { registerHooks } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	allow,
 	constant,
@@ -31,15 +31,15 @@ import {
 	type Watchable,
 	type Writable,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import {
 	createModels,
 	fauxAssistantMessage,
 	fauxProvider,
 	type Provider,
 	WorkerRuntime,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { FAUX_MODEL, FAUX_PROVIDER, keyOf, type Step } from "../../../test/plugins/faux-login/contract.ts";
 import fauxWorker from "../../../test/plugins/faux-login/worker.ts";
 import { eventually, within } from "../../../test/until.ts";
@@ -279,7 +279,7 @@ describe("the providers of the logins the agent holds", () => {
 		].join("\n");
 		const hooks = registerHooks({
 			resolve: (specifier, hookContext, next) =>
-				specifier === "@earendil-works/pi-ai/providers/openai"
+				specifier === "@vertebral/pi-ai/providers/openai"
 					? { url: `data:text/javascript,${encodeURIComponent(module)}`, shortCircuit: true }
 					: next(specifier, hookContext),
 		});
@@ -351,8 +351,8 @@ describe("a provider replaced while a login is held", () => {
 		server.accept(down, { principal: { kind: "worker", session: "s1" } }, context);
 		host.connect(up, { principal: { kind: "server" } }, context);
 		let facets: PluginFacet<P3Principal>[] = [
-			{ name: "@earendil-works/p3-providers", facet: providersWorker },
-			{ name: "@earendil-works/p3-things", facet: thingsWorker },
+			{ name: "@vertebral/p3-providers", facet: providersWorker },
+			{ name: "@vertebral/p3-things", facet: thingsWorker },
 			{ name: "swap", facet: answering("first") },
 			// The worker's runtime as far as the providers plugin reads it: the session and its host.
 			{

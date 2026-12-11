@@ -2,8 +2,8 @@
 // server's `POST /upload` (`SessionFiles`), a message's attachments are materialized where its conversation works
 // (`Attachments`), and snapshots are found and read for `GET /download`.
 import { join, posix } from "node:path";
-import type { ConversationId } from "@earendil-works/pi-durable";
-import { RemoteExecutionEnv } from "@earendil-works/pi-env";
+import type { ConversationId } from "@vertebral/pi-durable";
+import { RemoteExecutionEnv } from "@vertebral/pi-env";
 import { defineFacet, forbidden } from "@p2/app/v1";
 import {
 	DOWNLOADS,

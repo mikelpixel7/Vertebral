@@ -21,7 +21,7 @@ import {
 	type Self,
 	until,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Answers, Look, Probe } from "./access.ts";
 import { callerOf } from "./admission.ts";
 import { AccessHandles, Gives, ThingsStore } from "./contract.server.ts";

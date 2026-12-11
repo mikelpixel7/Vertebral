@@ -2,7 +2,7 @@
 // decision 13) and the session defaults kind (`SessionDefaultsKind`, what a new session starts with where it is the
 // nearest). Their objects and hooks are served on the server (`session.ts`, `defaults.ts`).
 
-import { method, nul, obj, opt, union } from "@earendil-works/p3/v1";
+import { method, nul, obj, opt, union } from "@vertebral/p3/v1";
 import { MAKE_ANY } from "../things/contract.ts";
 import { defineThing, defineWorkspace } from "../things/kind.ts";
 import {

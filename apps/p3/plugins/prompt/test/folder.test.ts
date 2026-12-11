@@ -12,7 +12,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { isChordError } from "@earendil-works/p3/v1";
+import { isChordError } from "@vertebral/p3/v1";
 import { folderPath, readSkill, readSkills, skillsRoot } from "../folder.ts";
 
 let dataDir: string;

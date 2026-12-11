@@ -3,7 +3,7 @@
 // the whole directory but to the owner. Anyone else comes by an invite link. Persons, groups and named agents: everyone
 // here and the agents are no one to put in.
 
-import type { Context, Reference } from "@earendil-works/p3/v1";
+import type { Context, Reference } from "@vertebral/p3/v1";
 import type { Offered } from "./access.ts";
 import type { ThingsStore } from "./contract.server.ts";
 import { type Caller, type Party, partyKey, partyOf } from "./contract.ts";

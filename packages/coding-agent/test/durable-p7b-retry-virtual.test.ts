@@ -6,7 +6,7 @@ import {
 	type Provider,
 	type SimpleStreamOptions,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../src/core/extensions/types.ts";
 import { createHarness, type Harness } from "./suite/harness.ts";

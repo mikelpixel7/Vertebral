@@ -9,9 +9,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as context, type Reference } from "@earendil-works/p3/v1";
-import { OneThing } from "@earendil-works/p3/v1/server";
-import { testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, type Reference } from "@vertebral/p3/v1";
+import { OneThing } from "@vertebral/p3/v1/server";
+import { testServer } from "@vertebral/p3/v1/testing";
 import { WebSocket } from "ws";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";
 import { seeded } from "../plugins/environments/test/seeded.ts";

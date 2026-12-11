@@ -12,8 +12,8 @@ import {
 	type P3Principal,
 	reportError,
 	untilAborted,
-} from "@earendil-works/p3/v1";
-import { ServerRuntime, type WorkerRunner, WorkerRunners } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { ServerRuntime, type WorkerRunner, WorkerRunners } from "@vertebral/p3/v1/server";
 import { SessionsStore } from "./contract.server.ts";
 import { SessionStart } from "./contract.ts";
 import { sweepGone } from "./sweep.ts";

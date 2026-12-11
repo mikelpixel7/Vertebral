@@ -2,7 +2,7 @@
 // entry data, never from the sender block the model reads.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ConversationView, EntryRecord } from "@earendil-works/pi-durable";
+import type { ConversationView, EntryRecord } from "@vertebral/pi-durable";
 import { PEER_MESSAGE_ENTRY } from "../../src/runtime/entries.ts";
 import { type Author, authorSender, senderText } from "../../src/runtime/sender.ts";
 import { buildTranscript } from "../../src/web/transcript.ts";

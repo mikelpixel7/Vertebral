@@ -2,7 +2,7 @@
 // made of the kind, as the store's named query by maker finds it. The store makes it (in Pi, at its start and again
 // at once whenever it is deleted); this object only follows what is on disk.
 
-import type { FacetHost, P3Principal } from "@earendil-works/p3/v1";
+import type { FacetHost, P3Principal } from "@vertebral/p3/v1";
 import { OneThing, ThingHooks, ThingsStore } from "./contract.server.ts";
 import { sourceKey } from "./contract.ts";
 

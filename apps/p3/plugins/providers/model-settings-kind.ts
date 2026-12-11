@@ -7,7 +7,7 @@
 // reversible). A new link gives the agents Use and everyone Edit; agents edit only where Edit is granted to them (Mario,
 // 2026-11-27). Its overrides are for everyone let in.
 
-import { arr, method, obj } from "@earendil-works/p3/v1";
+import { arr, method, obj } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { ModelOverride } from "./contract.ts";
 import { messages } from "./messages.ts";

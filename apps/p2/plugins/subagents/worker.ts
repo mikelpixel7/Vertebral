@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Models } from "@earendil-works/pi-ai/models";
+import type { Models } from "@vertebral/pi-ai/models";
 import {
 	type Conversation,
 	type ConversationId,
@@ -9,7 +9,7 @@ import {
 	type LiveState,
 	ROOT_CONVERSATION_ID,
 	type TaskGraph,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import {
 	type Ctx,
 	canSend,

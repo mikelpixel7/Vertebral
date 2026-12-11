@@ -3,8 +3,8 @@
 // writes it; tokens never leave the server.
 
 import { join } from "node:path";
-import { mcpNamespace } from "@earendil-works/pi-mcp";
-import type { McpOAuthServerStore, McpOAuthState } from "@earendil-works/pi-mcp/oauth";
+import { mcpNamespace } from "@vertebral/pi-mcp";
+import type { McpOAuthServerStore, McpOAuthState } from "@vertebral/pi-mcp/oauth";
 import { LockedFile, stripBom } from "@p2/app/v1/node";
 
 /** The stored states by server key. */

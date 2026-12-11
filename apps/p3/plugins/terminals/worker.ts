@@ -6,8 +6,8 @@
 // JSON, but a read's, which is the terminal's text. Every call goes through the agent's held reference, so Use
 // withheld meanwhile refuses it. People watch the same terminals in the Terminals view.
 
-import { defineFacet, forbidden, int, invalid, lit, obj, opt, str, union } from "@earendil-works/p3/v1";
-import { defineExtension, defineTool } from "@earendil-works/p3/v1/worker";
+import { defineFacet, forbidden, int, invalid, lit, obj, opt, str, union } from "@vertebral/p3/v1";
+import { defineExtension, defineTool } from "@vertebral/p3/v1/worker";
 import { type HarnessSession, type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { MAX_WAIT, QUIET, TerminalId, type Terminals, TerminalsKind } from "./kind.ts";
 import { plain } from "./plain.ts";

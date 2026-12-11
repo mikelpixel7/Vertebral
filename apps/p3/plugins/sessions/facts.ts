@@ -2,7 +2,7 @@
 // agent does, and the move of one of its conversations (`HarnessSession.moveLocation`, which the machine part's
 // `location_move` tool calls).
 
-import { type FacetHost, forbidden, type P3Principal, Session } from "@earendil-works/p3/v1";
+import { type FacetHost, forbidden, type P3Principal, Session } from "@vertebral/p3/v1";
 import { SessionsStore } from "./contract.server.ts";
 import { SessionFacts } from "./contract.ts";
 import { sessionRow } from "./session.ts";

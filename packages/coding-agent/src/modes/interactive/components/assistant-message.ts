@@ -1,13 +1,5 @@
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import {
-	type Component,
-	Container,
-	Markdown,
-	type MarkdownTheme,
-	MouseRegion,
-	Spacer,
-	Text,
-} from "@earendil-works/pi-tui";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import { type Component, Container, Markdown, type MarkdownTheme, MouseRegion, Spacer, Text } from "@vertebral/pi-tui";
 import type { MarkdownTransformer } from "../../../core/extensions/types.ts";
 import { getMarkdownTheme, theme } from "../theme/theme.ts";
 import { createMarkdownTransform } from "./markdown-transform.ts";

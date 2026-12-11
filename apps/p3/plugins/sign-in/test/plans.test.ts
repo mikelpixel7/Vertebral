@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { describe, it } from "node:test";
-import { createHttp } from "@earendil-works/chord/http";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { createHttp } from "@vertebral/chord/http";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -15,7 +15,7 @@ import {
 	type P3Principal,
 	Server,
 	sqliteBackend,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { SignIns } from "../contract.ts";
 import signInServer from "../server.ts";
 
@@ -61,7 +61,7 @@ describe("the plans of the sign-ins table's reads", () => {
 			await host.load(
 				[
 					{ name: "chord.http", facet: http.facet },
-					{ name: "@earendil-works/p3-sign-in", facet: signInServer },
+					{ name: "@vertebral/p3-sign-in", facet: signInServer },
 				],
 				context,
 			);

@@ -11,8 +11,8 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
 import { FAUX_PROVIDER, keyOf, type Step } from "../../../test/plugins/faux-login/contract.ts";
 import { within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Workspace } from "../../plugins/workspace/environment.ts";
 

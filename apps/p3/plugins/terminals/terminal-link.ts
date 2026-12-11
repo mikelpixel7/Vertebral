@@ -4,7 +4,7 @@
 // made again, after 0.5 s doubling up to 10 s, and starts over with the kept output; a terminal that ended or a
 // person refused or no longer let in (`SOCKET_REFUSED`) is not attached again.
 
-import { BACKGROUND_CONTEXT, isChordError, type Reference, reportError } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT, isChordError, type Reference, reportError } from "@vertebral/p3/v1";
 import {
 	SOCKET_ENDED,
 	SOCKET_FRAME,

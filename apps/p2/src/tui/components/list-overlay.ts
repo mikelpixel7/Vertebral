@@ -11,7 +11,7 @@ import {
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import type { TuiContext } from "../../runtime/tui-context.ts";
 import { lineText } from "../render-context.ts";
 import type { SelectorContext } from "./selectors.ts";

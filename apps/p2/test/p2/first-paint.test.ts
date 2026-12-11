@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
-import type { WebSurface } from "@earendil-works/chord/surfaces";
+import type { WebSurface } from "@vertebral/chord/surfaces";
 import { createWeb } from "../../src/hosts/web.ts";
 import { page } from "../../src/runtime/page.ts";
 import type { P2Principal } from "../../src/runtime/principals.ts";

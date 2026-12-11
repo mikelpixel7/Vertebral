@@ -23,8 +23,8 @@
 
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	allow,
 	constant,
@@ -42,8 +42,8 @@ import {
 	sqliteBackend,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
-import { InMemoryTelemetryContext } from "@earendil-works/pi-telemetry";
+} from "@vertebral/p3/v1";
+import { InMemoryTelemetryContext } from "@vertebral/pi-telemetry";
 import { Gives, type GrantInput, ThingsStore } from "../plugins/things/contract.server.ts";
 import { type Source, THING_PARAMS } from "../plugins/things/contract.ts";
 import { defineThing } from "../plugins/things/kind.ts";
@@ -168,7 +168,7 @@ async function measure(which: Variant): Promise<void> {
 		onError: (error) => console.error(error),
 	});
 	const plugins = [
-		{ name: "@earendil-works/p3-things", facet: thingsServer },
+		{ name: "@vertebral/p3-things", facet: thingsServer },
 		RUNTIME,
 		BOARD,
 		{ name: "bench", facet: benchFacet },
@@ -180,7 +180,7 @@ async function measure(which: Variant): Promise<void> {
 	// The things plugin's next object: its index starts with nothing loaded (the seed loaded what the agents hold).
 	const report = await server.reload(
 		plugins.map((plugin) =>
-			plugin.name === "@earendil-works/p3-things" ? { ...plugin, facet: { ...plugin.facet } } : plugin,
+			plugin.name === "@vertebral/p3-things" ? { ...plugin, facet: { ...plugin.facet } } : plugin,
 		),
 		context,
 	);

@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai";
-import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@earendil-works/pi-mcp";
-import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
+import { BACKGROUND_CONTEXT as ctx } from "@vertebral/chord/context";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@vertebral/pi-ai";
+import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@vertebral/pi-mcp";
+import { createInMemoryTransportPair } from "@vertebral/pi-mcp/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";

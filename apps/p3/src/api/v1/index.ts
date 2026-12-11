@@ -1,4 +1,4 @@
-// p3's API, version 1, for every host kind (`@earendil-works/p3/v1`): Chord's plugin surface re-exported once (so a
+// p3's API, version 1, for every host kind (`@vertebral/p3/v1`): Chord's plugin surface re-exported once (so a
 // plugin that needs one more of Chord's exports never forces an API change), `defineFacet` typed with p3's
 // principals, p3's host kinds, and the helpers for plugins: `forward` (`forward.ts`), `withGranted` (`granted.ts`),
 // `contribute`, `until` and `reportError`. Plugins import this module, never Chord: their builds leave it out and each process passes its own
@@ -14,15 +14,15 @@ import {
 	type Schema,
 	type StoreSelf,
 	str,
-} from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
-import type { NativeWatchable } from "@earendil-works/chord/watch";
-import { compile, type JsonSchema, type Validator } from "@earendil-works/pi-schema";
+} from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
+import type { NativeWatchable } from "@vertebral/chord/watch";
+import { compile, type JsonSchema, type Validator } from "@vertebral/pi-schema";
 import type { P3Principal } from "../../app.ts";
 
 // Everything of Chord's root; the names this module defines itself (`defineFacet`, `Server`, `Session`) win over a
 // same-named export of Chord's.
-export * from "@earendil-works/chord";
+export * from "@vertebral/chord";
 export {
 	BACKGROUND_CONTEXT,
 	type Context,
@@ -30,10 +30,10 @@ export {
 	withAbortSignal,
 	/** A child of a context with its own `cancel(reason)`. */
 	withCancel,
-} from "@earendil-works/chord/context";
-export type { JsonValue } from "@earendil-works/chord/json";
+} from "@vertebral/chord/context";
+export type { JsonValue } from "@vertebral/chord/json";
 /** What `until` follows: a reference's state, a member, any watchable. */
-export type { NativeWatchable } from "@earendil-works/chord/watch";
+export type { NativeWatchable } from "@vertebral/chord/watch";
 // pi-ai's types of providers and their auth, for every kind's facets (a value of them comes from `/v1/server` or
 // `/v1/worker`).
 export type {
@@ -48,7 +48,7 @@ export type {
 	OAuthAuth,
 	Provider,
 	ProviderAuth,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 // The contracts p3 promises to third-party plugins (Chord decision "The app kit, point 5"): the built-in plugins'
 // own files, re-exported; a plugin built against `/v1` keeps v1's contracts.
 export * from "../../../plugins/environments/contract.ts";

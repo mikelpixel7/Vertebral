@@ -20,8 +20,8 @@ import {
 	type RegistryValue,
 	until,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
-import { lazyStream, loadProvider, WorkerRuntime } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { lazyStream, loadProvider, WorkerRuntime } from "@vertebral/p3/v1/worker";
 import { type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { type LoginDefinitions, loginProviderId, SessionModels } from "./contract.ts";
 import { type Login, LoginKind } from "./kind.ts";

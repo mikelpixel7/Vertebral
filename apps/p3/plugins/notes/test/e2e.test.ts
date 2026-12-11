@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type Reference, until } from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { type KindE2E, kindE2E, restarted } from "../../things/test/kind-e2e.ts";
 import { Notes, NotesKind } from "../kind.ts";
@@ -42,9 +42,9 @@ describe("the notes end to end", () => {
 		assert.deepEqual([bens.name.value, bens.add, bens.granted.size], ["Plan", undefined, 0]);
 		await anns.add!({ text: "before the reload" }, context);
 		await shows(bens, "before the reload", "Ann");
-		const applied = await e.reload("notes", "@earendil-works/p3-notes");
+		const applied = await e.reload("notes", "@vertebral/p3-notes");
 		assert.equal(applied.stopped, undefined);
-		assert.deepEqual(restarted(applied, NotesKind.name), { changed: ["@earendil-works/p3-notes"], restarted: 2 });
+		assert.deepEqual(restarted(applied, NotesKind.name), { changed: ["@vertebral/p3-notes"], restarted: 2 });
 		await until(
 			anns.state,
 			(state) => state.kind === "live" && anns.add !== undefined,
@@ -53,8 +53,8 @@ describe("the notes end to end", () => {
 		await anns.add!({ text: "after the reload" }, context);
 		await shows(bens, "after the reload", "Ann");
 		// A second edit of the same file reloads again (Astra, round 3: a repeated export did not build).
-		const again = await e.reload("notes", "@earendil-works/p3-notes");
-		assert.deepEqual(restarted(again, NotesKind.name), { changed: ["@earendil-works/p3-notes"], restarted: 2 });
+		const again = await e.reload("notes", "@vertebral/p3-notes");
+		assert.deepEqual(restarted(again, NotesKind.name), { changed: ["@vertebral/p3-notes"], restarted: 2 });
 		await until(
 			anns.state,
 			(state) => state.kind === "live" && anns.add !== undefined,

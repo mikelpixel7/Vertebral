@@ -33,7 +33,7 @@ things](https://linear.app/earendil/issue/ERNDL-1148); decisions are cited by nu
 
 - **Imports of the things layer.** On main the built-in kinds import the things plugin's files by path
   (`../things/kind.ts`, `../things/serve.ts`, `../things/contract.worker.ts`, `../things/contract.web.tsx`), as notes
-  does. The API already exports most of it (`defineThing` from `@earendil-works/p3/v1`, `serveThing` and the things
+  does. The API already exports most of it (`defineThing` from `@vertebral/p3/v1`, `serveThing` and the things
   store's contracts from `/v1/server`, the web registries and hooks from `/v1/web`), not yet the worker's
   (`thingHarnessPart`, `ThingHarnessParts`): a plugin of another root cannot write a harness part today. Decision 139:
   every built-in facet will import through the API, as a third party does, and the "never through `/v1/web`" comments
@@ -47,7 +47,7 @@ things](https://linear.app/earendil/issue/ERNDL-1148); decisions are cited by nu
 ## Starting a kind
 
 1. **The folder.** A plugin is a folder in `apps/p3/plugins/` with a `package.json` (`{ "name":
-   "@earendil-works/p3-<plugin>", "private": true, "type": "module" }`). The server builds every folder of that root
+   "@vertebral/p3-<plugin>", "private": true, "type": "module" }`). The server builds every folder of that root
    when it starts: nothing registers a plugin. Copy `notes/` and rename it by `names.md`, "Names inside a plugin".
 2. **The order of work,** each file with its test before the next: `kind.ts` and `messages.ts` (sections 3 and 10;
    `test/messages.test.ts`), `store.ts` (section 5; `test/store.test.ts`), `server.ts` (sections 4, 6, 7;
@@ -62,7 +62,7 @@ things](https://linear.app/earendil/issue/ERNDL-1148); decisions are cited by nu
 
 ```text
 plugins/<plugin>/
-  package.json            { "name": "@earendil-works/p3-<plugin>", "private": true, "type": "module" }
+  package.json            { "name": "@vertebral/p3-<plugin>", "private": true, "type": "module" }
   kind.ts                 the kind: its schemas, defineThing, `export const <Thing> = <Thing>Kind.contract`
   messages.ts             defineMessages("<plugin>", …): tick labels, view texts, refusals
   store.ts                the kind's server store: its local contract, tables, named queries, writes, serveStore
@@ -331,7 +331,7 @@ export function NotesView(props: ThingViewProps) {
 | state across reloads | what must survive an apply of the plugin (a half-typed text, a picked tool) is `usePageState("<plugin>.<what>", …)`; plain `useState` starts over | `canvas/board-view.tsx:138`; `transcript/composer.tsx` |
 | test hooks | `data-<plugin>…` attributes on what the browser test finds: the view's mode on its root, one attribute per control | `notes/notes-view.tsx:48`, `notes/notes-view.tsx:156`; used by `canvas/test/view.test.ts:53-58` |
 | phone and desktop | every view works on both (guide 6.6): one column on a phone, the app's variables only, no fixed colours, a CSS module beside the view. The browser test looks at both sizes (`PHONE` 390x844 with touch, `DESKTOP` 1280x900), light and dark | `notes/notes-view.module.css`; `chrome/test/browser.ts:28-31`; `canvas/test/view.test.ts:30-47` |
-| controls and styles | controls are Elanor's components (`Button`, `TextArea`, `Input`, `Checkbox`, … from `@earendil-works/elanor-react`), icons come from `/v1/web`; React and Elanor are host packages, never in the plugin's `package.json`. Styles are a CSS module beside the view that uses Elanor's tokens (`var(--semantic-color-text-secondary)`, `var(--semantic-dimension-space-gap-small)`), never a fixed colour or size | `notes/notes-view.tsx:5`; `notes/notes-view.module.css:3-8` |
+| controls and styles | controls are Elanor's components (`Button`, `TextArea`, `Input`, `Checkbox`, … from `@vertebral/elanor-react`), icons come from `/v1/web`; React and Elanor are host packages, never in the plugin's `package.json`. Styles are a CSS module beside the view that uses Elanor's tokens (`var(--semantic-color-text-secondary)`, `var(--semantic-dimension-space-gap-small)`), never a fixed colour or size | `notes/notes-view.tsx:5`; `notes/notes-view.module.css:3-8` |
 | names in state | a state member never holds a sentence or an English fallback: an unnamed thing's `name` is `""` and the view renders `t("untitled")`; an author is a tagged union the view names | `notes/server.ts:40`; `notes/notes-view.tsx:233-242` |
 
 ## 10. Messages (`messages.ts`)

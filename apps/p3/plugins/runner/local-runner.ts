@@ -6,7 +6,7 @@
 
 import { readdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { type Address, type Context, invalid, type Link, reportError, Session } from "@earendil-works/p3/v1";
+import { type Address, type Context, invalid, type Link, reportError, Session } from "@vertebral/p3/v1";
 import {
 	clearStaleLock,
 	type PluginScript,
@@ -14,7 +14,7 @@ import {
 	type ServerRuntime,
 	type WorkerRunner,
 	type WorkerState,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { WorkerProcess } from "./worker-process.ts";
 
 /**

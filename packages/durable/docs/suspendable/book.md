@@ -11,7 +11,7 @@ stats:
 note: |
   Draft for review, not built. Follows `spec.md` in the same directory (cited as §n), which records the owner's
   decisions of 2026-11-09, the review by gpt-6-astra, gpt-6.1-sol and claude-opus-5-5, and extends
-  `packages/durable/docs/spec.md` (cited as spec §n). Schemas use `@earendil-works/pi-schema`. How plugins compose
+  `packages/durable/docs/spec.md` (cited as spec §n). Schemas use `@vertebral/pi-schema`. How plugins compose
   hooks into policies (approvals, quotas, ordering) is the host's design, not Durable's; the last chapter says where
   that line runs.
 colophon: Waiting for the World · fifth revision · 2026-11-09 · based on suspendable/spec.md and pi-durable spec.md
@@ -91,7 +91,7 @@ type ToolRegistration<TParameters extends object = object, TDetails extends Json
 So `run_ci` has to await the webhook inside `execute()`:
 
 ```ts
-import { obj, str } from "@earendil-works/pi-schema";
+import { obj, str } from "@vertebral/pi-schema";
 
 // The CI service's client, and a host helper that resolves when the webhook for a build arrives.
 declare const ci: { trigger(input: { ref: string }, context: Context): Promise<{ id: string }> };
@@ -153,7 +153,7 @@ type SignalKey<T> = { readonly signal: string; readonly key: string; readonly "~
 ```
 
 ```ts
-import { obj, oneOf, str } from "@earendil-works/pi-schema";
+import { obj, oneOf, str } from "@vertebral/pi-schema";
 
 const CiResult = defineSignal({
   name: "app.ci-result",
@@ -265,7 +265,7 @@ interface TaskRuntime {
 ```
 
 ```ts
-import { obj, str } from "@earendil-works/pi-schema";
+import { obj, str } from "@vertebral/pi-schema";
 
 const HOUR = 60 * 60 * 1000;
 const Answer = defineSignal({ name: "app.answer", version: 1, schema: obj({ text: str() }) });
@@ -375,7 +375,7 @@ why it runs. When the call wakes, the same `execute()` runs again with the same 
 ## run_ci, parked
 
 ```ts
-import { obj, oneOf, str } from "@earendil-works/pi-schema";
+import { obj, oneOf, str } from "@vertebral/pi-schema";
 
 const HOUR = 60 * 60 * 1000;
 const CiResult = defineSignal({ name: "app.ci-result", version: 1, schema: obj({ status: oneOf(["passed", "failed"]), logUrl: str() }) });
@@ -534,7 +534,7 @@ wake, so after a wake every `executeTool()` needs an explicit key and an unkeyed
 A `wait` with `policy: "any"` wakes on the first child that ends; the wake lists the children that are terminal:
 
 ```ts
-import { obj, str } from "@earendil-works/pi-schema";
+import { obj, str } from "@vertebral/pi-schema";
 
 const ResearchParameters = obj({ x: str(), y: str() });
 
@@ -658,7 +658,7 @@ top: resolve, validate, every `beforeTool` in order, validate again. A gate that
 whole pass ends without a block or a sleep; once intent is committed, `beforeTool` never runs again.
 
 ```ts
-import { bool, obj } from "@earendil-works/pi-schema";
+import { bool, obj } from "@vertebral/pi-schema";
 
 const DAY = 24 * 60 * 60 * 1000;
 const Approval = defineSignal({ name: "approvals.decision", version: 1, schema: obj({ allow: bool() }) });

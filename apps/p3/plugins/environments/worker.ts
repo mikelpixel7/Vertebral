@@ -7,8 +7,8 @@
 // `location_move`, moves the agent's conversation to a folder on a machine it holds (by id or a unique name); the
 // server refuses a machine without Work here and a folder that is not a full path.
 
-import { defineFacet, invalid, obj, str } from "@earendil-works/p3/v1";
-import { defineTool, NodeExecutionEnv, type PromptSection } from "@earendil-works/p3/v1/worker";
+import { defineFacet, invalid, obj, str } from "@vertebral/p3/v1";
+import { defineTool, NodeExecutionEnv, type PromptSection } from "@vertebral/p3/v1/worker";
 import { type HarnessSession, type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { THIS_DEVICE_TYPE } from "./contract.ts";
 import { type Machine, MachineKind } from "./kind.ts";

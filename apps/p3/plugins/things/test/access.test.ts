@@ -13,7 +13,7 @@ import {
 	type FollowObserver,
 	isChordError,
 	type Reference,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { AccessIndex, type Answers, type Reader } from "../access.ts";
 import { Gives, ThingsStore } from "../contract.server.ts";
 import { MAKE_ANY, makeTick, OPEN, type Party, type Source } from "../contract.ts";
@@ -392,7 +392,7 @@ async function run(t: TestContext, seed: number, writes: number, forgetting: boo
 		second?.check(all, step);
 	}
 	// A fresh index (the store's next object, after a reload) answers the same, for every workspace and caller.
-	await w.reload("@earendil-works/p3-things", context);
+	await w.reload("@vertebral/p3-things", context);
 	const all = readEverything(w.path);
 	for (const workspace of r.workspaces) {
 		for (const caller of [

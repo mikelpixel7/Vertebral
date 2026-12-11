@@ -1,13 +1,13 @@
 // Locals, registries and natives a session worker host provides to plugins (Chord v2), and the worker's core facet.
 import { existsSync } from "node:fs";
-import { defineRegistry, local, type Native, type RegistryValue, type Store } from "@earendil-works/chord";
-import { copyFiles } from "@earendil-works/chord/app/files";
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import type { Watchable, WatchCall, WatchHandle } from "@earendil-works/chord/watch";
-import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-ai";
-import type { Models, ModelsSimpleStreamOptions } from "@earendil-works/pi-ai/models";
+import { defineRegistry, local, type Native, type RegistryValue, type Store } from "@vertebral/chord";
+import { copyFiles } from "@vertebral/chord/app/files";
+import type { Context } from "@vertebral/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { JsonValue } from "@vertebral/chord/json";
+import type { Watchable, WatchCall, WatchHandle } from "@vertebral/chord/watch";
+import type { Api, AssistantMessage, Message, Model } from "@vertebral/pi-ai";
+import type { Models, ModelsSimpleStreamOptions } from "@vertebral/pi-ai/models";
 import {
 	type ConversationId,
 	configure,
@@ -17,11 +17,11 @@ import {
 	type HarnessOptions,
 	type HarnessSettings,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
-import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
-import { Connection, LocalExecutionEnv, localDaemon, RemoteExecutionEnv } from "@earendil-works/pi-env";
+} from "@vertebral/pi-durable";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
+import type { ImageProcessor } from "@vertebral/pi-durable/tools";
+import { Connection, LocalExecutionEnv, localDaemon, RemoteExecutionEnv } from "@vertebral/pi-env";
 import {
 	type Ctx,
 	defineFacet,

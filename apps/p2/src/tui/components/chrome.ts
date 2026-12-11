@@ -10,7 +10,7 @@ import {
 	TruncatedText,
 	truncateToWidth,
 	visibleWidth,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { lineText, type RenderContext } from "../render-context.ts";
 
 const CORAL = rgbColor(228, 138, 122);

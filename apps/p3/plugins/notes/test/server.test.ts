@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks } from "../../things/contract.server.ts";
 import { OPEN } from "../../things/contract.ts";
@@ -31,7 +31,7 @@ const AGENT: P3Principal = { kind: "worker", session: "s1" };
 let n: KindServer<typeof Notes>;
 
 beforeEach(async () => {
-	n = await kindServer({ name: "@earendil-works/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
+	n = await kindServer({ name: "@vertebral/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
 });
 
 afterEach(() => n.close());
@@ -52,7 +52,7 @@ async function fill(who: Person, thing: string, count: number): Promise<void> {
 describe("the kind", () => {
 	it("is registered by the notes plugin, made by anyone", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(NotesKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-notes", "anyone"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-notes", "anyone"]);
 	});
 
 	it("names a notebook by its thing, empty while it has none, and follows a rename", async () => {
@@ -115,7 +115,7 @@ describe("who may do what in a notebook", () => {
 		// The kind's Write row of everyone replaced by one of no tick (`OPEN`).
 		await n.things.setGrants(
 			{
-				source: { kind: "plugin", plugin: "@earendil-works/p3-notes" },
+				source: { kind: "plugin", plugin: "@vertebral/p3-notes" },
 				grants: [{ workspace: n.pi, thing: notebook, party: everyone, tick: "write" }],
 			},
 			context,

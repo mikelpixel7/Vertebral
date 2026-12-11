@@ -17,7 +17,7 @@
 // `mcp_servers` section; the full instructions come from `describeNamespace()`.
 
 import { createHash } from "node:crypto";
-import type { JsonValue } from "@earendil-works/chord/json";
+import type { JsonValue } from "@vertebral/chord/json";
 import {
 	type Agent,
 	type ConversationId,
@@ -31,9 +31,9 @@ import {
 	type ToolRegistration,
 	type Wrap,
 	wrapSection,
-} from "@earendil-works/pi-durable";
-import { CODEMODE_TOOL_NAME } from "@earendil-works/pi-durable/codemode";
-import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
+} from "@vertebral/pi-durable";
+import { CODEMODE_TOOL_NAME } from "@vertebral/pi-durable/codemode";
+import { TOOL_SEARCH_TOOL_NAME } from "@vertebral/pi-durable/tool-search";
 import {
 	type CallToolResult,
 	createMcpResultSchema,
@@ -44,7 +44,7 @@ import {
 	mcpServerSummary,
 	normalizeMcpInputSchema,
 	toMcpModelContent,
-} from "@earendil-works/pi-mcp";
+} from "@vertebral/pi-mcp";
 import { type Context, type Location, locationText, sameLocation } from "@p2/app/v1";
 import type { P2Tool } from "@p2/app/v1/worker";
 import { type Instance, type McpTool, type SessionLease, signInLink } from "./contract.ts";

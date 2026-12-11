@@ -8,10 +8,10 @@ import {
 	defineExtension,
 	type PromptInput,
 	section,
-} from "@earendil-works/pi-durable";
-import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
-import { RemoteExecutionEnv } from "@earendil-works/pi-env";
-import { num, obj, opt, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
+import { RemoteExecutionEnv } from "@vertebral/pi-env";
+import { num, obj, opt, str } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	type Context,

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
-import { Connection, detectPlatform, openTerminal, type RemoteTerminal } from "@earendil-works/pi-env";
+import { Connection, detectPlatform, openTerminal, type RemoteTerminal } from "@vertebral/pi-env";
 import { takeProcessLock } from "../../src/runtime/process-lock.ts";
 import { localSystem, requireTerminalSupport, terminalDaemon } from "./daemon.ts";
 import { terminalHostAddress, terminalHostVersion } from "./detached.ts";

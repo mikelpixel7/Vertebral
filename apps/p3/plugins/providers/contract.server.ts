@@ -19,7 +19,7 @@ import {
 	str,
 	union,
 	unknown,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { Source } from "../things/contract.ts";
 import { Attempt, LoginDefinitions, LoginModels, ModelOverride, SignInMethod } from "./contract.ts";
 import { RequestAuth } from "./kind.ts";

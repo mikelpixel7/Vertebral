@@ -3,8 +3,8 @@ import {
 	fauxAssistantMessage,
 	getInitialSystemMessage,
 	getSystemMessageText,
-} from "@earendil-works/pi-ai";
-import type { Api, Model } from "@earendil-works/pi-ai/compat";
+} from "@vertebral/pi-ai";
+import type { Api, Model } from "@vertebral/pi-ai/compat";
 import {
 	Container,
 	Editor,
@@ -12,7 +12,7 @@ import {
 	setKeybindings,
 	stripTerminalSequences,
 	TuiMainScreen,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import type { AgentSession } from "../src/core/agent-session.ts";

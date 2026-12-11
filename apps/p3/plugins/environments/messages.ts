@@ -2,7 +2,7 @@
 // view shows it, the machine's view and titles, and what a refused machine says.
 // Imported by the contract and by every facet that renders.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The environments plugin's messages, by key. */
 export const messages = defineMessages("environments", {

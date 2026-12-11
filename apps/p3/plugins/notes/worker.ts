@@ -19,8 +19,8 @@ import {
 	union,
 	type With,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { defineTool } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { defineTool } from "@vertebral/p3/v1/worker";
 import {
 	type HarnessExtension,
 	type HeldThing,

@@ -103,10 +103,10 @@ Put runtime packages imported by extensions in `dependencies`. Vertebral install
 
 Vertebral supplies these packages to extensions and skills:
 
-- `@earendil-works/pi-ai`
-- `@earendil-works/pi-agent-core`
+- `@vertebral/pi-ai`
+- `@vertebral/pi-agent-core`
 - `@vertebral/cli`
-- `@earendil-works/pi-tui`
+- `@vertebral/pi-tui`
 - `typebox`
 
 Declare the host-provided packages listed above in `peerDependencies` with a `"*"` range and do not bundle them. Vertebral suppresses automatic peer installation for managed npm packages and git packages installed with npm, pnpm, or Bun. Local packages are not installed or modified, so their dependency tree remains the package author's responsibility.

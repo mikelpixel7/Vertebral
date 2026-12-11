@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { esbuildBuild } from "@earendil-works/chord/plugins";
+import { esbuildBuild } from "@vertebral/chord/plugins";
 import { buildBrowserScript } from "../../src/hosts/bundles.ts";
 
 // Review of the perf pass, round 2 (Astra): with p2's build calling esbuild directly, Chord's idle timer, started by a

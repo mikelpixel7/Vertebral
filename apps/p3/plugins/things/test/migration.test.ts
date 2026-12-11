@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, it, type TestContext } from "node:test";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	type Context,
 	constant,
@@ -24,7 +24,7 @@ import {
 	sqliteBackend,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { Gives, ThingsStore } from "../contract.server.ts";
 import { OPEN, type Party, type Source } from "../contract.ts";

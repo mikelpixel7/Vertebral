@@ -1,7 +1,7 @@
-import { uuidv7 } from "@earendil-works/pi-ai";
-import { Container, Markdown, matchesKey, Text } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "@vertebral/cli";
 import { DynamicBorder, getMarkdownTheme } from "@vertebral/cli";
+import { uuidv7 } from "@vertebral/pi-ai";
+import { Container, Markdown, matchesKey, Text } from "@vertebral/pi-tui";
 
 type ContentBlock = {
 	type?: string;

@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type Reference, until } from "@vertebral/p3/v1";
 import { eventually, within } from "../../../test/until.ts";
 import { type KindE2E, kindE2E, restarted } from "../../things/test/kind-e2e.ts";
 import { Canvas, CanvasKind, type Motion, type Shape } from "../kind.ts";
@@ -56,9 +56,9 @@ describe("the canvas end to end", () => {
 			(found) => found,
 			10_000,
 		);
-		const applied = await e.reload("canvas", "@earendil-works/p3-canvas");
+		const applied = await e.reload("canvas", "@vertebral/p3-canvas");
 		assert.equal(applied.stopped, undefined);
-		assert.deepEqual(restarted(applied, CanvasKind.name), { changed: ["@earendil-works/p3-canvas"], restarted: 2 });
+		assert.deepEqual(restarted(applied, CanvasKind.name), { changed: ["@vertebral/p3-canvas"], restarted: 2 });
 		await until(
 			anns.state,
 			(state) => state.kind === "live" && anns.add !== undefined,

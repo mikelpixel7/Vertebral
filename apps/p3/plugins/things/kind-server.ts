@@ -2,7 +2,7 @@
 // the kind's `create.input`; a workspace kind's through `createWorkspace`), `thingsOfKind` follows the things of it
 // available in a workspace, as the server sees them (every thing there, whoever may use it).
 
-import { type Contract, type Ctx, callerKey, type P3Principal, type Self, type Watchable } from "@earendil-works/p3/v1";
+import { type Contract, type Ctx, callerKey, type P3Principal, type Self, type Watchable } from "@vertebral/p3/v1";
 import { Gives, ThingsStore } from "./contract.server.ts";
 import type { Source } from "./contract.ts";
 import type { ThingKind } from "./kind.ts";

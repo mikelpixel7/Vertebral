@@ -1,7 +1,7 @@
 // The chrome's texts (decision 65): the bar, the person menu, the gear and the corner button, the landing, `/me`, and
 // what a view that throws shows.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The chrome's messages, by key. */
 export const messages = defineMessages("chrome", {

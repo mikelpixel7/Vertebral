@@ -6,7 +6,7 @@
 // things (by identity: the holding keeps an unchanged kind's array) or its part changed; a kind no longer held is
 // uninstalled. A `main` tool is installed guarded: it refuses calls from a subagent.
 
-import { BACKGROUND_CONTEXT, type Context, forbidden, reportError, type TableItem } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT, type Context, forbidden, reportError, type TableItem } from "@vertebral/p3/v1";
 import {
 	createModels,
 	createRegistry,
@@ -14,7 +14,7 @@ import {
 	type Extension,
 	type Models,
 	type Registry,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import type {
 	HarnessContribution,
 	HarnessExtension,

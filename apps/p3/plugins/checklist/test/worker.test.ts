@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal, until } from "@earendil-works/p3/v1";
+import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal, until } from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { type HarnessExtension, type HeldThing, ThingHarnessParts } from "../../things/contract.worker.ts";
 import { type KindServer, kindServer, runTool, toolNames } from "../../things/test/kind-server.ts";
@@ -27,7 +27,7 @@ let s1: string;
 
 beforeEach(async () => {
 	c = await kindServer(
-		{ name: "@earendil-works/p3-checklist", root: ROOT, server: checklistServer },
+		{ name: "@vertebral/p3-checklist", root: ROOT, server: checklistServer },
 		ChecklistKind,
 		context,
 	);

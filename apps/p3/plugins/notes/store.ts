@@ -20,7 +20,7 @@ import {
 	type Static,
 	str,
 	type Tx,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { Caller } from "../things/contract.ts";
 import { NotesOrder, type NotesSettings } from "./kind.ts";
 import { messages } from "./messages.ts";

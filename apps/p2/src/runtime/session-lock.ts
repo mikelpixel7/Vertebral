@@ -2,7 +2,7 @@
 // its owner picked, and everyone who can send it input may use all of them. Kept by the sessions plugin on the server
 // (`SessionLocks`), mirrored into the session's Durable state by its worker, where the tool guard, the prompt and MCP
 // placement read it.
-import { arr, bool, obj, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, obj, type Static, str, union } from "@vertebral/pi-schema";
 import { literal } from "./schema.ts";
 
 /** Capabilities a locked session may get besides MCP servers and instructions. */

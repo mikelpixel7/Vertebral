@@ -2,7 +2,7 @@
 // says to the person denied, and what a refused write says to whoever made it. Every facet that renders imports it,
 // and the server builds its messages as data (`messages.message("notGiven")`) for `deny` and `invalid`.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The things plugin's messages, by key. */
 export const messages = defineMessages("things", {

@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
-import { ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import { fauxAssistantMessage, fauxProvider } from "@vertebral/pi-ai";
+import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { afterEach, expect, it } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";

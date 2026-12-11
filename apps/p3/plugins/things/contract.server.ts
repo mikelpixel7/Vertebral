@@ -34,7 +34,7 @@ import {
 	unknown,
 	until,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Attachment, Probe, ProbeAttachment } from "./access.ts";
 import { Caller, callerKeyOf, Item, ManagedBy, Party, Source } from "./contract.ts";
 import type { DefaultGrants } from "./kind.ts";

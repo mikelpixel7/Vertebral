@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { invalid, type Reference } from "@earendil-works/p3/v1";
+import { invalid, type Reference } from "@vertebral/p3/v1";
 import type { Terminals } from "../kind.ts";
 import type { ScreenFeed } from "../screen.ts";
 import { terminalLink } from "../terminal-link.ts";

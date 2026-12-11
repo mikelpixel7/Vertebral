@@ -2,7 +2,7 @@
 // has a text, and a second catalog of the same keys renders in its place. Taken from the environments plugin's tests.
 
 import assert from "node:assert/strict";
-import { type Catalog, defineMessages, type Messages } from "@earendil-works/p3/v1";
+import { type Catalog, defineMessages, type Messages } from "@vertebral/p3/v1";
 
 /** Asserts that every key of `messages`' own catalog renders a text, and that a second catalog renders instead. */
 export function checkCatalog(messages: Messages<string, Catalog>): void {

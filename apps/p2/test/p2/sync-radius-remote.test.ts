@@ -1,7 +1,7 @@
 // Radius's Chord sync adapter: request shape and terminal conflict mapping.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { SYNC_PROTOCOL } from "@earendil-works/chord/sync";
+import { SYNC_PROTOCOL } from "@vertebral/chord/sync";
 import { isTerminalSyncError, RadiusSyncRemote } from "../../plugins/backup/radius-remote.ts";
 import { TEST } from "./helpers.ts";
 

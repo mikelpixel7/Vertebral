@@ -17,9 +17,9 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { FAUX_MODEL, FAUX_PROVIDER, keyOf, type Step } from "../../../test/plugins/faux-login/contract.ts";
 import fauxServer from "../../../test/plugins/faux-login/server.ts";
 import { eventually, within } from "../../../test/until.ts";
@@ -133,7 +133,7 @@ beforeEach(async () => {
 		{
 			kind: "server",
 			stubs: [
-				{ name: "@earendil-works/p3-things", facet: thingsServer },
+				{ name: "@vertebral/p3-things", facet: thingsServer },
 				{ name: "p3-test-faux-login", facet: fauxServer },
 				{ name: "oauth-test", facet: oauthStub },
 				{ name: "failing", facet: failingStub },

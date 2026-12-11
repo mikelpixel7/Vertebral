@@ -25,8 +25,8 @@ import {
 	Session,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
-import { SessionsStore } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { SessionsStore } from "@vertebral/p3/v1/server";
 import { type BackupState, BackupStatus, Counts, SessionBackupRow } from "./contract.ts";
 import { messages } from "./messages.ts";
 

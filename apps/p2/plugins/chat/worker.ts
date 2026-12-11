@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import type { Models } from "@earendil-works/pi-ai/models";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
+import type { ImageContent, TextContent } from "@vertebral/pi-ai";
+import type { Models } from "@vertebral/pi-ai/models";
+import { getSupportedThinkingLevels } from "@vertebral/pi-ai/models";
 import {
 	type AgentState,
 	type ConversationId,
@@ -14,10 +14,10 @@ import {
 	type InboxItem,
 	type SubmissionId,
 	type TaskId,
-} from "@earendil-works/pi-durable";
-import { fitImage } from "@earendil-works/pi-durable/images/fit";
-import { type ImageProcessor, imageLimits } from "@earendil-works/pi-durable/tools";
-import { obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { fitImage } from "@vertebral/pi-durable/images/fit";
+import { type ImageProcessor, imageLimits } from "@vertebral/pi-durable/tools";
+import { obj } from "@vertebral/pi-schema";
 import {
 	type Author,
 	authorIdOf,

@@ -4,7 +4,7 @@
 // one tick, Use, is a flag tick for the agents (decision 97). The text and the language are settings, changed with
 // Configure where the thing is linked (decision 91). No guests.
 
-import { obj, oneOf, type Static, str } from "@earendil-works/p3/v1";
+import { obj, oneOf, type Static, str } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";
 

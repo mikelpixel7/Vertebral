@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
-import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import type { ConversationView, EntryId, ToolExecutionApi } from "@earendil-works/pi-durable";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import type { AssistantMessage, ToolResultMessage } from "@vertebral/pi-ai";
+import { fauxAssistantMessage } from "@vertebral/pi-ai/providers/faux";
+import type { ConversationView, EntryId, ToolExecutionApi } from "@vertebral/pi-durable";
+import { stripTerminalSequences } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { transcriptComponent } from "../../src/tui/messages.ts";
 import { buildTranscript } from "../../src/web/transcript.ts";

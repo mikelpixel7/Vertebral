@@ -8,8 +8,8 @@
 // while one waits. Output frames say where in the terminal's output they start (`from`) before the first and after a
 // skip.
 
-import type { Context } from "@earendil-works/p3/v1";
-import type { WebSocketHandle } from "@earendil-works/p3/v1/server";
+import type { Context } from "@vertebral/p3/v1";
+import type { WebSocketHandle } from "@vertebral/p3/v1/server";
 import type { TerminalHost } from "../environments/contract.terminal-host.server.ts";
 import { SOCKET_ENDED, SOCKET_REFUSED, type SocketTold } from "./kind.ts";
 

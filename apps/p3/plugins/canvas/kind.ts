@@ -3,7 +3,7 @@
 // same in each. Committed shapes are rows on the server (at most `MAX_SHAPES` a board); pointers and the shapes people
 // are drawing travel as events, lossy and never stored. Who may do what: the two ticks on `CanvasKind`.
 
-import { arr, bool, lit, method, nul, num, obj, opt, type Static, str, union } from "@earendil-works/p3/v1";
+import { arr, bool, lit, method, nul, num, obj, opt, type Static, str, union } from "@vertebral/p3/v1";
 import { Caller } from "../things/contract.ts";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";

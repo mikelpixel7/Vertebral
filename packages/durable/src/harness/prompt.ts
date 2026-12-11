@@ -1,6 +1,6 @@
-import type { Context } from "@earendil-works/chord/context";
-import type { Message, SystemMessage, Tool, ToolReference } from "@earendil-works/pi-ai";
-import { declarationsEqual, getCurrentTools, toToolDeclaration } from "@earendil-works/pi-ai/utils/transcript";
+import type { Context } from "@vertebral/chord/context";
+import type { Message, SystemMessage, Tool, ToolReference } from "@vertebral/pi-ai";
+import { declarationsEqual, getCurrentTools, toToolDeclaration } from "@vertebral/pi-ai/utils/transcript";
 import { CompactionEntry, SystemEntry } from "../entries.ts";
 import type { ContextEdit, TypedEntryDraft } from "../types.ts";
 import type { ContextView, PromptInput, PromptSection, ToolRegistration } from "./types.ts";

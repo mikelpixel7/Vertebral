@@ -1,6 +1,6 @@
 // Bridges coding-agent extension hooks, prompt sections, and prepareLoadout wraps into durable's registry.
-import type { Context } from "@earendil-works/chord/context";
-import { type AssistantMessage, getCurrentSystemMessage, type Message } from "@earendil-works/pi-ai";
+import type { Context } from "@vertebral/chord/context";
+import { type AssistantMessage, getCurrentSystemMessage, type Message } from "@vertebral/pi-ai";
 import {
 	type CompactionHooks,
 	CompactionTask,
@@ -17,7 +17,7 @@ import {
 	ToolTask,
 	type Wrap,
 	wrapSection,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 
 export const HOOKS_BRIDGE_EXTENSION = "pi-coding-agent-hooks";
 

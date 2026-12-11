@@ -3,8 +3,8 @@
 // the link is used: `ThingsStore.machineOwner`), made fresh for `p3` (the command `owner-link`, over the data directory's
 // socket, which only the owner's processes reach).
 
-import { contribute, type FacetHost, type P3Principal } from "@earendil-works/p3/v1";
-import { Http, hashToken, matchesHash, newToken, ServerCommands, ServerRuntime } from "@earendil-works/p3/v1/server";
+import { contribute, type FacetHost, type P3Principal } from "@vertebral/p3/v1";
+import { Http, hashToken, matchesHash, newToken, ServerCommands, ServerRuntime } from "@vertebral/p3/v1/server";
 import { ThingsStore } from "../things/contract.server.ts";
 import { answer, issue, linkPage } from "./link.ts";
 

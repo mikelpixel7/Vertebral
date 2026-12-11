@@ -14,8 +14,8 @@ import {
 	reportError,
 	sleep,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
-import { formatUserAgent, ServerRuntime } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { formatUserAgent, ServerRuntime } from "@vertebral/p3/v1/server";
 import {
 	type CatalogNetwork,
 	type CatalogRequest,

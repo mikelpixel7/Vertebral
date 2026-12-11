@@ -16,7 +16,7 @@ import {
 	type Static,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** The faux provider's id. */
 export const FAUX_PROVIDER = "faux";

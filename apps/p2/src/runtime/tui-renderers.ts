@@ -1,8 +1,8 @@
 // Rendering contributions (p2-tui-port.md section 7.2). Ordered registries use numeric key prefixes
 // (`<order>:<plugin>`), applied in key order.
 
-import type { EntryRecord } from "@earendil-works/pi-durable";
-import type { Component } from "@earendil-works/pi-tui";
+import type { EntryRecord } from "@vertebral/pi-durable";
+import type { Component } from "@vertebral/pi-tui";
 import type { RenderContext } from "../tui/render-context.ts";
 import type { ThemeRef } from "../tui/theme/ref.ts";
 import type { Theme } from "../tui/theme/theme.ts";

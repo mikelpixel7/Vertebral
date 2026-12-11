@@ -26,7 +26,7 @@ import {
 	query,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { MACHINE_KIND } from "../environments/contract.ts";
 import { Gives, ThingsStore } from "../things/contract.server.ts";
 import { serveThing } from "../things/serve.ts";

@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { getModel } from "@earendil-works/pi-ai/compat";
-import { UserEntry } from "@earendil-works/pi-durable";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import { JsonlStorage } from "@earendil-works/pi-durable/storage/jsonl";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { getModel } from "@vertebral/pi-ai/compat";
+import { UserEntry } from "@vertebral/pi-durable";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
+import { JsonlStorage } from "@vertebral/pi-durable/storage/jsonl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { openDurableHost } from "../src/core/durable/host.ts";

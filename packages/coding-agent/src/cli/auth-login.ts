@@ -1,5 +1,5 @@
-import type { AuthInteraction, AuthPrompt, AuthType, Provider } from "@earendil-works/pi-ai";
-import { replaceControlCharacters } from "@earendil-works/pi-tui";
+import type { AuthInteraction, AuthPrompt, AuthType, Provider } from "@vertebral/pi-ai";
+import { replaceControlCharacters } from "@vertebral/pi-tui";
 import { APP_NAME, getAuthPath } from "../config.ts";
 import { CredentialSynchronizationError, type ModelRuntime } from "../core/model-runtime.ts";
 import { findMatchingProviders } from "../core/provider-matching.ts";

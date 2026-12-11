@@ -16,7 +16,7 @@ import {
 	obj,
 	type P3Principal,
 	reportError,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	DaemonConnection,
 	FileError,
@@ -26,7 +26,7 @@ import {
 	type Result,
 	ServerRuntime,
 	terminalDaemon,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import {
 	type MachineHost,
 	type MachineType,

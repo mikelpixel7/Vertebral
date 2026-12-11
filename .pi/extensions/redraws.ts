@@ -5,7 +5,7 @@
  */
 
 import type { ExtensionAPI } from "@vertebral/cli";
-import { Text } from "@earendil-works/pi-tui";
+import { Text } from "@vertebral/pi-tui";
 
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("tui", {

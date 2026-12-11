@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it, type TestContext } from "node:test";
-import { type Api, BACKGROUND_CONTEXT as context, type Model, type P3Principal, until } from "@earendil-works/p3/v1";
-import { builtinProviders, formatUserAgent, getBuiltinModelDataGeneratedAt } from "@earendil-works/p3/v1/server";
+import { type Api, BACKGROUND_CONTEXT as context, type Model, type P3Principal, until } from "@vertebral/p3/v1";
+import { builtinProviders, formatUserAgent, getBuiltinModelDataGeneratedAt } from "@vertebral/p3/v1/server";
 import { eventually, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Source } from "../../things/contract.ts";

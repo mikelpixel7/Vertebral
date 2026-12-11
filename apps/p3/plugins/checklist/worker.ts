@@ -6,8 +6,8 @@
 // call the agent's held reference (decision 120): a tick taken back after the tools were offered refuses the change
 // at the call. Reads and changes answer JSON.
 
-import { bool, defineFacet, forbidden, invalid, obj, str } from "@earendil-works/p3/v1";
-import { defineTool } from "@earendil-works/p3/v1/worker";
+import { bool, defineFacet, forbidden, invalid, obj, str } from "@vertebral/p3/v1";
+import { defineTool } from "@vertebral/p3/v1/worker";
 import {
 	type HarnessExtension,
 	type HeldThing,

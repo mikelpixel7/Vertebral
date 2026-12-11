@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Connection, RemoteError } from "@earendil-works/pi-env";
+import { Connection, RemoteError } from "@vertebral/pi-env";
 
 // Terminals need a pi-env daemon with the `pty` operation (packages/env): a shipped or development build, or
 // P2_TERMINAL_DAEMON for this machine.

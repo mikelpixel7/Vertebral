@@ -19,8 +19,8 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
 import { FAUX_MODEL, FAUX_PROVIDER, keyOf } from "../../../test/plugins/faux-login/contract.ts";
 import { collected, within } from "../../../test/until.ts";
 import environmentsServer from "../../environments/server.ts";
@@ -59,8 +59,8 @@ let agent: P3Principal;
 beforeEach(async () => {
 	w = await providersWorld(context, [
 		{ name: "p3-test-other-faux", facet: OTHER },
-		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-		{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
+		{ name: "@vertebral/p3-environments", facet: environmentsServer },
+		{ name: "@vertebral/p3-sessions", facet: sessionsServer },
 	]);
 	things = await w.host.get(ThingsStore, {}, context);
 	const pi = (await things.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;

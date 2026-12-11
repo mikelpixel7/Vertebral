@@ -4,7 +4,7 @@
 // once it leaves or stays still for `STILL_MS` (a closed tab sends no leave). Callers are told apart by their fields
 // (`sameCaller`), never by a text made of them.
 
-import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT, type Context } from "@vertebral/p3/v1";
 import type { Caller } from "../things/contract.ts";
 import { type Motion, type Mover, type Pointer, type Shape, sameCaller } from "./kind.ts";
 

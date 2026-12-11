@@ -2,8 +2,8 @@
  * Hello Tool - Minimal custom tool example
  */
 
-import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@vertebral/cli";
+import { Type } from "@vertebral/pi-ai";
 
 const helloTool = defineTool({
 	name: "hello",

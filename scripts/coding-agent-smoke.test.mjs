@@ -36,7 +36,7 @@ function createFixture(t, { importUndeclared = false } = {}) {
 			bin: { pi: "dist/bundle/cli.js" },
 		},
 		{
-			"dist/index.js": `${importUndeclared ? 'import "@earendil-works/undeclared";' : ""}
+			"dist/index.js": `${importUndeclared ? 'import "@vertebral/undeclared";' : ""}
 export function createAgentSession() {}
 export class SessionManager { static inMemory() {} }
 export class ModelRuntime { static create() {} }

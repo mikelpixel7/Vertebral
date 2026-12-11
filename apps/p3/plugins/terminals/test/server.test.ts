@@ -14,8 +14,8 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
-import type { TestedPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import type { TestedPlugin } from "@vertebral/p3/v1/testing";
 import { collected, within } from "../../../test/until.ts";
 import { TERMINAL_BACKLOG } from "../../environments/contract.terminal-host.server.ts";
 import type { FakeMachine } from "../../environments/test/fake-machine.ts";

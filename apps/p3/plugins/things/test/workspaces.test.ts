@@ -20,7 +20,7 @@ import {
 	type Reference,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { Gives, ThingsStore } from "../contract.server.ts";
 import { MAKE_ANY, makeTick, type Party, type Source } from "../contract.ts";
@@ -783,7 +783,7 @@ describe("reloads, failures and caches", () => {
 		await as(anna, async (ctx) => {
 			const ref = await ctx.get(Workspace, { workspace: fam });
 			const contents = await ctx.get(WorkspaceContents, { workspace: fam, view: "v" });
-			await w.reload("@earendil-works/p3-things", context);
+			await w.reload("@vertebral/p3-things", context);
 			const made = await ref.make!({ kind: Board.name, name: "after" }, ctx);
 			await until(contents.list, (list) => list.rows.some((row) => row.thing === made), within("listed", context));
 			await w.reload(BOARD_PLUGIN, context);
@@ -798,7 +798,7 @@ describe("reloads, failures and caches", () => {
 		const { fam, robot } = await family();
 		await store.create({ kind: Board.name, name: "b", workspace: robot, by: BY }, context);
 		await store.removeWorkspace({ workspace: fam }, context);
-		await w.reload("@earendil-works/p3-things", context);
+		await w.reload("@vertebral/p3-things", context);
 		await eventually(
 			() => w.rows("removing").length + w.rows("gone").length,
 			(left) => left === 0,
@@ -959,7 +959,7 @@ describe("round 1: Astra's cases", () => {
 			await store.removeWorkspace({ workspace: fam }, context);
 			for (const ref of [ws, list])
 				await until(ref.state, (s) => s.kind === "failed", within("cut while held", ctx));
-			await w.reload("@earendil-works/p3-things", context);
+			await w.reload("@vertebral/p3-things", context);
 			for (const ref of [ws, list])
 				await until(ref.state, (s) => s.kind === "failed", within("still cut after reload", ctx));
 		});
@@ -978,7 +978,7 @@ describe("round 1: Astra's cases", () => {
 			context,
 			defineFacet(() => {}),
 		);
-		await w.reload("@earendil-works/p3-things", context); // restart with that kind absent
+		await w.reload("@vertebral/p3-things", context); // restart with that kind absent
 		await w.reload(SPACES.name, context, SPACES.facet);
 		await eventually(
 			() => SESSION.gone,

@@ -21,7 +21,7 @@ import {
 	reportError,
 	sleep,
 	untilAborted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
 import { type Source, sourceKey } from "../things/contract.ts";
 import { LoginStore, SignIns } from "./contract.server.ts";

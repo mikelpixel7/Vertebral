@@ -8,8 +8,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/p3/v1";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/p3/v1";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";
 import environmentsServer from "../plugins/environments/server.ts";
 import { seeded } from "../plugins/environments/test/seeded.ts";
@@ -24,8 +24,8 @@ const ENTRIES = 10_000;
 const CALLS = 5;
 
 const stubs = [
-	{ name: "@earendil-works/p3-things", facet: thingsServer },
-	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+	{ name: "@vertebral/p3-things", facet: thingsServer },
+	{ name: "@vertebral/p3-environments", facet: environmentsServer },
 ];
 const t = await testPlugin(
 	fileURLToPath(new URL("../plugins/files/", import.meta.url)),

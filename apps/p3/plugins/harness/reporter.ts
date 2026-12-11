@@ -4,7 +4,7 @@
 // the harness installs always (`SUBAGENT_TASKS`), so a reporter under way when Use is withheld still reports: a
 // subagent that runs finishes its step, and gets no new message.
 
-import type { Context } from "@earendil-works/p3/v1";
+import type { Context } from "@vertebral/p3/v1";
 import {
 	AssistantEntry,
 	type ConversationHandle,
@@ -20,7 +20,7 @@ import {
 	type Submission,
 	type TaskId,
 	type TaskRuntime,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { Anchor, REQUEST, requestOf, Stopper, Subagents, sentTo, toolsOf } from "./roster.ts";
 
 /**

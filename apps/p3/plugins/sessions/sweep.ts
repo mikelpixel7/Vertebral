@@ -2,8 +2,8 @@
 // removal that found no runner, data older code left) is deleted, each one reported as it goes (decision 125: nothing
 // of a Pi's data goes silently). The waker runs it whenever a runner appears, before it wakes the working sessions.
 
-import { type Context, type Reference, reportError } from "@earendil-works/p3/v1";
-import type { WorkerRunner } from "@earendil-works/p3/v1/server";
+import { type Context, type Reference, reportError } from "@vertebral/p3/v1";
+import type { WorkerRunner } from "@vertebral/p3/v1/server";
 import type { SessionsStore } from "./contract.server.ts";
 
 /**

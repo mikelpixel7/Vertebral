@@ -5,7 +5,7 @@ history of p2. Everything you need is in the repository; nothing depends on earl
 
 ## What p2 is
 
-p2 (`apps/p2`) is Pi Mobile rebuilt on **Chord**, an object runtime (Chord v2: `@earendil-works/chord`,
+p2 (`apps/p2`) is Pi Mobile rebuilt on **Chord**, an object runtime (Chord v2: `@vertebral/chord`,
 `packages/chord`; p2 runs on Chord v2 only, see `docs/p2-notes.md` **Chord v2**; Chord v1 is deleted).
 Every feature is a plugin (`apps/p2/plugins/*`) with facets per process: `server.ts`, `worker.ts` (one worker per
 session, running Durable), `web.tsx` and `tui.ts`. There is no manifest and no dependency list: p2 discovers plugins
@@ -171,7 +171,7 @@ From `AGENTS.md` and this project's history:
    design and the Durable alternative: Radius artifact `01m7czh2mtetn9n716pzqnd7mk`); owner and account qualifiers for
    same-named servers of several people are p3's; whether Radius sends its cookie on a
    sign-in's redirect back is unverified.
-5. **npm:** deprecate `@earendil-works/pi-client`, `pi-protocol` and `pi-server` (1.1.0), which no longer exist.
+5. **npm:** deprecate `@vertebral/pi-client`, `pi-protocol` and `pi-server` (1.1.0), which no longer exist.
 6. `docs/p2-notes.md` TODO: the TypeScript 5.9.3 pin (Termux), an isolating plugin loader, sandboxing third-party
    facets.
 7. **Slow test suite:** about 11 minutes serially; files could run in parallel once their isolation is fixed. The

@@ -27,14 +27,14 @@ import {
 	type Reference,
 	reportError,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type BinaryReader,
 	type FileError,
 	Http,
 	type HttpRequest,
 	type HttpResponse,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import {
 	type MachineHost,
 	type MachineHostResolver,

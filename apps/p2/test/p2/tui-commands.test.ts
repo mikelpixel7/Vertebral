@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { getKeybindings, stripTerminalSequences, TuiAltScreen } from "@earendil-works/pi-tui";
+import { getKeybindings, stripTerminalSequences, TuiAltScreen } from "@vertebral/pi-tui";
 import { VirtualTerminal } from "../../../../packages/tui/test/virtual-terminal.ts";
 import { loadLocalPreferences } from "../../src/hosts/tui-local-preferences.ts";
 import { defineFacet } from "../../src/runtime/chord.ts";

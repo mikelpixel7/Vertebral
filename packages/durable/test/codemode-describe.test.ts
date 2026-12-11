@@ -1,6 +1,6 @@
-import { type AssistantMessage, fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai";
-import { CodemodeSandbox } from "@earendil-works/pi-codemode";
-import { CODEMODE_SOURCE_GRAMMAR } from "@earendil-works/pi-codemode/source";
+import { type AssistantMessage, fauxAssistantMessage, fauxText } from "@vertebral/pi-ai";
+import { CodemodeSandbox } from "@vertebral/pi-codemode";
+import { CODEMODE_SOURCE_GRAMMAR } from "@vertebral/pi-codemode/source";
 import {
 	defineExtension,
 	defineTool,
@@ -8,8 +8,8 @@ import {
 	MemoryStorage,
 	type ToolNamespace,
 	type ToolRegistration,
-} from "@earendil-works/pi-durable";
-import { obj, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { obj, str } from "@vertebral/pi-schema";
 import { describe, expect, it } from "vitest";
 import { createCodemodeExtension } from "../src/codemode/codemode.ts";
 import { codemodeDescription, codemodeSection, namespacesOf } from "../src/codemode/describe.ts";

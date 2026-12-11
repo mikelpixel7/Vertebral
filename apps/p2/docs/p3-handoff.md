@@ -191,7 +191,7 @@ contracts, 6 `testPlugin`, 7 single-file plugins, 8 built-in plugins). All Claud
 the schema measurement context.
 
 **State 2026-11-01 (morning):** **TypeBox is gone from pi** except the coding agent (for extensions): pi-schema
-(`@earendil-works/pi-schema`, its own closure-compiled validator, no eval; opt-in coercion `compile(s, { coerce: true
+(`@vertebral/pi-schema`, its own closure-compiled validator, no eval; opt-in coercion `compile(s, { coerce: true
 })` with `coerce`/`parse`, the superset of TypeBox's `Value.Convert` and pi-ai's old rules; `Static` also types
 TypeBox-built schemas) is under pi-ai (`6536f8012`), pi-agent-core, pi-durable, Chord v1 and v2 (`be039fb31`, JSON and
 fingerprints identical, `format` an annotation), benchmark vs ata/Ajv/Zod/TypeBox/cfworker/omptype (`a6bde34`,

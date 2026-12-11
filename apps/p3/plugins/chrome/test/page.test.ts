@@ -25,8 +25,8 @@ import { hostname, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type Host, Me, type P3Principal, until } from "@earendil-works/p3/v1";
-import { type TestServer, testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, type Host, Me, type P3Principal, until } from "@vertebral/p3/v1";
+import { type TestServer, testServer } from "@vertebral/p3/v1/testing";
 import { scriptFaux } from "../../../test/support.ts";
 import { eventually, within } from "../../../test/until.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
@@ -1037,8 +1037,8 @@ describe("the page", { skip: BROWSER_SKIP }, () => {
 		await writeFile(
 			file,
 			[
-				'import { defineFacet } from "@earendil-works/p3/v1";',
-				'import { Views } from "@earendil-works/p3/v1/web";',
+				'import { defineFacet } from "@vertebral/p3/v1";',
+				'import { Views } from "@vertebral/p3/v1/web";',
 				'function Print() { return <p data-print="">print</p>; }',
 				"export default defineFacet((_host, self) =>",
 				'	self.contribute(Views, [{ view: "print.board", title: { namespace: "print", key: "board", params: [] }, area: "main", for: { kind: "thing", thingKind: "canvas.board" }, View: Print }]),',
@@ -1439,8 +1439,8 @@ describe("the page", { skip: BROWSER_SKIP }, () => {
 		await writeFile(
 			join(t.userRoot, "skew.web.tsx"),
 			[
-				'import { defineFacet } from "@earendil-works/p3/v1";',
-				'import { type ComponentToken, useComponent, Views } from "@earendil-works/p3/v1/web";',
+				'import { defineFacet } from "@vertebral/p3/v1";',
+				'import { type ComponentToken, useComponent, Views } from "@vertebral/p3/v1/web";',
 				"function Person() {",
 				"	const Missing = useComponent(undefined as unknown as ComponentToken<Record<string, never>>);",
 				'	return <main><p data-skew="">Still here</p>{Missing === undefined ? <p data-skew-missing="">none</p> : <Missing />}</main>;',
@@ -1466,8 +1466,8 @@ describe("the page", { skip: BROWSER_SKIP }, () => {
 		const file = join(t.userRoot, "broken.web.tsx");
 		const source = (body: string) =>
 			[
-				'import { defineFacet } from "@earendil-works/p3/v1";',
-				'import { Views } from "@earendil-works/p3/v1/web";',
+				'import { defineFacet } from "@vertebral/p3/v1";',
+				'import { Views } from "@vertebral/p3/v1/web";',
 				`function Person() { ${body} }`,
 				"export default defineFacet((_host, self) =>",
 				'	self.contribute(Views, [{ view: "broken.person", title: { namespace: "broken", key: "person", params: [] }, area: "main", for: { kind: "person" }, View: Person }]),',

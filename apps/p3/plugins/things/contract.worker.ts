@@ -14,8 +14,8 @@ import {
 	type Reference,
 	type Registry,
 	type TableItem,
-} from "@earendil-works/p3/v1";
-import type { ConversationId, ExecutionEnv, Extension, Provider } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import type { ConversationId, ExecutionEnv, Extension, Provider } from "@vertebral/p3/v1/worker";
 import type { ThingKind } from "./kind.ts";
 
 /**

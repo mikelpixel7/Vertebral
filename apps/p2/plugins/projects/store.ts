@@ -2,7 +2,7 @@
 // row), one row per session that belongs to a project (a move of a session writes one row), and one row per project
 // with a coordinator. Lists of hundreds of projects and thousands of sessions stay cheap: no write rewrites a whole
 // collection.
-import { arr, str } from "@earendil-works/pi-schema";
+import { arr, str } from "@vertebral/pi-schema";
 import {
 	columnInt,
 	columnOpt,

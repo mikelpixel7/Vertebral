@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ProgramResumeCommand, Terminal } from "@earendil-works/pi-tui";
+import type { ProgramResumeCommand, Terminal } from "@vertebral/pi-tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgramResumeReporter } from "../src/modes/interactive/program-resume-reporter.ts";
 

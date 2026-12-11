@@ -4,7 +4,7 @@
 import { closeSync, existsSync, type FSWatcher, fstatSync, openSync, readdirSync, readSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { getCapabilities, type KeybindingsConfig } from "@earendil-works/pi-tui";
+import { getCapabilities, type KeybindingsConfig } from "@vertebral/pi-tui";
 import type { TuiSettings } from "../runtime/tui-preferences.ts";
 import { sanitizeKeybindings } from "../tui/keybindings.ts";
 import {

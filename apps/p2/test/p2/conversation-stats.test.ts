@@ -2,9 +2,9 @@
 // pi-ai's estimate over the whole context, and asking for a whole context when the range changes otherwise.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AssistantMessage, Message, Usage } from "@earendil-works/pi-ai";
-import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
-import type { ContextView, ConversationView, EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import type { AssistantMessage, Message, Usage } from "@vertebral/pi-ai";
+import { estimateContextTokens } from "@vertebral/pi-ai/utils/estimate";
+import type { ContextView, ConversationView, EntryId, EntryRecord } from "@vertebral/pi-durable";
 import { ContextTally } from "../../src/runtime/conversation-stats.ts";
 
 const usage = (total: number): Usage => ({

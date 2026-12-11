@@ -8,8 +8,8 @@ import {
 	type ModelsPublication,
 	type Provider,
 	type RefreshModelsContext,
-} from "@earendil-works/pi-ai";
-import * as openAICompletionsApi from "@earendil-works/pi-ai/api/openai-completions";
+} from "@vertebral/pi-ai";
+import * as openAICompletionsApi from "@vertebral/pi-ai/api/openai-completions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../src/config.ts";
 import {

@@ -1,4 +1,4 @@
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { keyedRegistry, literal, local, method, param, record, remote, serverHost } from "@p2/app/v1";
 import { MAX_INVITE_SECONDS } from "./durations.ts";
 

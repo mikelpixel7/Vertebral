@@ -1,5 +1,5 @@
 {
-	"name": "@earendil-works/pi-mcp",
+	"name": "@vertebral/pi-mcp",
 	"version": "0.1.0",
 	"description": "Standalone Model Context Protocol client for pi and other applications",
 	"type": "module",

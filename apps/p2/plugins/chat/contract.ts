@@ -1,5 +1,5 @@
-import type { ConversationView } from "@earendil-works/pi-durable";
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@earendil-works/pi-schema";
+import type { ConversationView } from "@vertebral/pi-durable";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	AttachmentSchema,
 	type Author,

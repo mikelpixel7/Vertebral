@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { type Contract, BACKGROUND_CONTEXT as context, isChordError, until } from "@earendil-works/p3/v1";
+import { type Contract, BACKGROUND_CONTEXT as context, isChordError, until } from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { ThingHooks } from "../../things/contract.server.ts";
 import {

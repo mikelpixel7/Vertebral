@@ -2,7 +2,7 @@
 // the session's worker, so its worker learns which things to hold without asking the index itself (`Gives` is server
 // code's only).
 
-import { callerKey, type FacetHost, forbidden, type P3Principal } from "@earendil-works/p3/v1";
+import { callerKey, type FacetHost, forbidden, type P3Principal } from "@vertebral/p3/v1";
 import { Gives } from "../things/contract.server.ts";
 import { AgentThings } from "./contract.ts";
 

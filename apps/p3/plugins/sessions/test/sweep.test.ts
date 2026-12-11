@@ -16,9 +16,9 @@ import {
 	until,
 	Workspace,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import type { WorkerRunner } from "@earendil-works/p3/v1/server";
-import { type TestServer, testServer } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import type { WorkerRunner } from "@vertebral/p3/v1/server";
+import { type TestServer, testServer } from "@vertebral/p3/v1/testing";
 import { newSession, piOf } from "../../../test/support.ts";
 import { eventually, within } from "../../../test/until.ts";
 import type { SessionsStore } from "../contract.server.ts";

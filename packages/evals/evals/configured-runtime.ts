@@ -1,4 +1,4 @@
-import { type Api, type Context, contentText, type Model, type ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
+import { type Api, type Context, contentText, type Model, type ModelsSimpleStreamOptions } from "@vertebral/pi-ai";
 import { ModelRuntime } from "@vertebral/cli";
 
 type ModelFields = {

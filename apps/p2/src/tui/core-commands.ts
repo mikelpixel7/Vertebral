@@ -2,7 +2,7 @@
 // registry as plugin commands so they are rebindable, listed and conflict-checked (p2-tui-port.md section 6.3).
 // Like the header/footer fallbacks (section 7.1), the worker runtime always loads this facet.
 
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import {
 	type Component,
 	type Focusable,
@@ -11,7 +11,7 @@ import {
 	type KeyId,
 	SelectList,
 	truncateToWidth,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { defineFacet, serveKeyed } from "../runtime/chord.ts";
 import { SHELL_ENTRY } from "../runtime/shell.ts";
 import { TuiSlots } from "../runtime/tui.ts";

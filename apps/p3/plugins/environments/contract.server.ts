@@ -15,8 +15,8 @@ import {
 	type MessageData,
 	type Schema,
 	type TableItem,
-} from "@earendil-works/p3/v1";
-import type { ExecutionEnv, FileError, Result } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import type { ExecutionEnv, FileError, Result } from "@vertebral/p3/v1/server";
 import type { Caller } from "../things/contract.ts";
 import { messages } from "./messages.ts";
 

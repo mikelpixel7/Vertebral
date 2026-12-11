@@ -12,8 +12,8 @@ import {
 	getPromptCacheTtlMs,
 	isCacheWarmingReplayable,
 	type Models,
-} from "@earendil-works/pi-ai";
-import type { ConversationId } from "@earendil-works/pi-durable";
+} from "@vertebral/pi-ai";
+import type { ConversationId } from "@vertebral/pi-durable";
 import type { ModelRequest } from "@p2/app/v1/worker";
 
 /** The `cacheWarming` setting: "idle" also warms after a run settled, "streaming" only while it runs. */

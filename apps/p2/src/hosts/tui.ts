@@ -1,7 +1,7 @@
 // Unrestricted launcher: authentication, terminal and fixed-origin transport stay outside downloaded code.
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { ProcessTerminal } from "@earendil-works/pi-tui";
+import { ProcessTerminal } from "@vertebral/pi-tui";
 import { editorArgv, launcherActions } from "./tui-actions.ts";
 import { startTuiClient, type TuiClient } from "./tui-client.ts";
 import {

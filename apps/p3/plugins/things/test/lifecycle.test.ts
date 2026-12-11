@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal, withCancel } from "@earendil-works/p3/v1";
+import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal, withCancel } from "@vertebral/p3/v1";
 import { Lifecycle } from "../lifecycle.ts";
 import { Removal } from "../removal.ts";
 

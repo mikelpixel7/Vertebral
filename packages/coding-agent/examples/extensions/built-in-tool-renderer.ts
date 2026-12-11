@@ -25,7 +25,6 @@
  *   pi -e ./built-in-tool-renderer.ts
  */
 
-import { Text } from "@earendil-works/pi-tui";
 import type { BashToolDetails, EditToolDetails, ExtensionAPI, ReadToolDetails } from "@vertebral/cli";
 import {
 	createBashToolDefinition,
@@ -33,6 +32,7 @@ import {
 	createReadToolDefinition,
 	createWriteToolDefinition,
 } from "@vertebral/cli";
+import { Text } from "@vertebral/pi-tui";
 
 export default function (pi: ExtensionAPI) {
 	const cwd = process.cwd();

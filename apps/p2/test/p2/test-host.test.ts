@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT, whenLive } from "@p2/app/v1";
 import { DraftStore, Drafts } from "../../plugins/drafts/contract.ts";
 import draftsWorker from "../../plugins/drafts/worker.ts";

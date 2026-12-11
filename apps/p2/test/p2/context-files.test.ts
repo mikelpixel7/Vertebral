@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { loadPromptResources, localFiles, type PromptFiles } from "../../plugins/prompt/context-files.ts";
 import { envFiles } from "../../plugins/prompt/environment.ts";
 

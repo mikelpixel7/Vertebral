@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { num, str } from "@earendil-works/pi-schema";
+import { num, str } from "@vertebral/pi-schema";
 import { BACKGROUND_CONTEXT, follow, method, param, remote, serverHost, sessionHost, statusOf } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
@@ -47,7 +47,7 @@ function probes(name: string) {
 	};
 }
 const { worker: Probe, server: ServerProbe } = probes("test.dev-probe");
-const contractSource = `import { num, obj, str } from "@earendil-works/pi-schema";
+const contractSource = `import { num, obj, str } from "@vertebral/pi-schema";
 import { method, param, remote, serverHost, sessionHost } from "@p2/app/v1";
 const methods = { label: method(undefined, str()), pid: method(undefined, num()) };
 export const Probe = remote("test.dev-probe", { version: 1, params: { session: param.str() },

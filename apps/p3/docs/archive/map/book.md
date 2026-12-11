@@ -142,9 +142,9 @@ The start script is the tutorial's `startTodo` with p3's values. It is base code
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startServer } from "@earendil-works/chord/app";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { pageScripts } from "@earendil-works/chord/surfaces";
+import { startServer } from "@vertebral/chord/app";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { pageScripts } from "@vertebral/chord/surfaces";
 import * as v1 from "@p3/app/v1";
 import { API, KINDS } from "./src/kinds.ts";
 import type { P3Principal } from "./src/principals.ts";
@@ -184,15 +184,15 @@ console.log(`Open ${app.ownerLink()}`);
 
 ```ts
 // apps/p3/worker.ts
-import { startWorker } from "@earendil-works/chord/app";
+import { startWorker } from "@vertebral/chord/app";
 import { API, KINDS } from "./src/kinds.ts";
 
 startWorker({ api: API, kinds: KINDS, onError: (error) => console.error("p3 session:", error) });
 ```
 
 `src/kinds.ts` holds `API` (`{ name: "@p3/app", versions: ["v1"], modules: { ... } }`) and `KINDS`: `server` and
-`worker` on Node, `web` in the browser with React. The worker kind also lists `@earendil-works/pi-ai` and
-`@earendil-works/pi-durable` as host packages, so plugins import them by name and every plugin shares the process's one
+`worker` on Node, `web` in the browser with React. The worker kind also lists `@vertebral/pi-ai` and
+`@vertebral/pi-durable` as host packages, so plugins import them by name and every plugin shares the process's one
 instance (decision 2).
 
 The principal is the kit's minimum plus the worker:
@@ -230,7 +230,7 @@ export function defineFacet(setup: (host: FacetHost<P3Principal>, self: FacetSel
 }
 
 export type { P3Principal } from "../../principals.ts";
-export { AppInfo, HostRuntime, KeepAlive, WorkerInfo } from "@earendil-works/chord/app";   // HostRuntime, KeepAlive: decision 1
+export { AppInfo, HostRuntime, KeepAlive, WorkerInfo } from "@vertebral/chord/app";   // HostRuntime, KeepAlive: decision 1
 ```
 
 The worker module declares the three registries a session's worker is built around. It declares them only (their
@@ -238,8 +238,8 @@ tokens); the `harness` plugin serves them.
 
 ```ts
 // apps/p3/src/api/v1/worker.ts
-import type { Provider } from "@earendil-works/pi-ai";
-import type { Extension, Harness as DurableHarness } from "@earendil-works/pi-durable";
+import type { Provider } from "@vertebral/pi-ai";
+import type { Extension, Harness as DurableHarness } from "@vertebral/pi-durable";
 
 /** Durable extensions: one per contributing plugin (a writable when its tools change at runtime). */
 export const Extensions = defineRegistry<Extension, readonly Extension[]>("p3.extensions", { version: 1 });
@@ -281,7 +281,7 @@ export function useRoute(): string;
 /** Moves the page to `path` without a reload (`history.pushState`). */
 export function navigate(path: string): void;
 
-export { useHold, useHost, useMessages, usePageState, useRegistry, useWatch } from "@earendil-works/chord/react";
+export { useHold, useHost, useMessages, usePageState, useRegistry, useWatch } from "@vertebral/chord/react";
 ```
 
 `Sidebar` and `Screens` are served by the page's own core facet in `src/web/main.tsx` (as example 61's `Panels`): the
@@ -301,9 +301,9 @@ Durable harness as a native.
 
 ```ts
 // apps/p3/plugins/harness/worker.ts
-import { createModels } from "@earendil-works/pi-ai";
-import { Harness as DurableHarness } from "@earendil-works/pi-durable";
-import { StoreStorage } from "@earendil-works/pi-durable/storage/store";
+import { createModels } from "@vertebral/pi-ai";
+import { Harness as DurableHarness } from "@vertebral/pi-durable";
+import { StoreStorage } from "@vertebral/pi-durable/storage/store";
 import { ChordRoot, defineFacet, HostRuntime, KeepAlive, local, withContextValue } from "@p3/app/v1";
 import { Extensions, HarnessNative, ModelProviders } from "@p3/app/v1/worker";
 import { durableRegistry } from "./registry.ts";
@@ -441,7 +441,7 @@ plugin does not have. Pages and terminals have no store and are not served it.
 
 ```ts
 // apps/p3/plugins/fake-model/worker.ts
-import { fauxAssistantMessage, type FauxResponseFactory, fauxProvider } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, type FauxResponseFactory, fauxProvider } from "@vertebral/pi-ai";
 import { defineFacet } from "@p3/app/v1";
 import { ModelProviders } from "@p3/app/v1/worker";
 

@@ -8,7 +8,7 @@ import { getModel } from "../src/compat.ts";
  * never inline in a test, and `getModel()` type-checks them against the committed
  * catalogue so a retirement breaks compilation in this one file.
  *
- * The two fixture files are deliberately separate. `@earendil-works/pi-ai` must
+ * The two fixture files are deliberately separate. `@vertebral/pi-ai` must
  * not import coding-agent test code — that would invert the package dependency
  * and add an edge the repo's entry-graph and relative-import checks reject — so
  * each package carries its own compiler-anchored card.

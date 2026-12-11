@@ -6,17 +6,17 @@ import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } fro
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { Message } from "@earendil-works/pi-ai";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { AgentTool } from "@vertebral/pi-agent-core";
+import type { Message } from "@vertebral/pi-ai";
 import type {
 	FauxModelDefinition,
 	FauxProviderRegistration,
 	FauxResponseStep,
 	Model,
 	ToolResultMessage,
-} from "@earendil-works/pi-ai/compat";
-import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
+} from "@vertebral/pi-ai/compat";
+import { registerFauxProvider, streamSimple } from "@vertebral/pi-ai/compat";
 import type { AgentSession, AgentSessionEvent } from "../../src/core/agent-session.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
 import { sessionMemoryStorage } from "../../src/core/durable/history.ts";

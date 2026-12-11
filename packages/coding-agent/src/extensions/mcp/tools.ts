@@ -10,8 +10,8 @@
  * errors (`isError`) are error results for the model, but scripts still resolve to the result.
  */
 
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
-import type { ImageContent, JsonValue, TextContent } from "@earendil-works/pi-ai";
+import type { AgentToolResult } from "@vertebral/pi-agent-core";
+import type { ImageContent, JsonValue, TextContent } from "@vertebral/pi-ai";
 import {
 	type CallToolResult,
 	createMcpResultSchema,
@@ -21,8 +21,8 @@ import {
 	type Tool as McpTool,
 	normalizeMcpInputSchema,
 	toMcpModelContent,
-} from "@earendil-works/pi-mcp";
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+} from "@vertebral/pi-mcp";
+import { Container, Spacer, Text } from "@vertebral/pi-tui";
 import type { TSchema } from "typebox";
 import type {
 	ToolAnnotations,

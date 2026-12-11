@@ -1,5 +1,5 @@
-import { type CoercingValidator, compile } from "@earendil-works/pi-schema";
-import { formats } from "@earendil-works/pi-schema/formats";
+import { type CoercingValidator, compile } from "@vertebral/pi-schema";
+import { formats } from "@vertebral/pi-schema/formats";
 import type { Tool, ToolCall } from "../types.ts";
 
 // One compiled validator per schema object: tool schemas are long-lived, so the WeakMap drops entries with their tools.

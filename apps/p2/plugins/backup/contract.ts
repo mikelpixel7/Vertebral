@@ -3,7 +3,7 @@
 // (`uploader.ts`). Only the server holds the remote (`BackupUploads`, a native) and every store's status (`Backup`);
 // each session's worker uploads its own store through `BackupRemote`, a slot's body streamed through the server in
 // chunks. Whether backup is on, and where to, is the runtime's (`src/runtime/backup.ts`): the hosts open stores by it.
-import { bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	defineRegistry,
 	keyedRegistry,

@@ -9,9 +9,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { BACKGROUND_CONTEXT as context, until, withGranted } from "@earendil-works/p3/v1";
-import { WorkerRunners } from "@earendil-works/p3/v1/server";
-import { type TestServer, testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, until, withGranted } from "@vertebral/p3/v1";
+import { WorkerRunners } from "@vertebral/p3/v1/server";
+import { type TestServer, testServer } from "@vertebral/p3/v1/testing";
 import { SessionWorker } from "../plugins/sessions/contract.ts";
 import { SessionObject } from "../plugins/sessions/kind.ts";
 import { askServer } from "../src/local-socket.ts";
@@ -202,8 +202,8 @@ describe("session workers", () => {
 
 /** A single-file server plugin contributing a wrap that runs everything on the runner beneath, and says it runs `pid`. */
 function wrapPlugin(pid: number): string {
-	return `import { defineFacet } from "@earendil-works/p3/v1";
-import { WorkerRunnerWraps } from "@earendil-works/p3/v1/server";
+	return `import { defineFacet } from "@vertebral/p3/v1";
+import { WorkerRunnerWraps } from "@vertebral/p3/v1/server";
 export default defineFacet((_host, self) =>
 	self.contribute(WorkerRunnerWraps, (inner) => ({
 		start: (address, ctx) => inner.start(address, ctx),

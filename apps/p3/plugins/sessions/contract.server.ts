@@ -3,7 +3,7 @@
 // archived; its name and its place are its thing's in the things store). Server code only: it checks no caller.
 // `/v1/server` re-exports it.
 
-import { arr, keyed, local, method, nul, obj, opt, queries, Session, str, union } from "@earendil-works/p3/v1";
+import { arr, keyed, local, method, nul, obj, opt, queries, Session, str, union } from "@vertebral/p3/v1";
 import { ConversationKey, Location, ModelChoice, SessionDetail, SessionRow, SessionState } from "./contract.ts";
 
 /** The sessions plugin's store, once per server: its rows as a named query, and every write. */

@@ -2,7 +2,7 @@
 // makes (its script comes with each request's auth), every request recorded with the tools it offered
 // (`FauxRequests`).
 
-import { arr, defineFacet, LoginProviders, local } from "@earendil-works/p3/v1";
+import { arr, defineFacet, LoginProviders, local } from "@vertebral/p3/v1";
 import { FauxRequest, FauxRequests } from "./contract.ts";
 import { scriptedProvider } from "./scripted.ts";
 

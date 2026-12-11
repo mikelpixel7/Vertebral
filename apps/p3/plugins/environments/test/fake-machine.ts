@@ -3,8 +3,8 @@
 // none unless a test gives them (`files`), and the machine type that connects to it (`fakeType`), whose plugin name a
 // test makes sort first so it wins the type's name over this device's.
 
-import { defineFacet, type JsonValue, obj, type Schema } from "@earendil-works/p3/v1";
-import { FileError } from "@earendil-works/p3/v1/server";
+import { defineFacet, type JsonValue, obj, type Schema } from "@vertebral/p3/v1";
+import { FileError } from "@vertebral/p3/v1/server";
 import { type MachineHost, MachineTypes, type Pty, type PtyOptions } from "../contract.server.ts";
 
 /** A fake program in a terminal: what it was given, and `say`/`exit` to make it answer. */

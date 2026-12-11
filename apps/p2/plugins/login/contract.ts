@@ -1,4 +1,4 @@
-import type { AuthEvent, AuthPrompt, AuthType } from "@earendil-works/pi-ai";
+import type { AuthEvent, AuthPrompt, AuthType } from "@vertebral/pi-ai";
 
 type WithoutSignal<P = AuthPrompt> = P extends AuthPrompt ? Omit<P, "signal"> : never;
 export type LoginPrompt = WithoutSignal & { id: string };
@@ -9,7 +9,7 @@ export type LoginEvent =
 	| { type: "notice"; attemptId: string; event: AuthEvent }
 	| { type: "finished"; attemptId: string; status: "success" | "cancelled" | "error"; message?: string };
 
-import { arr, bool, nul, num, obj, opt, type Static, str, union, unknown } from "@earendil-works/pi-schema";
+import { arr, bool, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import { literal, local, method, propertiesOf, remote, serverHost, unsafe } from "@p2/app/v1";
 
 const AuthTypeSchema = union([literal("api_key"), literal("oauth")]);

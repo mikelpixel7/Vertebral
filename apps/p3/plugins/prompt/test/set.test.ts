@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type Reference, until } from "@vertebral/p3/v1";
 import { eventually, within } from "../../../test/until.ts";
 import { refused } from "../../things/test/kind-server.ts";
 import { SkillSet } from "../set.ts";

@@ -18,8 +18,8 @@ import {
 	str,
 	ThisDevice,
 	until,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin, testServer } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin, testServer } from "@vertebral/p3/v1/testing";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { OneThing, ThingsStore } from "../../things/contract.server.ts";
 import type { Source } from "../../things/contract.ts";
@@ -54,8 +54,8 @@ const remoteType = fakeType(
 
 /** What the server facet uses of other plugins. */
 const STUBS = [
-	{ name: "@earendil-works/p3-a-remote-type", facet: remoteType },
-	{ name: "@earendil-works/p3-things", facet: thingsServer },
+	{ name: "@vertebral/p3-a-remote-type", facet: remoteType },
+	{ name: "@vertebral/p3-things", facet: thingsServer },
 ];
 
 describe("this device's machine", () => {

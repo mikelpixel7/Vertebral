@@ -20,7 +20,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type BinaryReader,
 	FileError,
@@ -28,8 +28,8 @@ import {
 	type HttpRequest,
 	type HttpResponse,
 	ServerRuntime,
-} from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { MachineHosts, type StagedFile } from "../../environments/contract.server.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
@@ -52,8 +52,8 @@ const BY: Source = { kind: "plugin", plugin: "test" };
 
 /** What the files plugin's server facet uses of other plugins. */
 const STUBS = [
-	{ name: "@earendil-works/p3-things", facet: thingsServer },
-	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+	{ name: "@vertebral/p3-things", facet: thingsServer },
+	{ name: "@vertebral/p3-environments", facet: environmentsServer },
 ];
 
 let t: TestedPlugin<P3Principal>;
@@ -1041,10 +1041,10 @@ describe("the cost of Files", () => {
 				name: "p3.server",
 				facet: defineFacet((h) => h.serve(ServerRuntime, { compose: () => runtime as ServerRuntime })),
 			},
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
 		];
 		const plugin = {
-			name: "@earendil-works/p3-files",
+			name: "@vertebral/p3-files",
 			root: fileURLToPath(new URL("../", import.meta.url)),
 			server: filesServer,
 		};

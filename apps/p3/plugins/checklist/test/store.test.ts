@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/p3/v1";
 import { kindServer, refused } from "../../things/test/kind-server.ts";
 import { ChecklistKind, MAX_ITEMS } from "../kind.ts";
 import checklistServer from "../server.ts";
@@ -16,7 +16,7 @@ describe("the checklist store", () => {
 	it("keeps the order items were added in, holds at most MAX_ITEMS, and clears a checklist for good", async () => {
 		const root = fileURLToPath(new URL("../", import.meta.url));
 		const c = await kindServer(
-			{ name: "@earendil-works/p3-checklist", root, server: checklistServer },
+			{ name: "@vertebral/p3-checklist", root, server: checklistServer },
 			ChecklistKind,
 			context,
 		);

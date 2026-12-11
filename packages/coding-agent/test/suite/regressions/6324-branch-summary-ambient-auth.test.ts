@@ -1,4 +1,4 @@
-import { createAssistantMessageEventStream, fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, fauxAssistantMessage } from "@vertebral/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHarness, type Harness, seedTwoTurns } from "../harness.ts";
 

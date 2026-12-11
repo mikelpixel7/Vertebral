@@ -20,8 +20,8 @@ import {
 	type P3Principal,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
-import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@vertebral/p3/v1/server";
 import { within } from "../../../test/until.ts";
 import { OneThing } from "../../things/contract.server.ts";
 import type { HarnessContribution, HarnessExtension, HarnessLocation } from "../../things/contract.worker.ts";
@@ -57,11 +57,11 @@ beforeEach(async () => {
 		},
 		// A machine type of the test's, `remote`, whose machines are stand-ins.
 		{
-			name: "@earendil-works/p3-a-remote-type",
+			name: "@vertebral/p3-a-remote-type",
 			facet: fakeType(() => fakeMachine().host, "remote", obj({ host: str() })),
 		},
 	];
-	const plugin = { name: "@earendil-works/p3-environments", root: ROOT, server: environmentsServer };
+	const plugin = { name: "@vertebral/p3-environments", root: ROOT, server: environmentsServer };
 	k = await kindServer(plugin, MachineKind, context, beside);
 	device = await seeded(await k.host.get(OneThing, { kind: MACHINE_KIND }, context), context);
 	s1 = await k.workspace("s1");

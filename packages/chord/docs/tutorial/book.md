@@ -27,7 +27,7 @@ anyone being thrown out.
 That is four kinds of program (a server, a process per list, a page, a terminal client) and three kinds of change (new
 data, a new person, new code) in one small app. Wiring that by hand means a web server, a socket protocol, a way to
 start and stop processes, sessions, a bundler for the page and a reload story for each. Chord does the wiring, and its
-**app kit** (`@earendil-works/chord/app`) makes the decisions an app would otherwise make itself: where data lives,
+**app kit** (`@vertebral/chord/app`) makes the decisions an app would otherwise make itself: where data lives,
 how people sign in, how plugins are found and rolled out.
 
 This tutorial builds that app. Each chapter adds one thing, shows the code, shows what happens when it runs, and
@@ -1478,7 +1478,7 @@ for, reads the store from a script, and ends with the viewer.
 ## One store, on the server
 
 The app keeps its telemetry in one SQLite file in the data directory, through Chord's store
-(`@earendil-works/chord/telemetry-sqlite`), and the server is the only process that writes it. The app's base code opens
+(`@vertebral/chord/telemetry-sqlite`), and the server is the only process that writes it. The app's base code opens
 it for the server:
 
 <!-- quote: src/telemetry.ts -->
@@ -1718,7 +1718,7 @@ The store is read through `TelemetryStore`, pi-telemetry's read interface modele
 traces, newest first, filtered by their first span's name, attributes, errors or a time window, paged by a cursor),
 `getTrace(id)` and `findMetrics` (a metric's rows, one per series and 10 seconds, with count, sum, min and max).
 `trace.ts` is a script for a data directory, the app running or not. It opens the file with Chord's read-only store,
-`openTelemetryStore` (`@earendil-works/chord/telemetry-sqlite/node`), which implements only the read interface and
+`openTelemetryStore` (`@vertebral/chord/telemetry-sqlite/node`), which implements only the read interface and
 opens SQLite read-only: it never writes the file the server writes, never creates or migrates it, and refuses a file
 without a store or with a store of another version.
 

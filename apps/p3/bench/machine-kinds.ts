@@ -7,8 +7,8 @@
 // node --expose-gc --conditions=source --disable-warning=ExperimentalWarning bench/machine-kinds.ts
 
 import { fileURLToPath } from "node:url";
-import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal } from "@earendil-works/p3/v1";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal } from "@vertebral/p3/v1";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";
 import { Machine } from "../plugins/environments/kind.ts";
 import environmentsServer from "../plugins/environments/server.ts";
@@ -36,10 +36,10 @@ const t = await testPlugin(
 	{
 		kind: "server",
 		stubs: [
-			{ name: "@earendil-works/p3-a-fake-machine", facet: fakeType(() => device.host) },
-			{ name: "@earendil-works/p3-things", facet: thingsServer },
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-			{ name: "@earendil-works/p3-files", facet: filesServer },
+			{ name: "@vertebral/p3-a-fake-machine", facet: fakeType(() => device.host) },
+			{ name: "@vertebral/p3-things", facet: thingsServer },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-files", facet: filesServer },
 			BOARD,
 		],
 	},

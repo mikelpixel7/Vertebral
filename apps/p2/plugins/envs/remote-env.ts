@@ -9,7 +9,7 @@ import {
 	type SshConnectOptions,
 	sshArguments,
 	sshConnection,
-} from "@earendil-works/pi-env";
+} from "@vertebral/pi-env";
 import { type EnvConfig, envId, hostKeyAlias, knownHostsPath, loadEnvs, type SshEnvConfig } from "./config.ts";
 import { deployedCommand, deployLauncher, runLauncher, sandboxArgument, sandboxKey } from "./sandbox-host.ts";
 import { sandboxSecrets } from "./secrets.ts";

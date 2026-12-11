@@ -2,7 +2,7 @@
 // store's named queries, each set read whole, its grant rows' ticks at their kind's ticks version now (item 105,
 // `migration.ts`): `readerOf`, with the kinds as the index looks them up (`lookupOf`).
 
-import { type Context, type NamedQuery, type Reference, reportError, type TableItem } from "@earendil-works/p3/v1";
+import { type Context, type NamedQuery, type Reference, reportError, type TableItem } from "@vertebral/p3/v1";
 import type { Reader } from "./access.ts";
 import type { ThingsStore } from "./contract.server.ts";
 import { itemKey, partyKey, RESERVED, sourceKey } from "./contract.ts";

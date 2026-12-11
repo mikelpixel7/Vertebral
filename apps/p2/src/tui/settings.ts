@@ -15,7 +15,7 @@ import {
 	type SettingItem,
 	SettingsList,
 	truncateToWidth,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import type { TuiContext } from "../runtime/tui-context.ts";
 import type { TuiSettingField, TuiSettings } from "../runtime/tui-preferences.ts";
 import { ListOverlay, type ListRow } from "./components/list-overlay.ts";

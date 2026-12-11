@@ -1,7 +1,7 @@
 // Chat mode: the people viewing a conversation talk to each other in its transcript. The agent reads along only
 // when someone mentions it. Served by each session worker.
 
-import { arr, bool, compile, int, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, compile, int, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	grantable,
 	literal,

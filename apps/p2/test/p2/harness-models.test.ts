@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@vertebral/pi-ai";
 import { BACKGROUND_CONTEXT, local, whenLive } from "@p2/app/v1";
 import { createP2Models } from "../../plugins/models/models.ts";
 import { createHost, defineFacet, Session } from "../../src/runtime/chord.ts";

@@ -29,8 +29,8 @@ import {
 	Transcript,
 	until,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { ownerClient, ownerCookie } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { ownerClient, ownerCookie } from "@vertebral/p3/v1/testing";
 import { SessionWorker } from "../plugins/sessions/contract.ts";
 import { COMMAND } from "../src/install.ts";
 import { FauxRequests, type Step } from "../test/plugins/faux-login/contract.ts";

@@ -11,7 +11,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	bool,
 	BACKGROUND_CONTEXT as context,
@@ -35,12 +35,12 @@ import {
 	sqliteBackend,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type ServerRuntime,
 	ServerRuntime as ServerRuntimeRegistry,
 	WorkerRunners,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { eventually } from "../../../test/until.ts";
 import { MachineHosts } from "../../environments/contract.server.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
@@ -73,8 +73,8 @@ beforeEach(async () => {
 				host.serve(WorkerRunners, { compose: () => undefined });
 			}),
 		},
-		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-		{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
+		{ name: "@vertebral/p3-environments", facet: environmentsServer },
+		{ name: "@vertebral/p3-sessions", facet: sessionsServer },
 	]);
 	store = await w.host.get(SessionsStore, {}, context);
 });
@@ -238,8 +238,8 @@ describe("a Pi's rows from before the machine was a thing (decision 125)", () =>
 					host.serve(WorkerRunners, { compose: () => undefined });
 				}),
 			},
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-			{ name: "@earendil-works/p3-sessions", facet: older },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-sessions", facet: older },
 		]);
 		const before = await w.host.get(OldStore, {}, context);
 		for (const { id, folder } of rows) await before.put({ id, environment: "this-device", folder }, context);
@@ -247,7 +247,7 @@ describe("a Pi's rows from before the machine was a thing (decision 125)", () =>
 		const pi = (await things.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;
 		const folders = join(workRoot, pi);
 		await prepare(folders);
-		await w.reload("@earendil-works/p3-sessions", context, sessionsServer);
+		await w.reload("@vertebral/p3-sessions", context, sessionsServer);
 		store = await w.host.get(SessionsStore, {}, context);
 		return { machine: await seeded(await w.host.get(OneThing, { kind: MACHINE_KIND }, context), context), folders };
 	}
@@ -374,7 +374,7 @@ describe("a store version 1 wrote (decision 125)", () => {
 			store: old,
 			onError: (error) => assert.fail(error.kind),
 		});
-		await host.load([{ name: "@earendil-works/p3-sessions", facet: older }], context);
+		await host.load([{ name: "@vertebral/p3-sessions", facet: older }], context);
 		await (await host.get(OldStore, {}, context)).put(
 			{ id: "s1", environment: "this-device", folder: "/tmp", model: OLD_CHOICE },
 			context,
@@ -448,7 +448,7 @@ describe("a store version 2 wrote (decision 125)", () => {
 				};
 			}),
 		);
-		await host.load([{ name: "@earendil-works/p3-sessions", facet: v2 }], context);
+		await host.load([{ name: "@vertebral/p3-sessions", facet: v2 }], context);
 		await (await host.get(DefaultsV2, {}, context)).write({ thing: "d2", defaults: {} }, context);
 		await host.close(context);
 		await old.close(context);
@@ -480,8 +480,8 @@ async function opened(path: string, fn: (now: World) => Promise<void>): Promise<
 					facetHost.serve(WorkerRunners, { compose: () => undefined });
 				}),
 			},
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
-			{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-sessions", facet: sessionsServer },
 		],
 		path,
 	);

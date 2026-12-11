@@ -18,7 +18,7 @@ import {
 	type TelemetryPropagation,
 	type TelemetrySpan,
 	telemetryNow,
-} from "@earendil-works/pi-telemetry";
+} from "@vertebral/pi-telemetry";
 
 /** What a recorder hands its owner at once: settled spans and metric aggregates. */
 export type TelemetryBatch = { readonly spans: StoredSpan[]; readonly metrics: StoredMetric[] };

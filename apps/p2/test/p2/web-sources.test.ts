@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildBase, WEB_PREFIX } from "@earendil-works/chord/surfaces";
+import { buildBase, WEB_PREFIX } from "@vertebral/chord/surfaces";
 import { WEB_ENTRY, WEB_RESOLUTION } from "../../src/hosts/web/base.ts";
 
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -16,20 +16,20 @@ const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 const fromDist = (paths: Iterable<string>): string[] =>
 	[...paths].map((path) => relative(REPOSITORY, path)).filter((path) => /^packages\/[^/]+\/dist\//.test(path));
 
-/** `@earendil-works/*` paths of the tsconfig.json at `file`, as absolute paths (comments in it allowed). */
+/** `@vertebral/*` paths of the tsconfig.json at `file`, as absolute paths (comments in it allowed). */
 function workspacePaths(file: string): Record<string, string[]> {
 	const text = readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
 	const paths = (JSON.parse(text) as { compilerOptions: { paths: Record<string, string[]> } }).compilerOptions.paths;
 	return Object.fromEntries(
 		Object.entries(paths)
-			.filter(([pattern]) => pattern.startsWith("@earendil-works/"))
+			.filter(([pattern]) => pattern.startsWith("@vertebral/"))
 			.map(([pattern, targets]) => [pattern, targets.map((target) => resolve(dirname(file), target))]),
 	);
 }
 
 describe("the pages' code from sources", () => {
 	it("resolves workspace packages as the server's source resolver does: the same paths", () => {
-		// src/source-resolver.ts maps `@earendil-works/*` through the repository's tsconfig; the base through p2's.
+		// src/source-resolver.ts maps `@vertebral/*` through the repository's tsconfig; the base through p2's.
 		assert.deepEqual(workspacePaths(WEB_RESOLUTION.tsconfig), workspacePaths(resolve(REPOSITORY, "tsconfig.json")));
 	});
 

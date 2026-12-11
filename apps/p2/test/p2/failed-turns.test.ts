@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxText } from "@earendil-works/pi-ai/providers/faux";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import { createModels } from "@vertebral/pi-ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxText } from "@vertebral/pi-ai/providers/faux";
 import {
 	type CompactionFailure,
 	type ConversationView,
@@ -14,9 +14,9 @@ import {
 	Harness,
 	type LiveState,
 	type RunFailure,
-} from "@earendil-works/pi-durable";
-import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+} from "@vertebral/pi-durable";
+import { openNodeSqliteStorage } from "@vertebral/pi-durable/storage/sqlite/node";
+import { stripTerminalSequences } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { transcriptComponent } from "../../src/tui/messages.ts";
 import { buildTranscript } from "../../src/web/transcript.ts";

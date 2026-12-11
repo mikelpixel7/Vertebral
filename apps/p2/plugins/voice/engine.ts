@@ -21,8 +21,8 @@
 //
 // What happens is also logged to the server (POST /voice/log, batched): a phone's console is out of reach.
 
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ConversationView } from "@earendil-works/pi-durable";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { follow, type Watchable } from "@p2/app/v1";
 import { pointerKind, pressVerb } from "@p2/app/v1/web";
 import { BargeInDetector, type BargeInPhase, Pcm16kResampler } from "./barge-in.ts";

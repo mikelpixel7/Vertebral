@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/p3/v1";
 import { kindServer } from "../../things/test/kind-server.ts";
 import { NotesKind } from "../kind.ts";
 import notesServer from "../server.ts";
@@ -18,7 +18,7 @@ const ANN = { kind: "person", person: "ann" } as const;
 describe("the notes store", () => {
 	it("gives each note a unique `at`, the last written newest, in one millisecond or the clock back", async (t) => {
 		const root = fileURLToPath(new URL("../", import.meta.url));
-		const n = await kindServer({ name: "@earendil-works/p3-notes", root, server: notesServer }, NotesKind, context);
+		const n = await kindServer({ name: "@vertebral/p3-notes", root, server: notesServer }, NotesKind, context);
 		try {
 			const now = Date.now();
 			const clock = t.mock.method(Date, "now", () => now);

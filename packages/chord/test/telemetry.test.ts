@@ -5,8 +5,8 @@ import {
 	type StoredSpan,
 	type TelemetryCarrier,
 	type TelemetryMetrics,
-} from "@earendil-works/pi-telemetry";
-import { renderTrace } from "@earendil-works/pi-telemetry/render";
+} from "@vertebral/pi-telemetry";
+import { renderTrace } from "@vertebral/pi-telemetry/render";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT, type Context, withTelemetry } from "../src/context/index.ts";
 import { ChordError } from "../src/data/index.ts";

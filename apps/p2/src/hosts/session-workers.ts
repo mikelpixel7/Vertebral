@@ -3,11 +3,11 @@
 // data), logs and owner notices, restarts after a crash (as v1), and the lifecycle steps of relocation and cloning,
 // serialized per session.
 import { realpathSync } from "node:fs";
-import type { FollowAttachment, FollowObserver, Store } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import type { BaseInputs, Plugins } from "@earendil-works/chord/plugins";
-import { createWorkers, type WorkerState, type Workers, type WorkersError } from "@earendil-works/chord/workers";
+import type { FollowAttachment, FollowObserver, Store } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT, type Context } from "@vertebral/chord/context";
+import type { JsonValue } from "@vertebral/chord/json";
+import type { BaseInputs, Plugins } from "@vertebral/chord/plugins";
+import { createWorkers, type WorkerState, type Workers, type WorkersError } from "@vertebral/chord/workers";
 import { type Host, Session } from "../runtime/chord.ts";
 import { logWriter, processLogs } from "../runtime/logs.ts";
 import { canView, type P2Principal } from "../runtime/principals.ts";

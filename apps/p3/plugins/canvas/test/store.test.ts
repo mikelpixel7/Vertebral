@@ -26,7 +26,7 @@ import {
 	obj,
 	opt,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { type KindServer, kindServer, refused } from "../../things/test/kind-server.ts";
 import { world } from "../../things/test/world.ts";
 import { type Canvas, CanvasKind, MAX_SHAPES, Shape } from "../kind.ts";
@@ -34,7 +34,7 @@ import canvasServer from "../server.ts";
 import { CanvasStore } from "../store.ts";
 
 /** The canvas plugin's name. */
-const PLUGIN = "@earendil-works/p3-canvas";
+const PLUGIN = "@vertebral/p3-canvas";
 
 /** A small black box. */
 const BOX: Shape = { kind: "rect", color: "#000000", x: 0, y: 0, w: 2, h: 2, fill: false };

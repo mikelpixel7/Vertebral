@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type Context, BACKGROUND_CONTEXT as context, withCancel } from "@earendil-works/p3/v1";
+import { type Context, BACKGROUND_CONTEXT as context, withCancel } from "@vertebral/p3/v1";
 import type { MachineHost, PtyOptions } from "../contract.server.ts";
 import { HostedTerminals } from "../terminal-host.ts";
 import { fakeMachine } from "./fake-machine.ts";

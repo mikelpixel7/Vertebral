@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type * as PiTui from "@earendil-works/pi-tui";
-import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
+import type * as PiTui from "@vertebral/pi-tui";
+import type { ProgramStatus, Terminal } from "@vertebral/pi-tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectTrustContext } from "../src/cli/project-trust.ts";
 import { showStartupInput, showStartupSelector } from "../src/cli/startup-ui.ts";
@@ -59,7 +59,7 @@ const { FakeTerminal } = vi.hoisted(() => {
 	return { FakeTerminal };
 });
 
-vi.mock("@earendil-works/pi-tui", async (importOriginal) => ({
+vi.mock("@vertebral/pi-tui", async (importOriginal) => ({
 	...(await importOriginal<typeof PiTui>()),
 	ProcessTerminal: FakeTerminal,
 }));

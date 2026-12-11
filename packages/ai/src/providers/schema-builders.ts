@@ -8,7 +8,7 @@ import {
 	type Schema,
 	type Static,
 	type StaticObject,
-} from "@earendil-works/pi-schema";
+} from "@vertebral/pi-schema";
 
 /** An object that allows other properties; `additionalProperties: true` says so explicitly. */
 export function openObject<const P extends Properties>(

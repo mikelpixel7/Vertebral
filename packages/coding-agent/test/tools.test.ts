@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import type { TUI } from "@earendil-works/pi-tui";
+import type { TUI } from "@vertebral/pi-tui";
 import { execFileSync } from "child_process";
 import { applyPatch } from "diff";
 import {

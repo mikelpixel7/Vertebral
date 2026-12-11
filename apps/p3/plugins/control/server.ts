@@ -4,8 +4,8 @@
 // workers (`p3 apply`), and answers each host's outcome for programs (`steps`, `stopped`) and as the lines `p3 apply`
 // prints.
 
-import { contribute, defineFacet, type JsonValue } from "@earendil-works/p3/v1";
-import { type RolloutHost, ServerCommands, ServerRuntime } from "@earendil-works/p3/v1/server";
+import { contribute, defineFacet, type JsonValue } from "@vertebral/p3/v1";
+import { type RolloutHost, ServerCommands, ServerRuntime } from "@vertebral/p3/v1/server";
 
 export default defineFacet((host) => {
 	// One object per command: an object contributes one value to a registry.

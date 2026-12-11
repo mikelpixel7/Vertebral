@@ -60,7 +60,7 @@ function buildPackage(found: WorkspacePackage): void {
 }
 
 /** The package whose `bin/` ships the terminal daemon. */
-const PI_ENV = "@earendil-works/pi-env";
+const PI_ENV = "@vertebral/pi-env";
 
 /**
  * Puts this system's terminal daemon into pi-env's `bin/` (gitignored: what its package ships): the checkout's build,

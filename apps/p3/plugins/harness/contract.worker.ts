@@ -2,8 +2,8 @@
 // (`SessionHarness`). What the agent gets comes from the things it holds (`ThingHarnessParts` and `HeldThings`, the
 // things plugin's `contract.worker.ts`). `/v1/worker` re-exports it.
 
-import { type Context, defineRegistry } from "@earendil-works/p3/v1";
-import type { Harness } from "@earendil-works/p3/v1/worker";
+import { type Context, defineRegistry } from "@vertebral/p3/v1";
+import type { Harness } from "@vertebral/p3/v1/worker";
 
 /**
  * The session's open Durable harness, contributed once it is open: `durable` for following conversations, and

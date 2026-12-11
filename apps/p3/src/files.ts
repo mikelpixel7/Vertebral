@@ -6,9 +6,9 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
-import { type ChordStore, openStore, type StoreOptions, sqliteBackend } from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { type ChordStore, openStore, type StoreOptions, sqliteBackend } from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import { checkSocketPaths } from "./local-socket.ts";
 
 /** Which Pi a command line names: `--pi <name>`, `--dir <path>`, or neither (the default Pi). */

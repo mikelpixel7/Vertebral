@@ -13,8 +13,8 @@ import {
 	method,
 	type P3Principal,
 	str,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 
 /** The worker's idle time in the test. */
 const IDLE_MS = 1000;

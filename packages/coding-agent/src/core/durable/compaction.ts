@@ -1,13 +1,13 @@
 // Adapt durable's chosen range and committed summary to coding-agent's compaction events.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonRepresentation } from "@earendil-works/chord/json";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { JsonRepresentation } from "@vertebral/chord/json";
 import {
 	contentText,
 	type Context as ModelContext,
 	normalizeContext,
 	type TranscriptContext,
 	type Usage,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	CompactionEntry,
 	type CompactionHooks,
@@ -16,7 +16,7 @@ import {
 	defineDoc,
 	type EntryRecord,
 	type SettledTask,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import { type CompactionPreparation, type CompactionSettings, estimateTokens } from "../compaction/index.ts";
 import { createFileOps, extractFileOpsFromMessage } from "../compaction/utils.ts";
 import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX, type CompactionSummaryMessage } from "../messages.ts";

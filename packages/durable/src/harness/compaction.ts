@@ -1,14 +1,14 @@
-import type { Context } from "@earendil-works/chord/context";
-import type { Draft } from "@earendil-works/chord/delta";
+import type { Context } from "@vertebral/chord/context";
+import type { Draft } from "@vertebral/chord/delta";
 import type {
 	AssistantMessage,
 	Message,
 	ModelThinkingLevel,
 	SimpleStreamOptions,
 	SystemMessage,
-} from "@earendil-works/pi-ai";
-import { calculateContextTokens, estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
-import { isRetryableAssistantError, retryDelayMs } from "@earendil-works/pi-ai/utils/retry";
+} from "@vertebral/pi-ai";
+import { calculateContextTokens, estimateMessageTokens } from "@vertebral/pi-ai/utils/estimate";
+import { isRetryableAssistantError, retryDelayMs } from "@vertebral/pi-ai/utils/retry";
 import { CompactionEntry } from "../entries.ts";
 import { defineTask } from "../tasks.ts";
 import type {

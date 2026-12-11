@@ -377,7 +377,7 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   starts at the current commit, and the first upload is a full copy. With backup on, the server's store is uploaded
   too, share-link tokens included (open: whether those tables should stay out of it).
   Projects will be another host kind of the same shape. Both hosts load the app kit's `Files` (`chord.app.files`,
-  `filesFacet` from `@earendil-works/chord/app/files`); a session's Durable runs on its store through `StoreStorage`
+  `filesFacet` from `@vertebral/chord/app/files`); a session's Durable runs on its store through `StoreStorage`
   under the owner name `p2.durable` (`src/runtime/session-store.ts`), beside `Files`' tables. Plugins reach `Files`
   with `self.get(Files, {})` / `ctx.get(Files, {})` (`@p2/app/v1/node`), never a path; a session's spaces are
   `uploads` and `downloads` (`src/runtime/session-files.ts`; artifacts written before 2026-11-12 stay in a space
@@ -414,7 +414,7 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   either layout: a report before and `--compare` after shows any difference. Tests: `pre-files-data.test.ts` (a data
   directory made by p2 just before this change), `v1-data.test.ts`.
 - **Worker base:** session workers fork from Chord's worker base of `src/hosts/worker.ts` (split at dynamic imports).
-  The entry imports only the worker's side (`@earendil-works/chord/workers/child`, `src/hosts/host-packages.ts`), so a
+  The entry imports only the worker's side (`@vertebral/chord/workers/child`, `src/hosts/host-packages.ts`), so a
   fork loads no esbuild and no server API; pi-ai's provider SDKs load with their first request. It registers pi-ai's
   lazy OAuth flows and Bedrock (`registerLazyOAuthFlows`, `registerLazyBedrockProvider`): chunks of the snapshot, not
   pi-ai's source files (`test/p2/worker-base.test.ts`, `worker-oauth.test.ts`).
@@ -828,7 +828,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   plugin under `plugins/<name>/{contract,server,worker,web}.ts(x)`. `src/hosts/plugins.ts` lists the plugin
   directories (alphabetical load order) and records type ownership and references from actual `serve`/`get` calls at
   runtime; the server bundles the selected web facets with the browser host (`src/hosts/bundles.ts`).
-- **Plugin layout** (for Chord v2's plugin builder, `@earendil-works/chord/plugins`): every plugin directory is a
+- **Plugin layout** (for Chord v2's plugin builder, `@vertebral/chord/plugins`): every plugin directory is a
   package (`package.json` named after the directory). Plugins import p2 and Chord only through p2's plugin API
   `@p2/app/v1` (`src/api/v1`): `@p2/app/v1` for every kind (browser-safe: contracts, principals, schemas, entry
   kinds, owner notices), `/node` for server and worker (configuration files, logs, Durable contexts, downloads,
@@ -1336,8 +1336,8 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   changes (`keepSessions`). Whether the browser was the owner is remembered in `localStorage`
   (`p2-owner`), so the composer is there before the connection; signing out, or the server saying this browser is no
   longer the owner, forgets both.
-- **Elanor** (Earendil's design system): `@earendil-works/elanor-react`, `design-tokens` and `elanor-fonts` from npm
-  (`elanor-react` brings `elanor-icons-react`, and Base UI). The repository's `.npmrc` exempts `@earendil-works/*`
+- **Elanor** (Earendil's design system): `@vertebral/elanor-react`, `design-tokens` and `elanor-fonts` from npm
+  (`elanor-react` brings `elanor-icons-react`, and Base UI). The repository's `.npmrc` exempts `@vertebral/*`
   from its two-day `min-release-age`, so a new Elanor release installs at once.
   `src/web/elanor.css` loads the fonts (Mallos Serif, Commit Mono), the pi brand's tokens and the components' styles,
   before `style.css`. Cascade layers: `p2-reset` (p2's element resets in `style.css`), then `elanor` (all of
@@ -2077,7 +2077,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   Elanor's `Ticker` and `Timeline`, which Elanor's npm release 0.1.0 does not have yet: p2 builds them in
   `src/web/elanor-extra/` (ported from Elanor's source as the branch vendored it, styles in Elanor's layer) until
   Elanor ships them (its `Drawer` page stack there is no longer used); the wheel's icons are Elanor's Material Symbols
-  (`@earendil-works/elanor-icons-react`), the sheet's p2's own. The activity uses the interface's sans: it sets
+  (`@vertebral/elanor-icons-react`), the sheet's p2's own. The activity uses the interface's sans: it sets
   Elanor's ui typography tokens anew with `--sans` (`activity.css`). The transcript and the composer are at most
   Elanor's width for running text (52rem). Owner decision: no docked side panel on wide screens (the branch's
   `#side-dock`); the sheet is the same at every width. Branch-only parts left out: the "files changed" card (needs

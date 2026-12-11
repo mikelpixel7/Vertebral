@@ -19,7 +19,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, within } from "../../../test/until.ts";
 import { type AccessHandle, AccessHandles, Gives, ThingsStore } from "../contract.server.ts";
 import type { Party, Source } from "../contract.ts";
@@ -206,7 +206,7 @@ describe("counted work", () => {
 			at = await store.createWorkspace({ kind: "things.workspace", name: `w${i}`, parent: at, by: BY }, context);
 		const ada = await person("Ada");
 		// The store's next object starts with nothing loaded.
-		await w.reload("@earendil-works/p3-things", context);
+		await w.reload("@vertebral/p3-things", context);
 		const reads = w.count("things.access.reads");
 		const computes = w.count("things.access.computes");
 		const gives = await w.host.get(Gives, { workspace: at, caller: `person:${ada.id}` }, context);
@@ -267,7 +267,7 @@ describe("reloads while things are held", () => {
 			const states: string[] = [];
 			const watching = await ref.state.watch(context);
 			watching.start(async (call) => void (call.kind === "value" && states.push(call.value.kind)));
-			await w.reload("@earendil-works/p3-things", context);
+			await w.reload("@vertebral/p3-things", context);
 			await w.reload(BOARD_PLUGIN, context);
 			await until(ref.state, (state) => state.kind === "live", within("live again", context));
 			assert.deepEqual(members(ref), ["read"]);
@@ -345,7 +345,7 @@ describe("caches and handles", () => {
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		const first = seen.length;
 		assert.ok(first >= 1);
-		await w.reload("@earendil-works/p3-things", context);
+		await w.reload("@vertebral/p3-things", context);
 		await w.host.get(ThingsStore, {}, context);
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		assert.ok(seen.length > first);

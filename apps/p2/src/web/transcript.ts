@@ -1,5 +1,5 @@
-import type { JsonValue } from "@earendil-works/chord/json";
-import type { AssistantMessage, ImageContent, TextContent, ToolResultMessage } from "@earendil-works/pi-ai";
+import type { JsonValue } from "@vertebral/chord/json";
+import type { AssistantMessage, ImageContent, TextContent, ToolResultMessage } from "@vertebral/pi-ai";
 import type {
 	AgentState,
 	CompactionFailure,
@@ -11,7 +11,7 @@ import type {
 	ToolSlot,
 	TranscriptItem,
 	TranscriptView,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 
 import { type AgentMessage, agentMessage, peerMessage } from "../runtime/entries.ts";
 import { type ShownImage, shownImage } from "../runtime/entry-images.ts";

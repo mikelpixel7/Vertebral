@@ -9,8 +9,8 @@ import {
 	type ConversationId,
 	defineExtension,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
-import { createPowerShellTool } from "@earendil-works/pi-durable/tools";
+} from "@vertebral/pi-durable";
+import { createPowerShellTool } from "@vertebral/pi-durable/tools";
 import { defineFacet, type Location, signalOf } from "@p2/app/v1";
 import { CommitSignal, Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
 import { Subagents } from "../subagents/contract.worker.ts";

@@ -10,13 +10,13 @@ import {
 	local,
 	method,
 	type Store,
-} from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import type { CredentialStore, ModelsStore } from "@earendil-works/pi-ai";
-import type { MutableModels } from "@earendil-works/pi-ai/models";
-import { arr, bool, nul, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
-import type { TelemetryStore } from "@earendil-works/pi-telemetry";
+} from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
+import type { JsonValue } from "@vertebral/chord/json";
+import type { CredentialStore, ModelsStore } from "@vertebral/pi-ai";
+import type { MutableModels } from "@vertebral/pi-ai/models";
+import { arr, bool, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
+import type { TelemetryStore } from "@vertebral/pi-telemetry";
 import { Access } from "./access.ts";
 import {
 	type Ctx,

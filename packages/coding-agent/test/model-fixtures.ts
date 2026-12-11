@@ -1,4 +1,4 @@
-import { getModel } from "@earendil-works/pi-ai/compat";
+import { getModel } from "@vertebral/pi-ai/compat";
 
 /**
  * Single source of truth for the catalog model ids that coding-agent test

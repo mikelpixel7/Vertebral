@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { McpStdioServerConfig } from "@earendil-works/pi-mcp";
+import type { McpStdioServerConfig } from "@vertebral/pi-mcp";
 import { type Location, locationText, type SessionLock } from "@p2/app/v1";
 import type { EnvConfig } from "../envs/config.ts";
 import { connectionRevision } from "../envs/connection-revision.ts";

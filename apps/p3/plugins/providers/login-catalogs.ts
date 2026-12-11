@@ -18,7 +18,7 @@ import {
 	type TableItem,
 	untilAborted,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { type CatalogEntry, type CatalogStatus, CatalogStore, LoginStore } from "./contract.server.ts";
 
 /**

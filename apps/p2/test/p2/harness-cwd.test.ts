@@ -13,7 +13,7 @@ import {
 	Harness as DurableHarness,
 	defineDoc,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, whenLive } from "@p2/app/v1";
 import { createP2Models } from "../../plugins/models/models.ts";
 import { Subagents as Registry } from "../../plugins/subagents/contract.worker.ts";

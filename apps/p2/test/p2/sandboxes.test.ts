@@ -28,9 +28,9 @@ import type {
 	ToolExecutionApi,
 	ToolExecutionResult,
 	ToolPark,
-} from "@earendil-works/pi-durable";
-import { Connection, localDaemon, RemoteExecutionEnv } from "@earendil-works/pi-env";
-import { compile } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { Connection, localDaemon, RemoteExecutionEnv } from "@vertebral/pi-env";
+import { compile } from "@vertebral/pi-schema";
 import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
 import { WebSocket } from "ws";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";

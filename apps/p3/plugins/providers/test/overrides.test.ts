@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Api, Model } from "@earendil-works/p3/v1";
+import type { Api, Model } from "@vertebral/p3/v1";
 import { applied, NO_OVERRIDES, overridesOf } from "../overrides.ts";
 
 /** A chat model `id`. */

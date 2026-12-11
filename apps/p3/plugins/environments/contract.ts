@@ -4,7 +4,7 @@
 // the machines' terminal host lists it (`TerminalRow`) is here too, so the terminal kind's state (terminals/kind.ts)
 // shows the same row. `/v1` re-exports this file.
 
-import { arr, int, nul, obj, remote, Server, type Static, str, union } from "@earendil-works/p3/v1";
+import { arr, int, nul, obj, remote, Server, type Static, str, union } from "@vertebral/p3/v1";
 
 /** The machines' family kind (`MachineKind`, the plugin's own): what `OneThing` names to find this device's machine. */
 export const MACHINE_KIND = "environments.machine";

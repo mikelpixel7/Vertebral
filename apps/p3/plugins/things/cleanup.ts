@@ -17,7 +17,7 @@ import {
 	type Table,
 	type TableDefinition,
 	type Tx,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Touched } from "./access.ts";
 import { managedByKey, partyKey, sourceKey } from "./contract.ts";
 import { GroupManagers, GroupMembers, Groups, Persons } from "./people.ts";

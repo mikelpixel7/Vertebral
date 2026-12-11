@@ -5,10 +5,10 @@
 // or an email. Fake provider, disposable data.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { PageTelemetry } from "@earendil-works/chord/telemetry-ingest";
-import { openTelemetryStore } from "@earendil-works/chord/telemetry-sqlite/node";
-import type { ConversationView, LiveState } from "@earendil-works/pi-durable";
-import type { StoredSpan } from "@earendil-works/pi-telemetry";
+import { PageTelemetry } from "@vertebral/chord/telemetry-ingest";
+import { openTelemetryStore } from "@vertebral/chord/telemetry-sqlite/node";
+import type { ConversationView, LiveState } from "@vertebral/pi-durable";
+import type { StoredSpan } from "@vertebral/pi-telemetry";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { Models } from "../../plugins/models/contract.ts";

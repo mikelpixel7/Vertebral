@@ -3,7 +3,7 @@
 // someone is, never what they may do. What a person may do, being the owner among it, is data of apps and plugins,
 // read live by admissions. The API's modules ship this file.
 
-import { lit, obj, type Static, str, union } from "@earendil-works/chord";
+import { lit, obj, type Static, str, union } from "@vertebral/chord";
 
 /**
  * Who someone is in p3: a person (an owner is one: their row in the things store has the owner flag), a session's worker, or
@@ -19,7 +19,7 @@ export const P3Principal = union([
 export type P3Principal = Static<typeof P3Principal>;
 
 /** p3's API: its package and its versions (newest first). */
-export const API = { name: "@earendil-works/p3", versions: ["v1"] } as const;
+export const API = { name: "@vertebral/p3", versions: ["v1"] } as const;
 
 /**
  * The facet kinds a plugin may have: one file per kind (`server.ts`, `worker.ts`, `web.tsx`), each with its host
@@ -28,16 +28,16 @@ export const API = { name: "@earendil-works/p3", versions: ["v1"] } as const;
  * 695 KB gzipped in every page; `/v1/web` re-exports the icons p3 offers by name.
  */
 export const KINDS = {
-	server: { platform: "node", hostPackages: ["@earendil-works/p3/v1", "@earendil-works/p3/v1/server"] },
-	worker: { platform: "node", hostPackages: ["@earendil-works/p3/v1", "@earendil-works/p3/v1/worker"] },
+	server: { platform: "node", hostPackages: ["@vertebral/p3/v1", "@vertebral/p3/v1/server"] },
+	worker: { platform: "node", hostPackages: ["@vertebral/p3/v1", "@vertebral/p3/v1/worker"] },
 	web: {
 		platform: "browser",
 		hostPackages: [
-			"@earendil-works/p3/v1",
-			"@earendil-works/p3/v1/web",
+			"@vertebral/p3/v1",
+			"@vertebral/p3/v1/web",
 			"react",
 			"react/jsx-runtime",
-			"@earendil-works/elanor-react",
+			"@vertebral/elanor-react",
 		],
 	},
 } as const;

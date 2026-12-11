@@ -15,11 +15,11 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import type { ImageContent } from "@earendil-works/pi-ai";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { arr, lit, num, obj, opt, str } from "@earendil-works/pi-schema";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import type { ImageContent } from "@vertebral/pi-ai";
+import { createModels } from "@vertebral/pi-ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@vertebral/pi-ai/providers/faux";
+import { arr, lit, num, obj, opt, str } from "@vertebral/pi-schema";
 import {
 	createRegistry,
 	defineExtension,

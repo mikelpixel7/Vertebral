@@ -155,7 +155,7 @@ host connected to the server first, its plugins loaded with `p3.worker-info`.
 module exports Chord's `Http` registry, which a plugin needs for a route (the kit's tests use one to see who a request
 runs as).
 
-### `forward` (`src/kit/forward.ts`, exported by `@earendil-works/p3/v1`)
+### `forward` (`src/kit/forward.ts`, exported by `@vertebral/p3/v1`)
 
 40 of p2's 48 remote factories own nothing: they get a `local` store and declare every member a second time. `forward`
 writes that once.
@@ -183,7 +183,7 @@ host.serve(Sessions, (_params, principal, self) => {
 - `forward` reads the names of the variant's members from the contract with Chord's `memberNames(Remote, variant)`
   (decision F): Chord refuses an implementation with a member too many, so the store's other members must stay out.
 
-### `contribute` (`src/kit/contribute.ts`, exported by `@earendil-works/p3/v1`)
+### `contribute` (`src/kit/contribute.ts`, exported by `@vertebral/p3/v1`)
 
 p2's helper (`apps/p2/src/runtime/contribute.ts`): `contribute(host, name, register)` serves a host-lifetime `local`
 object named `name` with no members whose factory only calls `register(self)`, so contributions that need a reference
@@ -192,7 +192,7 @@ or a registry come and go with it. Not used by this slice's plugin; tested alone
 ## Contracts and objects
 
 Every API below is Chord's (`packages/chord/src/host/README.md`, "Named queries", "Lists", "Admission";
-`plugin-authoring.md`), re-exported by `@earendil-works/p3/v1`.
+`plugin-authoring.md`), re-exported by `@vertebral/p3/v1`.
 
 ```ts
 // plugins/sessions/contract.ts

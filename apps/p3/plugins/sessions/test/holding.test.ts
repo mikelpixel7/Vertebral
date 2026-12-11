@@ -22,8 +22,8 @@ import {
 	type Reference,
 	Session,
 	until,
-} from "@earendil-works/p3/v1";
-import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@vertebral/p3/v1/worker";
 import { collected, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Party, Source } from "../../things/contract.ts";
@@ -84,14 +84,14 @@ function workerFacets(): PluginFacet<P3Principal>[] {
 			name: "p3.worker",
 			facet: defineFacet((host) => host.serve(WorkerRuntimeRegistry, { compose: (): WorkerRuntime => runtime })),
 		},
-		{ name: "@earendil-works/p3-things", facet: thingsWorker },
+		{ name: "@vertebral/p3-things", facet: thingsWorker },
 		partFacet(Board),
 		partFacet(Pad),
 		{ name: SESSIONS, facet: defineFacet((host) => serveHolding(host)) },
 	];
 }
 
-const SESSIONS = "@earendil-works/p3-sessions";
+const SESSIONS = "@vertebral/p3-sessions";
 
 /** Reloads the worker with plugin `name`'s facet replaced (left out: renewed, as after an edit), or removed (`null`). */
 async function reloadWorker(name: string, facet?: PluginFacet<P3Principal>["facet"] | null): Promise<void> {
@@ -501,7 +501,7 @@ describe("the holding's readiness and batches", () => {
 	});
 
 	// Opus S4 (round 1): a rebind on the server ("loading changes nothing").
-	for (const plugin of ["@earendil-works/p3-things", "p3-test-pad", SESSIONS]) {
+	for (const plugin of ["@vertebral/p3-things", "p3-test-pad", SESSIONS]) {
 		it(`keeps every array through a server reload of ${plugin}`, async () => {
 			await make(Board.name);
 			await make(Pad.name);

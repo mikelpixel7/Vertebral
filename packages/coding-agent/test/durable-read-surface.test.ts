@@ -1,5 +1,5 @@
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { AgentDoc } from "@earendil-works/pi-durable";
+import { BACKGROUND_CONTEXT as ctx } from "@vertebral/chord/context";
+import { AgentDoc } from "@vertebral/pi-durable";
 import { expect, it } from "vitest";
 import { FooterComponent } from "../src/modes/interactive/components/footer.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";

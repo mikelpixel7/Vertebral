@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, isChordError } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, isChordError } from "@vertebral/p3/v1";
 import { eventually } from "../../../test/until.ts";
 import { NotesKind } from "../../notes/kind.ts";
 import notesServer from "../../notes/server.ts";
@@ -16,7 +16,7 @@ import { BY, kindServer } from "./kind-server.ts";
 
 /** The notes plugin as a kind's tests start it. */
 const NOTES = {
-	name: "@earendil-works/p3-notes",
+	name: "@vertebral/p3-notes",
 	root: fileURLToPath(new URL("../../notes/", import.meta.url)),
 	server: notesServer,
 };
@@ -60,7 +60,7 @@ describe("the kinds' test server", () => {
 			await assert.rejects(n.worker("s1"));
 			await writeFile(
 				worker,
-				'import { defineFacet } from "@earendil-works/p3/v1";\nexport default defineFacet(() => {});\n',
+				'import { defineFacet } from "@vertebral/p3/v1";\nexport default defineFacet(() => {});\n',
 			);
 			const built = await n.worker("s2");
 			await n.close();

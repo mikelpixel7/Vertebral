@@ -23,8 +23,8 @@ import {
 	SessionFacts,
 	until,
 	type Watchable,
-} from "@earendil-works/p3/v1";
-import type { TestedPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import type { TestedPlugin } from "@vertebral/p3/v1/testing";
 import {
 	type ConversationId,
 	fauxProvider,
@@ -33,7 +33,7 @@ import {
 	type OpenHarness,
 	ROOT_CONVERSATION_ID,
 	WorkerBusy,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { FAUX_MODEL, FAUX_PROVIDER, keyOf } from "../../../test/plugins/faux-login/contract.ts";
 import fauxWorker from "../../../test/plugins/faux-login/worker.ts";
 import { eventually, within } from "../../../test/until.ts";
@@ -447,7 +447,7 @@ describe("the harness plugin on a worker", () => {
 			context,
 			[],
 			{
-				stubs: [{ name: "@earendil-works/p3-environments", facet: environmentsWorker }],
+				stubs: [{ name: "@vertebral/p3-environments", facet: environmentsWorker }],
 			},
 		);
 		const control = loaded.control;

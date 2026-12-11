@@ -18,7 +18,7 @@ import {
 	type TableOf,
 	type Tx,
 	untilAborted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { ThingHook } from "./contract.server.ts";
 
 /** A workspace being removed, with its path text: what is under it is cleared in background commits. */

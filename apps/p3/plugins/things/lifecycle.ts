@@ -16,7 +16,7 @@ import {
 	type TableOf,
 	type Tx,
 	untilAborted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { ThingHook } from "./contract.server.ts";
 
 /** A thing removed whose kind has not cleared it yet. */

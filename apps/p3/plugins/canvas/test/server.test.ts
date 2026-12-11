@@ -20,7 +20,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks, ThingsStore } from "../../things/contract.server.ts";
 import { OPEN, type Party, type Source } from "../../things/contract.ts";
@@ -38,7 +38,7 @@ import { CanvasStore } from "../store.ts";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /** The canvas plugin: the source of its kind's default grants. */
-const CANVAS_PLUGIN: Source = { kind: "plugin", plugin: "@earendil-works/p3-canvas" };
+const CANVAS_PLUGIN: Source = { kind: "plugin", plugin: "@vertebral/p3-canvas" };
 
 /** The session's agent of workspace `s1`. */
 const AGENT: P3Principal = { kind: "worker", session: "s1" };
@@ -55,7 +55,7 @@ const EVERYONE: Party = { kind: "everyone" };
 let n: KindServer<typeof Canvas>;
 
 beforeEach(async () => {
-	n = await kindServer({ name: "@earendil-works/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
+	n = await kindServer({ name: "@vertebral/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
 });
 
 afterEach(() => n.close());
@@ -80,7 +80,7 @@ const stored = async (thing: string) =>
 describe("the kind", () => {
 	it("is registered by the canvas plugin, made by anyone", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(CanvasKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-canvas", "anyone"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-canvas", "anyone"]);
 	});
 
 	it("names a board by its thing, empty while it has none, and follows a rename", async () => {
@@ -504,7 +504,7 @@ describe("a grant stored before Export went (ticks version 1)", () => {
 });
 
 /** The canvas plugin's name. */
-const PLUGIN = "@earendil-works/p3-canvas";
+const PLUGIN = "@vertebral/p3-canvas";
 
 /** The canvas kind as ticks version 1 declared its ticks (Draw giving the flag Export), with stand-in members. */
 const OlderKind = defineThing(CanvasKind.name, {

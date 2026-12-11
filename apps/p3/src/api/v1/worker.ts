@@ -1,11 +1,11 @@
-// p3's API v1 for worker facets (`@earendil-works/p3/v1/worker`): the worker's process values (`WorkerRuntime`) and
+// p3's API v1 for worker facets (`@vertebral/p3/v1/worker`): the worker's process values (`WorkerRuntime`) and
 // what keeps it alive (`WorkerBusy`), both served by the base; the built-in plugins' worker contracts p3 promises; and
 // the parts of Durable and pi-ai worker plugins build on (one instance per worker, the versions p3 ships: a plugin
 // inlines neither). `Harness`, `StoreStorage`, `createRegistry` and `createModels` are for p3's own harness plugin and
 // outside v1's promise: a plugin gives the agent tools only through a thing (the things plugin's `ThingHarnessParts`).
 
-import { type ChordStore, defineRegistry, type Host } from "@earendil-works/chord";
-import { registerLazyBedrockProvider } from "@earendil-works/pi-ai/lazy-bedrock-provider";
+import { type ChordStore, defineRegistry, type Host } from "@vertebral/chord";
+import { registerLazyBedrockProvider } from "@vertebral/pi-ai/lazy-bedrock-provider";
 import type { P3Principal } from "../../app.ts";
 
 // Chord's sync layer, for the backup plugin's worker facet: uploads from a store's outbox.
@@ -18,7 +18,7 @@ export {
 	type SyncFileSystem,
 	type UploadResult,
 	uploadSession,
-} from "@earendil-works/chord/sync";
+} from "@vertebral/chord/sync";
 export {
 	// For the subagents' part: a subagent's thinking level, clamped to its model.
 	clampThinkingLevel,
@@ -36,7 +36,7 @@ export {
 	type ModelThinkingLevel,
 	type MutableModels,
 	type Provider,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 export {
 	type Agent,
 	type AgentChange,
@@ -69,11 +69,11 @@ export {
 	type TaskRuntime,
 	type ToolExecutionApi,
 	type Tx,
-} from "@earendil-works/pi-durable";
-export type { ExecutionEnv } from "@earendil-works/pi-durable/env";
-export { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-export { StoreStorage } from "@earendil-works/pi-durable/storage/store";
-export { createCodingTools } from "@earendil-works/pi-durable/tools";
+} from "@vertebral/pi-durable";
+export type { ExecutionEnv } from "@vertebral/pi-durable/env";
+export { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
+export { StoreStorage } from "@vertebral/pi-durable/storage/store";
+export { createCodingTools } from "@vertebral/pi-durable/tools";
 export * from "../../../plugins/harness/contract.worker.ts";
 export { loadProvider } from "./providers.ts";
 

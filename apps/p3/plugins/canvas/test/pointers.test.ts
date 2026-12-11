@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Context } from "@earendil-works/p3/v1";
+import type { Context } from "@vertebral/p3/v1";
 import type { Motion, Pointer, Shape } from "../kind.ts";
 import {
 	type MotionTarget,

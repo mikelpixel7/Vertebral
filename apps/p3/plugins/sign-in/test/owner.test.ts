@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { userInfo } from "node:os";
 import { afterEach, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, Me, type P3Principal } from "@earendil-works/p3/v1";
-import { ServerCommands, ThingsStore } from "@earendil-works/p3/v1/server";
-import { type TestServer, testPlugin, testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, Me, type P3Principal } from "@vertebral/p3/v1";
+import { ServerCommands, ThingsStore } from "@vertebral/p3/v1/server";
+import { type TestServer, testPlugin, testServer } from "@vertebral/p3/v1/testing";
 import { SignIns } from "../contract.ts";
 
 /** The tests' probe plugin, whose route says what a request signed in as. */

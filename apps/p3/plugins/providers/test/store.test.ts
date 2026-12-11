@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { describe, it, type TestContext } from "node:test";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	type Credential,
 	BACKGROUND_CONTEXT as context,
@@ -28,8 +28,8 @@ import {
 	Server,
 	sqliteBackend,
 	withCancel,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
 import { FAUX_PROVIDER, keyOf } from "../../../test/plugins/faux-login/contract.ts";
 import { eventually } from "../../../test/until.ts";
 import thingsServer from "../../things/server.ts";
@@ -161,7 +161,7 @@ describe("the store's statements", () => {
 			await host.close(context);
 			await stored.close(context);
 		});
-		const facets = [{ name: "@earendil-works/p3-things", facet: thingsServer }, ...providerFacets(() => host)];
+		const facets = [{ name: "@vertebral/p3-things", facet: thingsServer }, ...providerFacets(() => host)];
 		await host.load([...facets, gated().plugin, cutting().plugin], context);
 		const store = await host.get(LoginStore, {}, context);
 		await store.create({ thing: "t1", provider: FAUX_PROVIDER, credential: CREDENTIAL }, context);

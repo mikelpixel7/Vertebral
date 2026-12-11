@@ -34,20 +34,20 @@
  * or when the script diverges: it makes another call, or calls in another order, than the journal says. Each ends the
  * call with an error result.
  */
-import type { Context } from "@earendil-works/chord/context";
-import { ownedSlice } from "@earendil-works/chord/delta";
-import { copyJson, type JsonValue } from "@earendil-works/chord/json";
-import type { TextContent, Usage } from "@earendil-works/pi-ai";
-import { toCodemodeIdentifier } from "@earendil-works/pi-codemode/declarations";
+import type { Context } from "@vertebral/chord/context";
+import { ownedSlice } from "@vertebral/chord/delta";
+import { copyJson, type JsonValue } from "@vertebral/chord/json";
+import type { TextContent, Usage } from "@vertebral/pi-ai";
+import { toCodemodeIdentifier } from "@vertebral/pi-codemode/declarations";
 import type {
 	CodemodeHostCall,
 	CodemodeOutcome,
 	CodemodeResult,
 	CodemodeRun,
 	CodemodeSandboxBase,
-} from "@earendil-works/pi-codemode/portable";
-import { CODEMODE_SOURCE_GRAMMAR, parseCodemodeSource } from "@earendil-works/pi-codemode/source";
-import { obj, type Static, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-codemode/portable";
+import { CODEMODE_SOURCE_GRAMMAR, parseCodemodeSource } from "@vertebral/pi-codemode/source";
+import { obj, type Static, str } from "@vertebral/pi-schema";
 import { defineDoc } from "../documents.ts";
 import type { ExecutionEnv } from "../env/index.ts";
 import { errorMessage } from "../errors.ts";

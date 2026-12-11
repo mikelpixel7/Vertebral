@@ -1,6 +1,6 @@
 // Trusted launcher transport. Downloaded code sees opaque chord frames, not the socket, URL or sign-in cookie.
 import { createHash } from "node:crypto";
-import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
+import type { ProgramStatus, Terminal } from "@vertebral/pi-tui";
 import { clientLinkPath } from "../runtime/stale-page.ts";
 import type { TuiLocalPreferences } from "../tui/preferences.ts";
 import type { TuiCredentials } from "./tui-config.ts";

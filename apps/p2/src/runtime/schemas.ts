@@ -2,8 +2,8 @@
 // so what two contracts both use lives here: attachments (files, chat), model references and thinking levels (sessions,
 // chat), pages of a conversation's entries (chat, the clients' transcripts) and directory listings (envs, locations).
 
-import type { EntryRecord } from "@earendil-works/pi-durable";
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@earendil-works/pi-schema";
+import type { EntryRecord } from "@vertebral/pi-durable";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import { literal, unsafe } from "./schema.ts";
 
 /**

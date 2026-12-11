@@ -6,8 +6,8 @@
 // (decision 120): a Draw withheld meanwhile refuses the draw, and a read is a page read now (`page`), so nothing stays
 // loaded after it. Reads and draws answer JSON.
 
-import { arr, defineFacet, forbidden, invalid, obj, opt, str } from "@earendil-works/p3/v1";
-import { defineTool } from "@earendil-works/p3/v1/worker";
+import { arr, defineFacet, forbidden, invalid, obj, opt, str } from "@vertebral/p3/v1";
+import { defineTool } from "@vertebral/p3/v1/worker";
 import {
 	type HarnessExtension,
 	type HeldThing,

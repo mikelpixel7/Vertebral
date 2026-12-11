@@ -7,7 +7,7 @@ and today's source path side by side.
 
 State: all three parts built (2026-11-16), with the fixes of review rounds 1, 2 and 3; the next review round
 follows. Not committed. It comes after slice 1 and before slice 25. The first part (the release build) was built on the
-recommendations of "Decisions"; the **second part** (owner's scope additions: the API named `@earendil-works/p3/v1`,
+recommendations of "Decisions"; the **second part** (owner's scope additions: the API named `@vertebral/p3/v1`,
 the release shipping types for third-party plugins) and the **third part** (owner: the commands, the background server
 as supervisor, `server.json`, several Pis on one machine) are specified below and followed it. **"As built" is the
 current statement of what the slice is**; the first part's plan is folded into it, and the second and third parts'
@@ -105,7 +105,7 @@ condition); Node's `module.enableCompileCache`.
 
 **Built on these recommendations (owner's answer pending, 2026-11-16):**
 
-- **A.** The package is `@earendil-works/p3`, its command `p3`, its version `apps/p3/package.json`'s (0.0.1),
+- **A.** The package is `@vertebral/p3`, its command `p3`, its version `apps/p3/package.json`'s (0.0.1),
   `"private": true` until publishing is decided.
 - **B.** (Superseded by the second part's section 1: the shipped manifest is the workspace package's own.) The
   shipped `package.json` is generated into the package directory by the build. The workspace package stays
@@ -122,10 +122,10 @@ dependency; no lifecycle scripts run at install (`--ignore-scripts`; esbuild wor
 
 ## Second part: the API's name, and types for third-party plugins (owner, 2026-11-16; built)
 
-### 1. The API is `@earendil-works/p3/v1`
+### 1. The API is `@vertebral/p3/v1`
 
-No shorthand: plugins import `@earendil-works/p3/v1`, `/v1/server`, `/v1/worker`. The workspace package
-`apps/p3/package.json` is renamed from `@p3/app` to `@earendil-works/p3`; every import (base code, the sessions
+No shorthand: plugins import `@vertebral/p3/v1`, `/v1/server`, `/v1/worker`. The workspace package
+`apps/p3/package.json` is renamed from `@p3/app` to `@vertebral/p3`; every import (base code, the sessions
 plugin, tests, the bench, the test plugins written as text), the module map `API` in `src/app.ts`, and the docs
 change with it.
 
@@ -135,7 +135,7 @@ says the same in development and in the release, as Chord's and coding-agent's d
 
 ```json
 {
-	"name": "@earendil-works/p3",
+	"name": "@vertebral/p3",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -148,7 +148,7 @@ says the same in development and in the release, as Chord's and coding-agent's d
 	"files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
 	"engines": { "node": ">=24.4.0" },
 	"dependencies": {
-		"@earendil-works/chord": "1.5.2", "@earendil-works/pi-schema": "1.5.2", "@earendil-works/pi-telemetry": "1.5.2",
+		"@vertebral/chord": "1.5.2", "@vertebral/pi-schema": "1.5.2", "@vertebral/pi-telemetry": "1.5.2",
 		"esbuild": "0.28.2"
 	}
 }
@@ -167,23 +167,23 @@ says the same in development and in the release, as Chord's and coding-agent's d
 What a third-party plugin's `tsc` resolves in an install:
 
 ```text
-node_modules/@earendil-works/p3/
+node_modules/@vertebral/p3/
   dist/api/v1/index.js, .d.ts, .d.ts.map      the API modules, compiled by tsc: their imports of Chord stay imports
-  dist/api/v1/server.*, worker.*              (`from "@earendil-works/chord"`), resolved from the dependency
+  dist/api/v1/server.*, worker.*              (`from "@vertebral/chord"`), resolved from the dependency
   dist/kit/forward.*, contribute.*, info.*    what the API modules import of the kit
   dist/principals.*
   src/api/v1/*.ts, src/kit/{forward,contribute,info}.ts, src/principals.ts
                                               the API's source: the declaration maps point here, so "go to
                                               definition" lands in real code
   dist/main.js, worker.js, chunks/, p3.js     the server, bundled with Chord inlined, as in the first part
-node_modules/@earendil-works/chord/           1.5.2, with its own .d.ts: the types the API's declarations import
-node_modules/@earendil-works/pi-schema/, pi-telemetry/
+node_modules/@vertebral/chord/           1.5.2, with its own .d.ts: the types the API's declarations import
+node_modules/@vertebral/pi-schema/, pi-telemetry/
 ```
 
 - **The API is compiled by `tsc -p tsconfig.build.json`** (as coding-agent's and Chord's builds: `declaration`,
   `declarationMap`, `rootDir: src`, `outDir: dist`), over the three API modules and what they import. It compiles
   against the dependencies' built declarations (`packages/chord/dist`, without the condition `source`), so the
-  emitted declarations name Chord's types as an install does: `import("@earendil-works/chord").Contract<…>`.
+  emitted declarations name Chord's types as an install does: `import("@vertebral/chord").Contract<…>`.
   Checked: this emits today's API without an error.
 - **Two instances, one version.** The server process passes plugins its own API modules, the ones in its bundle
   (Chord inlined, for the start time). The compiled modules in `dist/api/` are for type-checking and for code that
@@ -200,7 +200,7 @@ p3's `tsconfig.json` sets `declaration: false`, because with declarations on, si
 
 ```text
 plugins/sessions/contract.ts(61,14): error TS2883: The inferred type of 'Sessions' cannot be named without a
-reference to 'Method' from '../../../../node_modules/@earendil-works/chord/src/contracts/schema.ts'.
+reference to 'Method' from '../../../../node_modules/@vertebral/chord/src/contracts/schema.ts'.
 ```
 
 The cause is not the workspace symlink. Chord declares the types `Method` (what `method(...)` returns) and
@@ -236,7 +236,7 @@ only an `npm install --ignore-scripts` of the local tarballs:
    the error at that member.
 3. "Go to definition" has a target: the declaration map of `dist/api/v1/index.d.ts` names
    `src/api/v1/index.ts`, and that file is in the install.
-4. The plugin copied into the installed server's plugin root (`node_modules/@earendil-works/p3/plugins/hello/`)
+4. The plugin copied into the installed server's plugin root (`node_modules/@vertebral/p3/plugins/hello/`)
    loads: the launched release serves `Hello` to a client, which reads `text` and calls `greet`.
 
 Node's own types are not p3's to ship: a plugin that uses Node APIs depends on `@types/node` itself, as with any
@@ -246,7 +246,7 @@ package; the test's plugin uses none (`types: []`).
 
 - **F (owner, 2026-11-16: yes), a Chord change:** Chord exports the types `Method` and `LiteralsSchema` (section 3),
   with its test, README line and CHANGELOG entry; p3's `tsconfig.json` turns declarations on.
-- **G (owner, 2026-11-16: yes):** the built-in plugin's package is `@earendil-works/p3-sessions`.
+- **G (owner, 2026-11-16: yes):** the built-in plugin's package is `@vertebral/p3-sessions`.
 - **The lockfile change** is allowed (owner, 2026-11-16); the diff is shown before the commit.
 - Decided here, as asked: the shipped manifest is the workspace package's own (section 1).
 
@@ -368,7 +368,7 @@ directory are theirs; the release's files (`dist/main.js`, `worker.js`, `supervi
 ### What ships
 
 ```text
-@earendil-works/p3/                     apps/p3/package.json, as it is in the workspace (private until publishing)
+@vertebral/p3/                     apps/p3/package.json, as it is in the workspace (private until publishing)
   package.json                          bin { p3: dist/p3.js }; exports ./v1, ./v1/server, ./v1/worker (source, types,
                                         import); dependencies: Chord, pi-schema, pi-telemetry, esbuild, ws (exact)
   dist/p3.js                            the launcher: the compile cache, the experimental-warning filter, main.js
@@ -387,7 +387,7 @@ How p3 runs from it:
 - **The server** loads `dist/main.js`: JavaScript only, compiled once and then read from Node's compile cache. Its Chord is the one in the bundle; the installed Chord is for the types and for code that runs
   outside the server (a plugin's own tests import the compiled API).
 - **Plugins** are built at start by Chord's plugins component, as from source: esbuild bundles each facet;
-  `@earendil-works/p3/v1` and its per-kind modules are host packages (left out of the plugin's bundle, the process
+  `@vertebral/p3/v1` and its per-kind modules are host packages (left out of the plugin's bundle, the process
   passes its own instances). That is why esbuild is a run-time dependency.
 - **The worker base** is built at start by Chord's workers component from `dist/worker.js` (it bundles the entry
   again, see "What a start builds"); workers get `--disable-warning=ExperimentalWarning`,
@@ -485,7 +485,7 @@ workers component takes `dist/worker.js` as its entry.
   own supervisor left and nobody holds either lock). `status` says `starting` while a server holds the lock and
   `starting (pid …)` once its record names it; `list` says `starting`.
 - **`ws` is a dependency (Sol; owner's decision: pinned to Chord's version, 8.21.0).** The compiled
-  `@earendil-works/p3/v1/server` re-exports `Http` from `@earendil-works/chord/http`, whose module loads Chord's HTTP
+  `@vertebral/p3/v1/server` re-exports `Http` from `@vertebral/chord/http`, whose module loads Chord's HTTP
   component and `ws`, an optional peer of Chord's: the package that imports it supplies it, as p2 does. The bundle
   keeps its own inlined copy (decision C). The lockfile gains that one line (refreshed with npm 11.20, the version
   that wrote it: npm 11.4.2 would also drop the `libc` fields of 30 entries). The release test imports the three API
@@ -579,18 +579,18 @@ workers component takes `dist/worker.js` as its entry.
 
 ### The second part, against its specification
 
-- **The rename.** `apps/p3/package.json` is `@earendil-works/p3` and is the shipped manifest, as section 1 shows it
+- **The rename.** `apps/p3/package.json` is `@vertebral/p3` and is the shipped manifest, as section 1 shows it
   (`bin`, `exports` with `source`, `types` and `import`, `files`, the four dependencies pinned); the sessions plugin is
-  `@earendil-works/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
+  `@vertebral/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
   (slice 1's walkthrough is left as it was, the record of slice 1). The staging directory and the generated manifest
   are gone: the build writes `apps/p3/dist/` (ignored by git) and `npm pack` runs in `apps/p3`.
 - **The lockfile:** the workspace's entry renamed, with esbuild 0.28.2 as its dependency and its `bin`; the link
-  `node_modules/@earendil-works/p3` instead of `node_modules/@p3/app`. Nothing else.
+  `node_modules/@vertebral/p3` instead of `node_modules/@p3/app`. Nothing else.
 - **The API's compile.** `tsc -p tsconfig.build.json` (declarations and declaration maps from `tsconfig.base.json`,
   no source maps) over `src/api/v1/*.ts`, which brings in `src/kit/{forward,contribute,info}.ts` and
   `src/principals.ts`. It compiles against the workspace's sources (`customConditions: ["source"]`), not against
   `packages/chord/dist` as section 2 planned: the emitted declarations name Chord through the package all the same
-  (`import("@earendil-works/chord").Contract<…>`), and the build needs no Chord build first. The build test checks
+  (`import("@vertebral/chord").Contract<…>`), and the build needs no Chord build first. The build test checks
   that no declaration names a path into `node_modules` or `packages/chord`.
 - **One version, checked (`checkVersions`):** the build fails unless every dependency in p3's `package.json` is pinned
   to the version the workspace has, because the bundle inlines the workspace's Chord while a plugin's types come from

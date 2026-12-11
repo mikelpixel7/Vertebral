@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	admitOwner,
 	type Ctx,
@@ -29,7 +29,7 @@ import {
 	Server,
 	sqliteBackend,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { eventually, within } from "../../../test/until.ts";
 import { SignIns } from "../../sign-in/contract.ts";
 import { Gives, GroupPresence, ThingsStore } from "../contract.server.ts";
@@ -171,7 +171,7 @@ describe("persons and the owner", () => {
 	it("a Pi from before push B: the owner the people plugin handed over stays the machine's owner (decision 125)", async () => {
 		// Push A's state: the adopted owner (made by the people plugin, the same id as there) has the flag and the mark,
 		// the first start's person is gone, and an owner sorts before the adopted one.
-		const people: Source = { kind: "plugin", plugin: "@earendil-works/p3-people" };
+		const people: Source = { kind: "plugin", plugin: "@vertebral/p3-people" };
 		const adopted = await store.createPerson({ name: "Badlogic", madeBy: people }, context);
 		await store.setOwner({ person: adopted, owner: true }, context);
 		const [first] = (await store.persons.owners.page({}, 10, context)).items.filter(({ name }) => name === "Ann");
@@ -481,7 +481,7 @@ describe("a group's page", () => {
 	it("a held group survives a reload of the things plugin: its members still change live", async () => {
 		await as(f.anna, async (ctx) => {
 			const held = await ctx.get(Group, { group: f.parents });
-			await w.reload("@earendil-works/p3-things", context);
+			await w.reload("@vertebral/p3-things", context);
 			const store2 = await w.host.get(ThingsStore, {}, context);
 			await store2.addToGroup({ group: f.parents, person: f.kim, source: ADMIN }, context);
 			await until(
@@ -903,7 +903,7 @@ describe("sign-outs", () => {
 			(n) => n === 1,
 		);
 		signIns.failing = false;
-		await w.reload("@earendil-works/p3-things", context);
+		await w.reload("@vertebral/p3-things", context);
 		await eventually(
 			() => w.rows("sign-outs").length,
 			(n) => n === 0,
@@ -1111,7 +1111,7 @@ describe("round 2's reproductions (Opus, Astra)", () => {
 		assert.ok(!has(first));
 		const second = await expired();
 		await new Promise((done) => setTimeout(done, 5));
-		await w.reload("@earendil-works/p3-things", context);
+		await w.reload("@vertebral/p3-things", context);
 		await eventually(
 			() => has(second),
 			(there) => !there,

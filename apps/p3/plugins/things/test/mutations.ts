@@ -1,6 +1,6 @@
 // The test of the things plugin's tests (testing.md, rule 9; the prototype's `mutations.ts`, ported): one deliberate
 // bug at a time goes into a copy of p3 under /tmp, and the plugin's tests must fail for each. The copy gets its own
-// package links: `/tmp/.../node_modules/@earendil-works/p3` is the copy, every other entry the repository's.
+// package links: `/tmp/.../node_modules/@vertebral/p3` is the copy, every other entry the repository's.
 // Run from apps/p3 with Node 26:
 //   node --conditions=source --disable-warning=ExperimentalWarning plugins/things/test/mutations.ts [word ...]
 // (only the mutations whose name contains a word given).

@@ -1,7 +1,7 @@
 // `MyAnswer` on the server: a caller's answer for one thing, read from `Gives` (one per workspace and caller), for
 // the admissions that run off the server. An unchanged answer tells no holder anything: its value diffs to nothing.
 
-import { callerKey, type FacetHost, forbidden, type P3Principal } from "@earendil-works/p3/v1";
+import { callerKey, type FacetHost, forbidden, type P3Principal } from "@vertebral/p3/v1";
 import { Gives } from "./contract.server.ts";
 import { MyAnswer } from "./contract.ts";
 

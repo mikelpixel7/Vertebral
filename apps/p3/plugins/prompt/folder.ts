@@ -6,7 +6,7 @@
 
 import { readdir, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { invalid } from "@earendil-works/p3/v1";
+import { invalid } from "@vertebral/p3/v1";
 import { type Confined, openConfined } from "./confined.ts";
 import { parseFrontmatter } from "./front-matter.ts";
 import { messages } from "./messages.ts";

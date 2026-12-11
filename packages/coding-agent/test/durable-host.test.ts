@@ -1,6 +1,6 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { getModel } from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { getModel } from "@vertebral/pi-ai/compat";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import {

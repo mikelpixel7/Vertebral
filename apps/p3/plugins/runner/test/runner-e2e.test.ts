@@ -14,9 +14,9 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/p3/v1";
-import { type PluginScript, processLock, ServerRuntime, WorkerRunners } from "@earendil-works/p3/v1/server";
-import { type TestServer, testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, until } from "@vertebral/p3/v1";
+import { type PluginScript, processLock, ServerRuntime, WorkerRunners } from "@vertebral/p3/v1/server";
+import { type TestServer, testServer } from "@vertebral/p3/v1/testing";
 import { Probe } from "../../../test/plugins/probe/contract.ts";
 import {
 	alive,
@@ -33,7 +33,7 @@ import {
 import { eventually, within } from "../../../test/until.ts";
 
 /** The runner plugin's name, as its dirty mark names it. */
-const RUNNER = "@earendil-works/p3-runner";
+const RUNNER = "@vertebral/p3-runner";
 
 /** The worker plugin a test writes (`constantPlugin`) and its contract. */
 const MARKED = "marked";

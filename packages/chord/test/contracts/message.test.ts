@@ -1,6 +1,6 @@
 // Tests of a message as data (`src/contracts/message.ts`): `isMessageData`, the check of one plugin code hands Chord (a
 // flag's label, a denial's message), agrees with `MessageSchema` compiled, checking the shape first.
-import { compile } from "@earendil-works/pi-schema";
+import { compile } from "@vertebral/pi-schema";
 import { describe, expect, it } from "vitest";
 import { isMessageData, MessageSchema } from "../../src/contracts/message.ts";
 

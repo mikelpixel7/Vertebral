@@ -1,12 +1,12 @@
 import { deflateSync } from "node:zlib";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import {
 	fauxAssistantMessage,
 	type ImageContent,
 	type Message,
 	type TextContent,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import { describe, expect, it } from "vitest";
 import { createDurableSession } from "./utilities/durable-session.ts";
 

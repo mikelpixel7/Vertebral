@@ -16,7 +16,7 @@ import {
 	type P3Principal,
 	type Reference,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Probe } from "./access.ts";
 import { callerOf } from "./admission.ts";
 import { GroupPresence, ThingsStore } from "./contract.server.ts";

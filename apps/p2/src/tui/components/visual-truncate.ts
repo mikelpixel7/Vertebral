@@ -4,7 +4,7 @@
  * Used by tool renderers and bash-execution.ts for consistent behavior.
  */
 
-import { type Component, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Component, Text, truncateToWidth } from "@vertebral/pi-tui";
 
 export interface VisualTruncateResult {
 	/** The visual lines to display */

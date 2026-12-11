@@ -3,7 +3,7 @@
 // kind (`defaults.ts`), the waker (`waker.ts`), a worker's facts (`facts.ts`) and what its agent is given
 // (`agent-things.ts`). Who may do what in a session is the things plugin's: its workspace's grants.
 
-import { defineFacet } from "@earendil-works/p3/v1";
+import { defineFacet } from "@vertebral/p3/v1";
 import { serveAgentThings } from "./agent-things.ts";
 import { serveDefaultsKind } from "./defaults.ts";
 import { serveFacts } from "./facts.ts";

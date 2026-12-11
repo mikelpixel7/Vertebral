@@ -10,7 +10,7 @@ This document covers how to install, build, and run Vertebral from a clean clone
 
 Non-fatal install warnings you may see on Node 22–24:
 
-- `EBADENGINE` for `@earendil-works/p3` (`node >= 26.3.1`): `apps/p3` is outside the root package build and does not affect building or running the coding-agent CLI.
+- `EBADENGINE` for `@vertebral/p3` (`node >= 26.3.1`): `apps/p3` is outside the root package build and does not affect building or running the coding-agent CLI.
 - `Unknown project config "min-release-age-exclude"`: pre-existing `.npmrc` entry ignored by npm 11.x.
 
 ## 1. Install dependencies (one command)
@@ -76,7 +76,7 @@ Or via the root script (once the root `package.json` script hunk is applied):
 npm run vertebral -- --version
 ```
 
-Current built bundle version: `0.1.0` (lockstep with the vendored `@earendil-works/*` workspace packages).
+Current built bundle version: `0.1.0` (lockstep with the vendored `@vertebral/*` workspace packages).
 
 ### Session storage and compaction
 

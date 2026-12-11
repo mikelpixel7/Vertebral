@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/p3/v1";
-import { testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, until } from "@vertebral/p3/v1";
+import { testServer } from "@vertebral/p3/v1/testing";
 import { within } from "../../../test/until.ts";
 import { Backups } from "../contract.ts";
 

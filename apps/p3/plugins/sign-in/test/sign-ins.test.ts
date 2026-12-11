@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createHttp } from "@earendil-works/chord/http";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { createHttp } from "@vertebral/chord/http";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -32,7 +32,7 @@ import {
 	str,
 	webSocketLink,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	Authenticators,
 	type HttpRequest,
@@ -41,8 +41,8 @@ import {
 	matchesHash,
 	newToken,
 	ThingsStore,
-} from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, type TestServer, testPlugin, testServer } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { type TestedPlugin, type TestServer, testPlugin, testServer } from "@vertebral/p3/v1/testing";
 import { newSession, TMP } from "../../../test/support.ts";
 import { collected, eventually } from "../../../test/until.ts";
 import { SignIns } from "../contract.ts";
@@ -457,7 +457,7 @@ describe("one person's sign-ins, and the sign-ins version 1 kept", () => {
 			await before.host.root(async (ctx) => (await ctx.get(V1, {})).seed({ hash: hashToken(secret) }, ctx), context);
 			await before.close();
 			for (let start = 0; start < 3; start++) {
-				const after = await open([{ name: "@earendil-works/p3-sign-in", facet: signInServer }]);
+				const after = await open([{ name: "@vertebral/p3-sign-in", facet: signInServer }]);
 				try {
 					const signIns = await after.host.get(SignIns, {}, context);
 					if (start === 2) {

@@ -9,7 +9,7 @@
  * `setThemeJsonValidator()`. Built-in themes do not need validation.
  */
 
-import { compile, int, obj, opt, type Properties, type Static, str, union } from "@earendil-works/pi-schema";
+import { compile, int, obj, opt, type Properties, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, record, unsafe } from "../../runtime/schema.ts";
 import { THEME_TOKENS, type ThemeColorValues, type ThemeTokenDescriptors } from "./theme-tokens.ts";
 

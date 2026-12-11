@@ -2,9 +2,9 @@
 // `/settings` row (`plugins.quiet-tools.toolCalls`) switches back to the tools' own cards.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
-import { type EntryId, type EntryRecord, ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import type { AssistantMessage, ToolResultMessage } from "@vertebral/pi-ai";
+import { type EntryId, type EntryRecord, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
+import { stripTerminalSequences } from "@vertebral/pi-tui";
 import { quietTools } from "../../plugins/quiet-tools/tui.ts";
 import { validatePrefsPatch } from "../../src/hosts/tui-prefs-save.ts";
 import type { TuiSettings } from "../../src/runtime/tui-preferences.ts";

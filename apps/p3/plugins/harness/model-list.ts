@@ -3,7 +3,7 @@
 // `<provider>~<login>`, is no name an agent could guess), the `models` action's listing of the models with credentials
 // (all, or those a query matches), and the close matches it suggests for a model it does not know.
 
-import type { Api, Model } from "@earendil-works/p3/v1";
+import type { Api, Model } from "@vertebral/p3/v1";
 import { loginOfProvider } from "../providers/contract.ts";
 
 /** What the names and the listing read of a model: its provider's id (a login's: `<provider>~<login>`), id and name. */

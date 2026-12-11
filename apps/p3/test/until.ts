@@ -6,7 +6,7 @@
 
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { type Context, withAbortSignal } from "@earendil-works/chord/context";
+import { type Context, withAbortSignal } from "@vertebral/chord/context";
 
 /**
  * `context` with a deadline for a wait on it (`until` of `/v1`): after `ms` (2 s by default) it aborts with an error

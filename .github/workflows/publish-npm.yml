@@ -70,19 +70,22 @@ jobs:
           fi
 
       - name: Show what would be published
-        working-directory: packages/coding-agent
         run: |
-          npm pack --dry-run 2>&1 | tail -25
+          node scripts/publish-workspaces.mjs --list
+          echo ""
+          echo "--- @vertebral/cli tarball ---"
+          (cd packages/coding-agent && npm pack --dry-run 2>&1 | tail -25)
 
       - name: Publish (dry run)
         if: ${{ inputs.dry_run }}
-        working-directory: packages/coding-agent
-        run: npm publish --dry-run --access public
+        run: node scripts/publish-workspaces.mjs --dry-run
 
+      # Internal packages must exist on the registry before the CLI, so this publishes the
+      # whole stack in dependency order. A failure stops the run: versions that already
+      # reached the registry cannot be withdrawn, only deprecated.
       - name: Publish
         if: ${{ !inputs.dry_run }}
-        working-directory: packages/coding-agent
-        run: npm publish --access public --provenance
+        run: node scripts/publish-workspaces.mjs
 
       - name: Summary
         if: always()
@@ -93,4 +96,5 @@ jobs:
             echo "- version: \`$(node -p "require('./packages/coding-agent/package.json').version")\`"
             echo "- auth: OIDC trusted publishing (no stored token)"
             echo "- guard: \`scripts/check-publishable.mjs\`"
+            echo "- order: \`scripts/publish-workspaces.mjs\` (dependency order, CLI last)"
           } >> "$GITHUB_STEP_SUMMARY"

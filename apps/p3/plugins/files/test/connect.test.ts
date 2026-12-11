@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type P3Principal } from "@earendil-works/p3/v1";
-import { Http, type HttpRequest, NodeExecutionEnv } from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, type P3Principal } from "@vertebral/p3/v1";
+import { Http, type HttpRequest, NodeExecutionEnv } from "@vertebral/p3/v1/server";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { MACHINE_KIND } from "../../environments/contract.ts";
 import environmentsServer from "../../environments/server.ts";
 import { fakeMachine, fakeType } from "../../environments/test/fake-machine.ts";
@@ -39,9 +39,9 @@ describe("Files' routes and the machine's host", () => {
 		root = await mkdtemp(join(tmpdir(), "p3-files-connect-"));
 		await writeFile(join(root, "file"), "bytes");
 		const stubs = [
-			{ name: "@earendil-works/p3-a-counting-machine", facet: counting },
-			{ name: "@earendil-works/p3-things", facet: thingsServer },
-			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+			{ name: "@vertebral/p3-a-counting-machine", facet: counting },
+			{ name: "@vertebral/p3-things", facet: thingsServer },
+			{ name: "@vertebral/p3-environments", facet: environmentsServer },
 		];
 		t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), { kind: "server", stubs }, context);
 		const things = await t.host.get(ThingsStore, {}, context);

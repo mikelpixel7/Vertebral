@@ -3,7 +3,7 @@
 // project as the server knows it now (a rename while the worker runs shows at the next turn). In any other session:
 // the coordinator's tools cleared at its start, for a session that stopped being one (its project was deleted) or a
 // copy of one (`/clone`, `/fork`).
-import { AgentDoc, type AgentState, defineExtension, section } from "@earendil-works/pi-durable";
+import { AgentDoc, type AgentState, defineExtension, section } from "@vertebral/pi-durable";
 import { type Context, defineFacet, local, type Watchable } from "@p2/app/v1";
 import { Extensions, harnessOf, isTopLevel, mainConversation, workerOf } from "@p2/app/v1/worker";
 import { COORDINATOR_INIT, CoordinatedProject } from "./contract.ts";

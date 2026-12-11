@@ -2,7 +2,7 @@
 // not done yet first, then a compaction, the model's answer, other work.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { LiveState } from "@earendil-works/pi-durable";
+import type { LiveState } from "@vertebral/pi-durable";
 import { stepOf } from "../../plugins/status/worker.ts";
 
 type Slot = NonNullable<LiveState["tools"]>[number];

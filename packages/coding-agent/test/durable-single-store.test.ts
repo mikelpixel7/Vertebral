@@ -1,17 +1,17 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import {
 	type FauxResponseFactory,
 	fauxAssistantMessage,
 	fauxProvider,
 	fauxToolCall,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
-import { ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
-import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
-import { obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-ai";
+import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
+import { openNodeJsonlStorage } from "@vertebral/pi-durable/storage/jsonl/node";
+import { obj } from "@vertebral/pi-schema";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";

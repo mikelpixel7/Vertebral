@@ -11,8 +11,8 @@ import {
 	type DocumentRecord as EngineRecord,
 	loadContent,
 	readDocumentEntry,
-} from "@earendil-works/chord";
-import type { SqliteExecutor } from "@earendil-works/chord/sqlite";
+} from "@vertebral/chord";
+import type { SqliteExecutor } from "@vertebral/chord/sqlite";
 import { seqFromNumber } from "../../ids.ts";
 import type {
 	DocumentAddress,

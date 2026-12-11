@@ -1,5 +1,5 @@
-import { fauxProvider, type RegisterFauxProviderOptions } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
+import { fauxProvider, type RegisterFauxProviderOptions } from "@vertebral/pi-ai";
+import { MemoryStorage } from "@vertebral/pi-durable";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
 import { type DurableHostOptions, openDurableHost } from "../../src/core/durable/host.ts";
 import { ModelRuntime } from "../../src/core/model-runtime.ts";

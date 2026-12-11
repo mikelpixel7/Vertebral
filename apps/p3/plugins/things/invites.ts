@@ -5,8 +5,8 @@
 // in `things.invites`: the link is `<invite>.<secret>`, the secret never stored. Its maker's rights are checked again
 // when it is redeemed: a link stays good only while its maker may still write it.
 
-import { and, type Context, eq, invalid, lte, query, type Tx } from "@earendil-works/p3/v1";
-import { hashToken, matchesHash, newToken } from "@earendil-works/p3/v1/server";
+import { and, type Context, eq, invalid, lte, query, type Tx } from "@vertebral/p3/v1";
+import { hashToken, matchesHash, newToken } from "@vertebral/p3/v1/server";
 import type { Asks, Touched } from "./access.ts";
 import type { InviteInput, PersonName } from "./contract.server.ts";
 import { type Caller, managedByKey, type Party, type Source, sourceKey } from "./contract.ts";

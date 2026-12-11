@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { ThingsStore } from "../contract.server.ts";
 import { MyAnswer, type Source } from "../contract.ts";

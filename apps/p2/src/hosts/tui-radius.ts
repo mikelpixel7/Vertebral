@@ -8,9 +8,9 @@
 // docs/p2-notes.md "TUI through Radius".
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OAuthCredential } from "@earendil-works/pi-ai";
-import { radiusProvider } from "@earendil-works/pi-ai/providers/radius";
-import { DEFAULT_RADIUS_GATEWAY, normalizeRadiusGatewayUrl } from "@earendil-works/pi-ai/providers/radius-config";
+import type { OAuthCredential } from "@vertebral/pi-ai";
+import { radiusProvider } from "@vertebral/pi-ai/providers/radius";
+import { DEFAULT_RADIUS_GATEWAY, normalizeRadiusGatewayUrl } from "@vertebral/pi-ai/providers/radius-config";
 import { WebSocket } from "ws";
 import { configDirectory } from "./tui-config.ts";
 import type { TuiRequestInit, TuiSocket, TuiSocketEvents, TuiTransport } from "./tui-transport.ts";

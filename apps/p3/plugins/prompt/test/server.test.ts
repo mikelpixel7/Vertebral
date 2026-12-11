@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { type Contract, BACKGROUND_CONTEXT as context, type P3Principal, until } from "@earendil-works/p3/v1";
+import { type Contract, BACKGROUND_CONTEXT as context, type P3Principal, until } from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { OneThing, ThingHooks } from "../../things/contract.server.ts";
 import { OPEN } from "../../things/contract.ts";
@@ -58,7 +58,7 @@ describe("instructions", () => {
 
 	it("are registered by the prompt plugin, made by people", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(InstructionsKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-prompt", "people"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-prompt", "people"]);
 	});
 
 	it("give the agent Use and the owner nothing; a person put in is let in only with @open, with no flag", async () => {
@@ -177,7 +177,7 @@ describe("a set of skills", () => {
 
 	it("is registered by the prompt plugin, made by people", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(SkillsKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-prompt", "people"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-prompt", "people"]);
 	});
 
 	it("lists its folder's skills; the agent reads a skill's text and files, never another set's", async () => {

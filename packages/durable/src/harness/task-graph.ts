@@ -1,7 +1,7 @@
-import { BACKGROUND_CONTEXT, type Context, withoutAbortSignal } from "@earendil-works/chord/context";
-import { applyImmutable, type Op } from "@earendil-works/chord/delta";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { Watch, type WatchCall, type WatchHandle } from "@earendil-works/chord/watch";
+import { BACKGROUND_CONTEXT, type Context, withoutAbortSignal } from "@vertebral/chord/context";
+import { applyImmutable, type Op } from "@vertebral/chord/delta";
+import type { JsonValue } from "@vertebral/chord/json";
+import { Watch, type WatchCall, type WatchHandle } from "@vertebral/chord/watch";
 import {
 	closeEndOf,
 	closeEnds,

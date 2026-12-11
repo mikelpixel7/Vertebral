@@ -5,15 +5,15 @@
 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Context, defineFacet, type Host, type P3Principal, type PluginFacet } from "@earendil-works/p3/v1";
-import { ServerRuntime, WorkerRunners } from "@earendil-works/p3/v1/server";
+import { type Context, defineFacet, type Host, type P3Principal, type PluginFacet } from "@vertebral/p3/v1";
+import { ServerRuntime, WorkerRunners } from "@vertebral/p3/v1/server";
 import fauxServer from "../../../test/plugins/faux-login/server.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import { type World, world } from "../../things/test/world.ts";
 import providersServer from "../server.ts";
 
 /** The providers plugin's name, as a host loads it. */
-export const PROVIDERS = "@earendil-works/p3-providers";
+export const PROVIDERS = "@vertebral/p3-providers";
 
 /**
  * The faux login, the providers plugin and the server's runtime with the host `host` gives once the test made it, and

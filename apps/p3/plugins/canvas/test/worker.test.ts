@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Ctx, BACKGROUND_CONTEXT as context, isChordError, type P3Principal, until } from "@earendil-works/p3/v1";
+import { type Ctx, BACKGROUND_CONTEXT as context, isChordError, type P3Principal, until } from "@vertebral/p3/v1";
 import { within } from "../../../test/until.ts";
 import { type HarnessExtension, type HeldThing, ThingHarnessParts } from "../../things/contract.worker.ts";
 import { type KindServer, kindServer, runTool, toolNames } from "../../things/test/kind-server.ts";
@@ -29,7 +29,7 @@ let n: KindServer<typeof Canvas>;
 let s1: string;
 
 beforeEach(async () => {
-	n = await kindServer({ name: "@earendil-works/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
+	n = await kindServer({ name: "@vertebral/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
 	s1 = await n.workspace("s1");
 });
 

@@ -1,6 +1,6 @@
 // The entries a whole-transcript render draws when the session's conversation lives in the durable record.
 
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@vertebral/pi-agent-core";
 import { type SessionEntry, sessionEntryToContextMessages } from "../../core/session-manager.ts";
 
 /**

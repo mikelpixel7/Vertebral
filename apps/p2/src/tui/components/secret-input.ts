@@ -7,7 +7,7 @@ import {
 	decodeKittyPrintable,
 	type Focusable,
 	truncateToWidth,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import type { SelectorContext } from "./selectors.ts";
 
 const PASTE_START = "\x1b[200~";

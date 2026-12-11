@@ -29,8 +29,8 @@ import {
 	type RegistryTable,
 	type RegistryValue,
 	type Watchable,
-} from "@earendil-works/chord";
-import { awaitWithContext, BACKGROUND_CONTEXT, type Context, withoutAbortSignal } from "@earendil-works/chord/context";
+} from "@vertebral/chord";
+import { awaitWithContext, BACKGROUND_CONTEXT, type Context, withoutAbortSignal } from "@vertebral/chord/context";
 import {
 	createHttp,
 	Http,
@@ -39,12 +39,12 @@ import {
 	type HttpRequest,
 	type HttpResponse,
 	type ListenAddress,
-} from "@earendil-works/chord/http";
-import { createPlugins, type PluginsError, type PluginsState, type RolloutStep } from "@earendil-works/chord/plugins";
-import { type PageAssets, pageScripts, WEB_PREFIX, webSurface } from "@earendil-works/chord/surfaces";
-import * as v1 from "@earendil-works/p3/v1";
-import { MyAnswer, reportError, Server, Session, SessionKind, until } from "@earendil-works/p3/v1";
-import * as v1server from "@earendil-works/p3/v1/server";
+} from "@vertebral/chord/http";
+import { createPlugins, type PluginsError, type PluginsState, type RolloutStep } from "@vertebral/chord/plugins";
+import { type PageAssets, pageScripts, WEB_PREFIX, webSurface } from "@vertebral/chord/surfaces";
+import * as v1 from "@vertebral/p3/v1";
+import { MyAnswer, reportError, Server, Session, SessionKind, until } from "@vertebral/p3/v1";
+import * as v1server from "@vertebral/p3/v1/server";
 import {
 	LinkOpened,
 	type LinkOpenedHook,
@@ -54,7 +54,7 @@ import {
 	WorkerRunners,
 	type WorkerRunnerWrap,
 	WorkerRunnerWraps,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { API, callerKey, KINDS, type P3Principal, SERVER, workerPrincipal } from "./app.ts";
 import { openDataDir, openPrivateStore, privateDirectory } from "./files.ts";
 import { WEB_ENTRY } from "./install.ts";
@@ -408,7 +408,7 @@ async function answer(request: unknown, answering: Answering, context: Context):
 }
 
 /** The API's modules the server evaluates its plugins' server facets with: this process's instances, by specifier. */
-export const SERVER_MODULES = { "@earendil-works/p3/v1": v1, "@earendil-works/p3/v1/server": v1server };
+export const SERVER_MODULES = { "@vertebral/p3/v1": v1, "@vertebral/p3/v1/server": v1server };
 
 /**
  * The base's facet: it serves `ServerRuntime` (the process values), `WorkerRunners` (the one runner: the first by
@@ -532,7 +532,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  */
 export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
 	const require = createRequire(import.meta.url);
-	const fontRoot = dirname(require.resolve("@earendil-works/elanor-fonts/mallos-serif.css"));
+	const fontRoot = dirname(require.resolve("@vertebral/elanor-fonts/mallos-serif.css"));
 	const files = ["mallos-serif.css", "commit-mono.css"];
 	for (const directory of ["files", "licenses"]) {
 		for (const file of await readdir(join(fontRoot, directory))) files.push(`${directory}/${file}`);
@@ -542,7 +542,7 @@ export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mim
 		const mime = MIME_TYPES[extname(file)] ?? "application/octet-stream";
 		assets.set(`/fonts/elanor/${file}`, { mime, bytes: await readFile(join(fontRoot, file)) });
 	}
-	const tokens = await readFile(require.resolve("@earendil-works/design-tokens/pi.css"));
+	const tokens = await readFile(require.resolve("@vertebral/design-tokens/pi.css"));
 	assets.set("/tokens.css", { mime: MIME_TYPES[".css"]!, bytes: tokens });
 	return assets;
 }

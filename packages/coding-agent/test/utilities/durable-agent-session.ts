@@ -1,4 +1,4 @@
-import { Agent, type AgentOptions } from "@earendil-works/pi-agent-core";
+import { Agent, type AgentOptions } from "@vertebral/pi-agent-core";
 import { AgentSession, type AgentSessionConfig, markRuntimeStreamFunction } from "../../src/core/agent-session.ts";
 import type { DurableHost } from "../../src/core/durable/host.ts";
 
