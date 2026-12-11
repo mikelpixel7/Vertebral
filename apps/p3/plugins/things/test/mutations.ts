@@ -1089,13 +1089,13 @@ function copyWith(mutation: Mutation): string {
 	const p3 = join(root, "apps", "p3");
 	cpSync(P3, p3, { recursive: true, filter: (path) => !path.includes("/.git") });
 	const modules = join(root, "node_modules");
-	mkdirSync(join(modules, "@earendil-works"), { recursive: true });
+	mkdirSync(join(modules, "@vertebral"), { recursive: true });
 	for (const entry of readdirSync(join(REPOSITORY, "node_modules"))) {
-		if (entry !== "@earendil-works") symlinkSync(join(REPOSITORY, "node_modules", entry), join(modules, entry));
+		if (entry !== "@vertebral") symlinkSync(join(REPOSITORY, "node_modules", entry), join(modules, entry));
 	}
-	for (const entry of readdirSync(join(REPOSITORY, "node_modules", "@earendil-works"))) {
-		const target = entry === "p3" ? p3 : join(REPOSITORY, "node_modules", "@earendil-works", entry);
-		symlinkSync(target, join(modules, "@earendil-works", entry));
+	for (const entry of readdirSync(join(REPOSITORY, "node_modules", "@vertebral"))) {
+		const target = entry === "p3" ? p3 : join(REPOSITORY, "node_modules", "@vertebral", entry);
+		symlinkSync(target, join(modules, "@vertebral", entry));
 	}
 	const file = join(p3, "plugins", "things", mutation.file);
 	const original = readFileSync(file, "utf8");

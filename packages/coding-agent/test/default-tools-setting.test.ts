@@ -15,16 +15,9 @@ import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 type ToolOptions = Pick<CreateAgentSessionOptions, "tools" | "excludeTools" | "noTools" | "customTools">;
 
-const builtinToolNames = [
-	"bash",
-	"edit",
-	"find",
-	"grep",
-	"ls",
-	...(process.platform === "win32" ? ["powershell"] : []),
-	"read",
-	"write",
-];
+// The registry ships all eight built-ins on every platform; whether powershell is offered to
+// the model is decided by the durable filter in src/core/durable/tools.ts, so this list is fixed.
+const builtinToolNames = ["bash", "edit", "find", "grep", "ls", "powershell", "read", "write"];
 
 describe("defaultTools setting", () => {
 	let tempDir: string;

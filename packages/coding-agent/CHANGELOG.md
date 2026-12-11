@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- All twelve workspace packages now publish under the `@vertebral` scope. The previous version line declared runtime dependencies on `@earendil-works/*` at versions that upstream never published, so a published CLI could not be installed by anyone; the 1.8.x numbering was also inherited from upstream and overstated what this is, so the line restarts at 0.1.0. Released history below is left as written at the time.
+
 ## [1.8.3] - 2026-12-11
 
 ### Deprecated
@@ -642,7 +646,7 @@
 ### Removed
 
 - Removed the unreleased experimental server, client, and plugin stack (`src/experimental`, `src/cli/experimental`) and its source-only `./client` and `./experimental/plugin` exports; none of it was part of the published package. The `@earendil-works/pi-client`, `@earendil-works/pi-protocol`, and `@earendil-works/pi-server` packages it used are removed and no longer released
-- Removed the dependency on `@vertebral/chord`
+- Removed the dependency on `@earendil-works/chord`
 
 ## [1.1.0] - 2026-10-07
 
@@ -2684,7 +2688,7 @@
 
 ### Changed
 
-- Updated repository links and package references for the move to `earendil-works/pi-mono` and `@vertebral/*` package scopes.
+- Updated repository links and package references for the move to `earendil-works/pi-mono` and `@earendil-works/*` package scopes.
 
 ## [0.73.1] - 2026-05-07
 

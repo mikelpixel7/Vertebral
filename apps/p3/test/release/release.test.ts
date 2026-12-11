@@ -31,7 +31,7 @@ if (P3_RELEASE === undefined) throw new Error("release.test.ts: set P3_RELEASE t
 
 /** The install's node_modules and the installed package. */
 const MODULES = join(P3_RELEASE, "node_modules");
-const PACKAGE = join(MODULES, "@earendil-works", "p3");
+const PACKAGE = join(MODULES, "@vertebral", "p3");
 
 /** Node's arguments that run the installed command. */
 const P3 = [join(PACKAGE, "dist", "p3.js")];

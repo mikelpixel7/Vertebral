@@ -31,7 +31,7 @@ const { release } = parseArgs({ options: { release: { type: "string" } } }).valu
 const P3 =
 	release === undefined
 		? COMMAND
-		: [join(release, "install", "node_modules", "@earendil-works", "p3", "dist", "p3.js")];
+		: [join(release, "install", "node_modules", "@vertebral", "p3", "dist", "p3.js")];
 console.log(`p3 from ${release === undefined ? "source" : `the release in ${release}`}, Node ${process.versions.node}`);
 
 /** How many warm launches and worker starts are measured (the cold first comes on top). */
