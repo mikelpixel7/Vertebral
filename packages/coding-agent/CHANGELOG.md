@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-11
+
+### Fixed
+
+- `npm run check` passes again. 41 `TS2345` errors came from test fixtures pinning the retired model id `claude-sonnet-4-5`, absent from the frozen catalogue; they predate 1.8.1 and stayed invisible because every build re-hydrated the catalogue and drifted the working tree. Fixture model ids now come from a compiler-checked constant, so retiring a model breaks one file that names the replacement instead of dozens at once.
+- `packages/ai` no longer regenerates the model catalogue during `build`, so a build cannot rewrite tracked files, and the new `check:model-data-drift` gate fails when the committed catalogue, manifest hashes, generated bindings or build script disagree.
+- `packages/coding-agent/install-lock` is regenerated: it had been left at 1.8.0 while every package went to 1.8.1, so `check:install-lock:coding-agent` failed before `tsc` could run.
+- `repository.url` in all 11 publishable packages now names this repository instead of the upstream project, so npm, provenance and contributor links stop pointing somewhere else.
+
+
 ## [1.8.1] - 2026-12-10
 
 ### Security
