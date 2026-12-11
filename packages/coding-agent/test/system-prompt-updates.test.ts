@@ -22,6 +22,7 @@ import {
 	diffSystemPromptSections,
 } from "../src/core/system-prompt.ts";
 import type { ExtensionFactory } from "../src/index.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 import { createHarness } from "./suite/harness.ts";
 
 describe("system prompt updates", () => {
@@ -88,7 +89,7 @@ describe("system prompt updates", () => {
 			const created = await createAgentSession({
 				cwd: tempDir,
 				agentDir: join(tempDir, "agent"),
-				model: getModel("anthropic", "claude-sonnet-4-5")!,
+				model: getModel("anthropic", TEST_ANTHROPIC_MODEL)!,
 				settingsManager: SettingsManager.inMemory(),
 				sessionManager,
 				noTools: "all",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { completeSimple, getModel } from "../src/compat.ts";
+import { TEST_OPENROUTER_GEMINI_FLASH_MODEL } from "./model-fixtures.ts";
 
 function createLongSystemPrompt(): string {
 	const nonce = `${Date.now()}-${Math.random()}`;
@@ -15,7 +16,7 @@ describe.skipIf(!process.env.OPENROUTER_API_KEY)("OpenRouter cache_write repro E
 		"regression: preserves cache_write_tokens on openai-completions stream path",
 		{ retry: 2, timeout: 90000 },
 		async () => {
-			const model = getModel("openrouter", "google/gemini-2.5-flash");
+			const model = getModel("openrouter", TEST_OPENROUTER_GEMINI_FLASH_MODEL);
 			const context = {
 				systemPrompt: createLongSystemPrompt(),
 				messages: [

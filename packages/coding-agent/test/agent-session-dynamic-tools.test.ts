@@ -12,6 +12,7 @@ import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createBashTool } from "../src/core/tools/bash.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 describe("AgentSession dynamic tool registration", () => {
 	let tempDir: string;
@@ -148,7 +149,7 @@ describe("AgentSession dynamic tool registration", () => {
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			model: getModel("anthropic", TEST_ANTHROPIC_MODEL)!,
 			settingsManager,
 			sessionManager,
 			resourceLoader,
@@ -198,7 +199,7 @@ describe("AgentSession dynamic tool registration", () => {
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			model: getModel("anthropic", TEST_ANTHROPIC_MODEL)!,
 			settingsManager,
 			sessionManager,
 			resourceLoader,
@@ -258,7 +259,7 @@ describe("AgentSession dynamic tool registration", () => {
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			model: getModel("anthropic", TEST_ANTHROPIC_MODEL)!,
 			settingsManager,
 			sessionManager,
 			resourceLoader,

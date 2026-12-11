@@ -11,6 +11,7 @@ import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 const examplesDir = join(import.meta.dirname, "../examples/extensions");
 
@@ -52,7 +53,7 @@ describe("tool renderer examples", () => {
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5"),
+			model: getModel("anthropic", TEST_ANTHROPIC_MODEL),
 			settingsManager,
 			sessionManager: SessionManager.inMemory(tempDir),
 			resourceLoader,

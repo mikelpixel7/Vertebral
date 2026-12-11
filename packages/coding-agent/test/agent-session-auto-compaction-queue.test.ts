@@ -9,6 +9,7 @@ import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
@@ -22,7 +23,7 @@ describe("AgentSession auto-compaction queue resume", () => {
 		tempDir = join(tmpdir(), `pi-auto-compaction-queue-${Date.now()}`);
 		mkdirSync(tempDir, { recursive: true });
 
-		const model = getModel("anthropic", "claude-sonnet-4-5") ?? getModel("anthropic", "claude-sonnet-4-6")!;
+		const model = getModel("anthropic", TEST_ANTHROPIC_MODEL)!;
 		const agent = new Agent({
 			streamFn: streamSimple,
 			initialState: {

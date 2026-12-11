@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getModel, streamSimple } from "../src/compat.ts";
 import type { Api, Context, Model, SimpleStreamOptions } from "../src/types.ts";
+import { TEST_ANTHROPIC_BUDGET_THINKING_MODEL } from "./model-fixtures.ts";
 
 type SimpleOptionsWithExtras = SimpleStreamOptions & Record<string, unknown>;
 
@@ -91,7 +92,7 @@ async function expectThinkingDisabledE2E<TApi extends Api>(model: Model<TApi>, e
 
 describe.skipIf(!process.env.ANTHROPIC_API_KEY)("Anthropic thinking disable E2E", () => {
 	it("disables thinking for budget-based reasoning models", { retry: 2, timeout: 30000 }, async () => {
-		await expectThinkingDisabledE2E(getModel("anthropic", "claude-sonnet-4-5"), {
+		await expectThinkingDisabledE2E(getModel("anthropic", TEST_ANTHROPIC_BUDGET_THINKING_MODEL), {
 			requestOptions: { maxTokens: 320, temperature: 0 },
 		});
 	});
@@ -130,11 +131,12 @@ describe("Google Vertex thinking disable E2E", () => {
 			? ({ project: vertexProject, location: vertexLocation } satisfies SimpleOptionsWithExtras)
 			: undefined;
 
-	it.skipIf(!vertexOptions)("disables thinking for Gemini 2.5", { retry: 2, timeout: 30000 }, async () => {
-		await expectThinkingDisabledE2E(getModel("google-vertex", "gemini-2.5-flash"), {
-			requestOptions: vertexOptions,
-		});
-	});
+	// SKIPPED: the committed google-vertex catalogue no longer exposes any Gemini 2.5
+	// model (verified against src/providers/data/google-vertex.json at v1.8.1 — it starts
+	// at gemini-3-flash-preview). Gemini 2.5 remains covered on the AI Studio transport
+	// above via getModel("google", "gemini-2.5-flash"). Kept, not deleted, so the gap is
+	// recorded rather than silently disappearing.
+	it.skip("disables thinking for Gemini 2.5 on Vertex — no Gemini 2.5 model in the vertex catalogue", () => {});
 
 	it.skipIf(!vertexOptions)("disables thinking for Gemini 3.x", { retry: 2, timeout: 30000 }, async () => {
 		await expectThinkingDisabledE2E(getModel("google-vertex", "gemini-3-flash-preview"), {

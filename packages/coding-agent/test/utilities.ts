@@ -24,6 +24,7 @@ import type { ResourceLoader } from "../src/core/resource-loader.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createCodingTools } from "../src/index.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 /**
  * API key for authenticated tests. Tests using this should be wrapped in
@@ -254,7 +255,7 @@ export async function createTestSession(options: TestSessionOptions = {}): Promi
 	const tempDir = join(tmpdir(), `pi-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 	mkdirSync(tempDir, { recursive: true });
 
-	const model = getModel("anthropic", "claude-sonnet-4-5")!;
+	const model = getModel("anthropic", TEST_ANTHROPIC_MODEL)!;
 	const agent = new Agent({
 		getApiKey: () => API_KEY,
 		initialState: {

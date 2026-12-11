@@ -9,6 +9,7 @@ import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createAllToolDefinitions, createAllTools } from "../src/core/tools/index.ts";
 import { wrapToolDefinition } from "../src/core/tools/tool-definition-wrapper.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 const strictToolNames = ["read", "bash", "powershell", "edit", "write"] as const;
 
@@ -77,7 +78,7 @@ describe("strict built-in tools", () => {
 				const { session } = await createAgentSession({
 					cwd,
 					agentDir,
-					model: getModel("anthropic", "claude-sonnet-4-5"),
+					model: getModel("anthropic", TEST_ANTHROPIC_MODEL),
 					settingsManager,
 					sessionManager: SessionManager.inMemory(cwd),
 					resourceLoader,

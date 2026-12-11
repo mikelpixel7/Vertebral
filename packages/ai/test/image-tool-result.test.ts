@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Api, Context, Model, Tool, ToolResultMessage } from "../src/compat.ts";
 import { complete, getModel } from "../src/compat.ts";
 import type { StreamOptions } from "../src/types.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
@@ -472,8 +473,8 @@ describe("Tool Results with Images", () => {
 	// OAuth-based providers (credentials from ~/.pi/agent/oauth.json)
 	// =========================================================================
 
-	describe("Anthropic OAuth Provider (claude-sonnet-4-5)", () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5");
+	describe(`Anthropic OAuth Provider (${TEST_ANTHROPIC_MODEL})`, () => {
+		const model = getModel("anthropic", TEST_ANTHROPIC_MODEL);
 
 		it.skipIf(!anthropicOAuthToken)(
 			"should handle tool result with only image",
