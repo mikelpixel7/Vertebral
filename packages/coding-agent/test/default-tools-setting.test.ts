@@ -114,9 +114,7 @@ describe("defaultTools setting", () => {
 		const session = await createSession(["read", "powershell", "edit", "write"]);
 
 		const expected =
-			process.platform === "win32"
-				? ["read", "powershell", "edit", "write"]
-				: ["read", "edit", "write"];
+			process.platform === "win32" ? ["read", "powershell", "edit", "write"] : ["read", "edit", "write"];
 		expect(session.getActiveToolNames()).toEqual(expected);
 		if (process.platform === "win32") {
 			expect(session.systemPrompt).toContain("- powershell: Execute PowerShell commands");
