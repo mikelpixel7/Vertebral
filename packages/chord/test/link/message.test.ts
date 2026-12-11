@@ -1036,13 +1036,17 @@ describe("the binary codec's medium strings", () => {
 		}
 		const medium: number[] = [];
 		const long: number[] = [];
-		for (let round = 0; round < 11; round++) {
+		for (let round = 0; round < 21; round++) {
 			medium.push(encode(4_095));
 			long.push(encode(4_096));
 		}
-		const median = (list: number[]) => list.sort((a, b) => a - b)[5]!;
+		// The fastest sample, not the median: every perturbation on a shared runner (a throttled slice, a
+		// neighbouring job, a garbage collection) adds time and none removes it, so the minimum is the least
+		// contaminated estimate of what the two paths cost. On a quiet machine the two agree; on a busy one the
+		// median reported ratios up to 2.3 for the same code.
+		const fastest = (list: number[]) => Math.min(...list);
 		// Unit by unit (a loop over the text) this was 3 times as long; with an encoded copy 1.3 times.
-		expect(median(medium) / median(long)).toBeLessThan(2);
+		expect(fastest(medium) / fastest(long)).toBeLessThan(2);
 	});
 });
 
