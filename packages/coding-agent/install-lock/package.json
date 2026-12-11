@@ -1,10 +1,10 @@
 {
 	"name": "@vertebral/cli-install",
-	"version": "1.8.0",
+	"version": "1.8.1",
 	"private": true,
 	"description": "Lockfile root used by the Pi installer and updater.",
 	"dependencies": {
-		"@vertebral/cli": "1.8.0"
+		"@vertebral/cli": "1.8.1"
 	},
 	"overrides": {
 		"protobufjs": "7.6.6"
