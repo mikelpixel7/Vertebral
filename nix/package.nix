@@ -8,7 +8,6 @@
   makeWrapper,
   nodejs_22,
   ripgrep,
-  runCommand,
   source,
   stdenv,
   wl-clipboard,
@@ -22,17 +21,6 @@ let
   # runtime dependency tree and is kept in sync with package-lock.json by
   # `npm run check`.
   installLock = source + "/packages/coding-agent/install-lock";
-  # import-npm-lock reads a hash for every entry it can fetch, and the installer's lock points the
-  # internal packages at registry releases that cannot be hashed before they are published. Every
-  # such entry is replaced below with a tarball built from this checkout, so its hash is never used;
-  # this copy supplies a placeholder to make evaluation possible and leaves the real lock, which the
-  # installer ships, exactly as it is.
-  installLockNix = runCommand "pi-install-lock" { nativeBuildInputs = [ nodejs ]; } ''
-    mkdir -p $out
-    cp -r ${installLock}/. $out/
-    chmod -R u+w $out
-    node ${./patch-install-lock.mjs} $out/package-lock.json
-  '';
   modelCatalogPin = lib.importJSON ./model-catalog.json;
   modelCatalog = fetchurl {
     name = "pi-model-catalog.json";
@@ -90,11 +78,15 @@ let
   };
 
   npmDeps = importNpmLock {
-    npmRoot = installLockNix;
+    npmRoot = installLock;
     # The install lock points internal packages at registry releases. Replace
     # them with the packages built from this checkout. Every internal entry in
-    # the lock needs an override here: one left out is fetched from the registry
-    # during the build, which either has no network or would take a published
+    # the lock needs an override here, not just the ones a build happens to
+    # reach: import-npm-lock reads each entry's hash unless it is overridden,
+    # and these tarballs have no hash before their first publish - the build
+    # failed with "attribute 'integrity' missing" for exactly the two entries
+    # that were left out. An entry that has no override is also fetched from the
+    # registry during the build, which has no network and would take a released
     # version in place of this checkout's.
     packageSourceOverrides = {
       "node_modules/@vertebral/chord" = workspacePackages + "/chord.tgz";
@@ -113,7 +105,7 @@ in
 stdenv.mkDerivation {
   pname = "pi";
   inherit (packageJson) version;
-  src = installLockNix;
+  src = installLock;
   inherit npmDeps;
 
   npmRebuildFlags = [ "--ignore-scripts" ];
