@@ -69,6 +69,8 @@ let
       pack_package packages/agent agent
       pack_package packages/codemode codemode
       pack_package packages/mcp mcp
+      pack_package packages/chord chord
+      pack_package packages/durable durable
       pack_package packages/coding-agent coding-agent
 
       runHook postInstall
@@ -78,12 +80,21 @@ let
   npmDeps = importNpmLock {
     npmRoot = installLock;
     # The install lock points internal packages at registry releases. Replace
-    # them with the packages built from this checkout.
+    # them with the packages built from this checkout. Every internal entry in
+    # the lock needs an override here, not just the ones a build happens to
+    # reach: import-npm-lock reads each entry's hash unless it is overridden,
+    # and these tarballs have no hash before their first publish - the build
+    # failed with "attribute 'integrity' missing" for exactly the two entries
+    # that were left out. An entry that has no override is also fetched from the
+    # registry during the build, which has no network and would take a released
+    # version in place of this checkout's.
     packageSourceOverrides = {
+      "node_modules/@vertebral/chord" = workspacePackages + "/chord.tgz";
       "node_modules/@vertebral/pi-agent-core" = workspacePackages + "/agent.tgz";
       "node_modules/@vertebral/pi-ai" = workspacePackages + "/ai.tgz";
       "node_modules/@vertebral/pi-codemode" = workspacePackages + "/codemode.tgz";
       "node_modules/@vertebral/cli" = workspacePackages + "/coding-agent.tgz";
+      "node_modules/@vertebral/pi-durable" = workspacePackages + "/durable.tgz";
       "node_modules/@vertebral/pi-mcp" = workspacePackages + "/mcp.tgz";
       "node_modules/@vertebral/pi-schema" = workspacePackages + "/schema.tgz";
       "node_modules/@vertebral/pi-telemetry" = workspacePackages + "/telemetry.tgz";
