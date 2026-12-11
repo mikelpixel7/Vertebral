@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-11
+
 ### Deprecated
 
 - The legacy, `sessionManager`-backed compaction path (`AgentSession._checkCompaction`) is deprecated as of 1.8.3, with removal targeted for 1.9. Durable sessions do not call it: compaction there runs through `src/core/durable/`, and both paths still funnel through the same low-level `compact()`. This is a notice period only — no behaviour changes.

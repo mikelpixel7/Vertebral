@@ -76,7 +76,7 @@ Or via the root script (once the root `package.json` script hunk is applied):
 npm run vertebral -- --version
 ```
 
-Current built bundle version: `1.8.2` (lockstep with the vendored `@earendil-works/*` workspace packages).
+Current built bundle version: `1.8.3` (lockstep with the vendored `@earendil-works/*` workspace packages).
 
 ### Session storage and compaction
 
