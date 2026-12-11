@@ -210,7 +210,10 @@ describe("builtin providers", () => {
 			["fireworks", "accounts/fireworks/models/deepseek-v4p1-flash"],
 			["openai", "gpt-4.1"],
 			["openai", "gpt-5.2"],
-			["anthropic", "claude-sonnet-4-5"],
+			// Sonnet 4.5 left the catalogue in the 2026-12-02 refresh (the family is spelled with a
+			// dot now), so Sonnet 4.6 stands in as the member that refuses mid-conversation system
+			// messages.
+			["anthropic", "claude-sonnet-4-6"],
 			["google", "gemini-2.5-pro"],
 			["opencode", "gpt-5.2"],
 			["opencode", "claude-sonnet-4-5"],
