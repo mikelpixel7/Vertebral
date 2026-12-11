@@ -76,7 +76,12 @@ Or via the root script (once the root `package.json` script hunk is applied):
 npm run vertebral -- --version
 ```
 
-Current built bundle version: `1.8.0` (lockstep with the vendored `@earendil-works/*` workspace packages).
+Current built bundle version: `1.8.2` (lockstep with the vendored `@earendil-works/*` workspace packages).
+
+### Session storage and compaction
+
+- Session state and compaction run through `packages/coding-agent/src/core/durable/`. The older `sessionManager`-backed compaction path (`AgentSession._checkCompaction`) is **deprecated as of 1.8.3** and targeted for removal in 1.9; see `docs/VERTEBRAL_RELEASE_NOTES.md` §6. Nothing in a normal build or run needs to touch that path.
+- A build no longer regenerates the model catalogue: `packages/ai`'s `build` is an alias of `build:offline`, and hydration is the explicit `generate-models` step. `npm run check:model-data-drift` fails if the committed catalogue, its manifest hashes, the generated bindings or the build script disagree.
 
 ## 4. Credentials and configuration
 
