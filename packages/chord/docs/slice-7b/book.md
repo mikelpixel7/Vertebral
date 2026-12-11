@@ -87,7 +87,7 @@ plugins/notes/
   "type": "module",
   "peerDependencies": {
     "@vertebral/chord": "^2",
-    "@vertebral/pi-durable": "^1",
+    "@earendil-works/pi-durable": "^1",
     "react": "^19"
   },
   "dependencies": {
@@ -176,7 +176,7 @@ second copy of Chord, and an old version is garbage-collected once nothing holds
 import { buildFacet, evaluateFacet } from "@vertebral/chord/loader";
 
 const HOST_PACKAGES = {                                     // the app's base bundle exports these
-  "@vertebral/chord": chord, "@vertebral/pi-durable": durable,
+  "@vertebral/chord": chord, "@earendil-works/pi-durable": durable,
   "@app/core": core, react, "react/jsx-runtime": jsxRuntime,
 };
 const script = await buildFacet({ plugin: "/data/plugins/notes", facet: "worker.ts", hostPackages: Object.keys(HOST_PACKAGES), platform: "node" });

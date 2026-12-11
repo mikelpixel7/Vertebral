@@ -16,7 +16,7 @@ describe("the checklist store", () => {
 	it("keeps the order items were added in, holds at most MAX_ITEMS, and clears a checklist for good", async () => {
 		const root = fileURLToPath(new URL("../", import.meta.url));
 		const c = await kindServer(
-			{ name: "@vertebral/p3-checklist", root, server: checklistServer },
+			{ name: "@earendil-works/p3-checklist", root, server: checklistServer },
 			ChecklistKind,
 			context,
 		);

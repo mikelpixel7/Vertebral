@@ -2,7 +2,7 @@
 
 Chord builds applications out of **objects** that live in several processes (a server, workers, browser tabs) and keep running while their plugins are **reloaded**.
 
-- An **object type** is a contract: a name, params that select the instance, the host it lives on, its members (state and methods) and a version. Contracts are runtime values described with JSON Schema, written with the builders of `@vertebral/pi-schema`.
+- An **object type** is a contract: a name, params that select the instance, the host it lives on, its members (state and methods) and a version. Contracts are runtime values described with JSON Schema, written with the builders of `@earendil-works/pi-schema`.
 - A **facet** is a plugin's declarations for one host: the types it serves and its contributions to registries. A factory only declares; Chord activates.
 - Everyone gets a **reference**, never the object. A reference is live and hydrated once its `get` resolves, works the same locally and across links, and keeps its object alive.
 - **Documents** are named JSON values an object owns, written in transactions and persisted in Chord's store; **derives** compute values from watchables; **jobs** are owned work that outlives the call that started it.
@@ -86,7 +86,7 @@ await host.close(context);
 
 ```ts
 import { BACKGROUND_CONTEXT, traceIn, withTelemetry } from '@vertebral/chord/context';
-import { InMemoryTelemetryContext } from '@vertebral/pi-telemetry';
+import { InMemoryTelemetryContext } from '@earendil-works/pi-telemetry';
 
 const telemetry = new InMemoryTelemetryContext();
 await telemetry.startSpan({ name: 'app.request' }, async (span) => {
@@ -111,7 +111,7 @@ These helpers operate on the standalone `Context` API. They do not yet instrumen
 ```ts
 import { createSqliteTelemetry } from '@vertebral/chord/telemetry-sqlite';
 import { openNodeSqliteDatabase } from '@vertebral/chord/sqlite/node';
-import { renderTrace } from '@vertebral/pi-telemetry/render';
+import { renderTrace } from '@earendil-works/pi-telemetry/render';
 
 const db = await openNodeSqliteDatabase('telemetry.db');
 const telemetry = await createSqliteTelemetry(db);

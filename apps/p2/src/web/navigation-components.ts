@@ -10,5 +10,5 @@ export {
 	LockIcon as NavLockIcon,
 	MoreHorizIcon as NavMoreIcon,
 	WarningIcon as NavWarningIcon,
-} from "@vertebral/elanor-icons-react";
-export { Sidebar, SideNavigation, TableOfContents } from "@vertebral/elanor-react";
+} from "@earendil-works/elanor-icons-react";
+export { Sidebar, SideNavigation, TableOfContents } from "@earendil-works/elanor-react";

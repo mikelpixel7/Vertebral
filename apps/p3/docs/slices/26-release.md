@@ -148,7 +148,7 @@ says the same in development and in the release, as Chord's and coding-agent's d
 	"files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
 	"engines": { "node": ">=24.4.0" },
 	"dependencies": {
-		"@vertebral/chord": "1.5.2", "@vertebral/pi-schema": "1.5.2", "@vertebral/pi-telemetry": "1.5.2",
+		"@vertebral/chord": "1.5.2", "@earendil-works/pi-schema": "1.5.2", "@earendil-works/pi-telemetry": "1.5.2",
 		"esbuild": "0.28.2"
 	}
 }
@@ -177,7 +177,7 @@ node_modules/@vertebral/p3/
                                               definition" lands in real code
   dist/main.js, worker.js, chunks/, p3.js     the server, bundled with Chord inlined, as in the first part
 node_modules/@vertebral/chord/           1.5.2, with its own .d.ts: the types the API's declarations import
-node_modules/@vertebral/pi-schema/, pi-telemetry/
+node_modules/@earendil-works/pi-schema/, pi-telemetry/
 ```
 
 - **The API is compiled by `tsc -p tsconfig.build.json`** (as coding-agent's and Chord's builds: `declaration`,
@@ -246,7 +246,7 @@ package; the test's plugin uses none (`types: []`).
 
 - **F (owner, 2026-11-16: yes), a Chord change:** Chord exports the types `Method` and `LiteralsSchema` (section 3),
   with its test, README line and CHANGELOG entry; p3's `tsconfig.json` turns declarations on.
-- **G (owner, 2026-11-16: yes):** the built-in plugin's package is `@vertebral/p3-sessions`.
+- **G (owner, 2026-11-16: yes):** the built-in plugin's package is `@earendil-works/p3-sessions`.
 - **The lockfile change** is allowed (owner, 2026-11-16); the diff is shown before the commit.
 - Decided here, as asked: the shipped manifest is the workspace package's own (section 1).
 
@@ -581,7 +581,7 @@ workers component takes `dist/worker.js` as its entry.
 
 - **The rename.** `apps/p3/package.json` is `@vertebral/p3` and is the shipped manifest, as section 1 shows it
   (`bin`, `exports` with `source`, `types` and `import`, `files`, the four dependencies pinned); the sessions plugin is
-  `@vertebral/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
+  `@earendil-works/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
   (slice 1's walkthrough is left as it was, the record of slice 1). The staging directory and the generated manifest
   are gone: the build writes `apps/p3/dist/` (ignored by git) and `npm pack` runs in `apps/p3`.
 - **The lockfile:** the workspace's entry renamed, with esbuild 0.28.2 as its dependency and its `bin`; the link

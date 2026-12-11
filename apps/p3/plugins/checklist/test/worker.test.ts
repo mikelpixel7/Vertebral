@@ -27,7 +27,7 @@ let s1: string;
 
 beforeEach(async () => {
 	c = await kindServer(
-		{ name: "@vertebral/p3-checklist", root: ROOT, server: checklistServer },
+		{ name: "@earendil-works/p3-checklist", root: ROOT, server: checklistServer },
 		ChecklistKind,
 		context,
 	);

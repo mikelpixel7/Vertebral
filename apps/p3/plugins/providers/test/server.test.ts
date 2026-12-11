@@ -133,7 +133,7 @@ beforeEach(async () => {
 		{
 			kind: "server",
 			stubs: [
-				{ name: "@vertebral/p3-things", facet: thingsServer },
+				{ name: "@earendil-works/p3-things", facet: thingsServer },
 				{ name: "p3-test-faux-login", facet: fauxServer },
 				{ name: "oauth-test", facet: oauthStub },
 				{ name: "failing", facet: failingStub },

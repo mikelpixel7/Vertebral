@@ -30,7 +30,7 @@ let c: KindServer<typeof Checklist>;
 
 beforeEach(async () => {
 	c = await kindServer(
-		{ name: "@vertebral/p3-checklist", root: ROOT, server: checklistServer },
+		{ name: "@earendil-works/p3-checklist", root: ROOT, server: checklistServer },
 		ChecklistKind,
 		context,
 	);
@@ -41,7 +41,7 @@ afterEach(() => c.close());
 describe("the kind", () => {
 	it("is registered by the checklist plugin, made by anyone", async () => {
 		const entry = (await c.host.registry(ThingKinds, context)).value.get(ChecklistKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-checklist", "anyone"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-checklist", "anyone"]);
 	});
 
 	it("names a checklist by its thing, empty while it has none, and follows a rename", async () => {
@@ -129,7 +129,7 @@ describe("who may do what in a checklist", () => {
 		// The kind's rows of everyone removed, one of no tick (`OPEN`) instead.
 		await c.things.setGrants(
 			{
-				source: { kind: "plugin", plugin: "@vertebral/p3-checklist" },
+				source: { kind: "plugin", plugin: "@earendil-works/p3-checklist" },
 				grants: ["add", "tick"].map((tick) => ({ workspace: c.pi, thing, party: everyone, tick })),
 			},
 			context,

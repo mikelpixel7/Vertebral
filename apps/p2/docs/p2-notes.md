@@ -1336,7 +1336,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   changes (`keepSessions`). Whether the browser was the owner is remembered in `localStorage`
   (`p2-owner`), so the composer is there before the connection; signing out, or the server saying this browser is no
   longer the owner, forgets both.
-- **Elanor** (Earendil's design system): `@vertebral/elanor-react`, `design-tokens` and `elanor-fonts` from npm
+- **Elanor** (Earendil's design system): `@earendil-works/elanor-react`, `design-tokens` and `elanor-fonts` from npm
   (`elanor-react` brings `elanor-icons-react`, and Base UI). The repository's `.npmrc` exempts `@vertebral/*`
   from its two-day `min-release-age`, so a new Elanor release installs at once.
   `src/web/elanor.css` loads the fonts (Mallos Serif, Commit Mono), the pi brand's tokens and the components' styles,
@@ -2077,7 +2077,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   Elanor's `Ticker` and `Timeline`, which Elanor's npm release 0.1.0 does not have yet: p2 builds them in
   `src/web/elanor-extra/` (ported from Elanor's source as the branch vendored it, styles in Elanor's layer) until
   Elanor ships them (its `Drawer` page stack there is no longer used); the wheel's icons are Elanor's Material Symbols
-  (`@vertebral/elanor-icons-react`), the sheet's p2's own. The activity uses the interface's sans: it sets
+  (`@earendil-works/elanor-icons-react`), the sheet's p2's own. The activity uses the interface's sans: it sets
   Elanor's ui typography tokens anew with `--sans` (`activity.css`). The transcript and the composer are at most
   Elanor's width for running text (52rem). Owner decision: no docked side panel on wide screens (the branch's
   `#side-dock`); the sheet is the same at every width. Branch-only parts left out: the "files changed" card (needs

@@ -58,7 +58,7 @@ export {
 	TerminalIcon,
 	UnarchiveIcon,
 	WarningIcon,
-} from "@vertebral/elanor-icons-react";
+} from "@earendil-works/elanor-icons-react";
 // The shapes of a conversation as Durable and pi-ai give them, for views of a transcript (types only: nothing loads).
 export type { AssistantMessage, ToolCall, ToolResultMessage, UserMessage } from "@vertebral/pi-ai";
 export type { ConversationView, EntryRecord, LiveState } from "@vertebral/pi-durable";

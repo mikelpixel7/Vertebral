@@ -34,7 +34,7 @@ import canvasServer from "../server.ts";
 import { CanvasStore } from "../store.ts";
 
 /** The canvas plugin's name. */
-const PLUGIN = "@vertebral/p3-canvas";
+const PLUGIN = "@earendil-works/p3-canvas";
 
 /** A small black box. */
 const BOX: Shape = { kind: "rect", color: "#000000", x: 0, y: 0, w: 2, h: 2, fill: false };

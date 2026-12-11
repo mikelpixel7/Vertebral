@@ -25,7 +25,7 @@ describe("this device's host", () => {
 	let root: string;
 
 	before(async () => {
-		const stubs = [{ name: "@vertebral/p3-things", facet: thingsServer }];
+		const stubs = [{ name: "@earendil-works/p3-things", facet: thingsServer }];
 		t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), { kind: "server", stubs }, context);
 		const machine = await seeded(await t.host.get(OneThing, { kind: MACHINE_KIND }, context), context);
 		at = (await (await t.host.registry(MachineHosts, context)).value(machine, context))!;

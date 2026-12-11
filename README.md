@@ -76,12 +76,12 @@ This monorepo contains the Vertebral CLI and its supporting libraries.
 | Package | Description |
 |---------|-------------|
 | **[@vertebral/chord](packages/chord)** | Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients |
-| **[@vertebral/pi-telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts, reference adapter, conformance tests, and typed schemas |
-| **[@vertebral/pi-ai](packages/ai)** | Unified multi-provider LLM API (OpenAI, Anthropic, Google, etc.) |
-| **[@vertebral/pi-durable](packages/durable)** | Durable conversation, task, and document runtime |
-| **[@vertebral/pi-agent-core](packages/agent)** | Agent runtime with tool calling and state management |
+| **[@earendil-works/pi-telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts, reference adapter, conformance tests, and typed schemas |
+| **[@earendil-works/pi-ai](packages/ai)** | Unified multi-provider LLM API (OpenAI, Anthropic, Google, etc.) |
+| **[@earendil-works/pi-durable](packages/durable)** | Durable conversation, task, and document runtime |
+| **[@earendil-works/pi-agent-core](packages/agent)** | Agent runtime with tool calling and state management |
 | **[@vertebral/cli](packages/coding-agent)** | Interactive coding agent CLI |
-| **[@vertebral/pi-tui](packages/tui)** | Terminal UI library with differential rendering |
+| **[@earendil-works/pi-tui](packages/tui)** | Terminal UI library with differential rendering |
 
 For Slack/chat automation and workflows see [earendil-works/pi-chat](https://github.com/earendil-works/pi-chat).
 
@@ -128,8 +128,8 @@ its Vertebral dependencies from the same artifact set. npm is the default:
 node scripts/use-local-packages.mjs \
   --manifest .artifacts/pi-packages/manifest.json \
   --consumer ../my-project \
-  --package @vertebral/pi-durable \
-  --package @vertebral/pi-agent-core
+  --package @earendil-works/pi-durable \
+  --package @earendil-works/pi-agent-core
 cd ../my-project
 npm install --ignore-scripts
 ```
@@ -140,7 +140,7 @@ For a pnpm project, point `--consumer` at the workspace root:
 node scripts/use-local-packages.mjs \
   --manifest .artifacts/pi-packages/manifest.json \
   --consumer ../my-project \
-  --package @vertebral/pi-agent-core \
+  --package @earendil-works/pi-agent-core \
   --package-manager pnpm
 cd ../my-project
 pnpm install --ignore-scripts

@@ -99,7 +99,7 @@ Section 4.5 lists where the built APIs of WP2-4 differ from sections 5-7, sectio
 In `packages/env` (commit `9c9ce8547`):
 
 - Daemon: `packages/env/daemon/src/process.rs`; protocol in `packages/env/docs/protocol.md` (section on `process`).
-- Client: `packages/env/src/process.ts`, exported from `@vertebral/pi-env`:
+- Client: `packages/env/src/process.ts`, exported from `@earendil-works/pi-env`:
 
 ```ts
 export function openProcess(connection: Connection, options: ProcessOptions): Promise<RemoteProcess>;
@@ -136,9 +136,9 @@ export class RemoteProcess {
   `structuredOutputSchema?`, `outputLimits?`, `execute(args, api, context)` returning `ToolExecutionResult`
   (`output`, `structuredOutput`, `isError`, `details`). `api.conversationId` and `api.env` identify the calling
   conversation and its execution environment.
-- `createToolSearchExtension()` from `@vertebral/pi-durable/tool-search`
+- `createToolSearchExtension()` from `@earendil-works/pi-durable/tool-search`
   (`packages/durable/src/tool-search/tool-search.ts`): the `tool_search` tool that loads deferred tools.
-- `createCodemodeExtension({ sandbox, namespaces })` from `@vertebral/pi-durable/codemode`; `namespaces` are
+- `createCodemodeExtension({ sandbox, namespaces })` from `@earendil-works/pi-durable/codemode`; `namespaces` are
   `{ name, description?, instructions?, prefix }` (`packages/durable/src/codemode/describe.ts`).
 - A tool call whose tool is not registered right now waits until it is (`packages/durable/src/harness/agent.ts`,
   `addTools`), so a reconnecting MCP server does not fail a replayed call.
@@ -172,9 +172,9 @@ export class RemoteProcess {
 
 ### 4.5 As built (WP2-4): differences from sections 5-7
 
-- **WP2:** `PipeTransport`, `McpPipe`, `McpPipeHandlers`, `PipeTransportOptions` from `@vertebral/pi-mcp`;
+- **WP2:** `PipeTransport`, `McpPipe`, `McpPipeHandlers`, `PipeTransportOptions` from `@earendil-works/pi-mcp`;
   pi-env's `RemoteProcess` is an `McpPipe` without an adapter. Shared framing in `src/transports/lines.ts`.
-- **WP3:** `@vertebral/pi-mcp/oauth` exports `startMcpSignIn`, `completeMcpSignIn`, `listenForLoopbackSignIn`,
+- **WP3:** `@earendil-works/pi-mcp/oauth` exports `startMcpSignIn`, `completeMcpSignIn`, `listenForLoopbackSignIn`,
   `waitForLoopbackSignIn`, `responseFromRedirectUrl`, `createMcpAuthProvider`, `McpSignInCancelledError`; files
   `sign-in.ts`, `loopback.ts`, `auth-provider.ts`, `client-settings.ts`. Differences:
   - `store` is an `McpOAuthServerStore` (with `withRefreshLock`); start and the auth provider take the lock, never
@@ -190,7 +190,7 @@ export class RemoteProcess {
     documents list it; pass `redirectUrl` to `createMcpAuthProvider` too).
   - The store's `withRefreshLock` throws `McpRefreshLockBusyError` when the lock stays held (start then goes to the
     browser step); other lock errors fail the sign-in. Aborting ends the wait for the lock.
-- **WP4:** from `@vertebral/pi-mcp`: `createMcpToolName`, `mcpNamespace`, `normalizeMcpInputSchema`,
+- **WP4:** from `@earendil-works/pi-mcp`: `createMcpToolName`, `mcpNamespace`, `normalizeMcpInputSchema`,
   `limitMcpContent(content, saveOutput?)`, `MCP_OUTPUT_MAX_BYTES`, `validateMcpServerConfig(name, raw, options?)`
   returning `{ kind: "stdio" | "http", config }` (unknown fields kept as `unknown`) or `{ kind: "invalid", error }`,
   `isMcpServerOverride`. Apps validate their own fields (p2: `shared`, `runOn`, project rules) on the result.
@@ -266,7 +266,7 @@ so it gets a transport over an abstract pipe that `RemoteProcess` satisfies with
 3. `src/transports/pipe.ts` (new), exported from `src/index.ts`:
 
    ```ts
-   /** A running program's stdio, as `@vertebral/pi-env`'s `RemoteProcess` provides it. */
+   /** A running program's stdio, as `@earendil-works/pi-env`'s `RemoteProcess` provides it. */
    export interface McpPipe {
    	write(data: Uint8Array | string): void;
    	closeStdin(): void;
@@ -424,7 +424,7 @@ Not MCP work, done. Before WP6:
 
 1. p2 imports Chord v2 (`rg -l "@vertebral/chord/old" apps/p2` finds nothing).
 2. WP1-3 (and 4) are in the tree p2 builds against.
-3. Add `"@vertebral/pi-mcp": "<current version>"` and `"@vertebral/pi-env"` (if p2 does not have it yet) to
+3. Add `"@earendil-works/pi-mcp": "<current version>"` and `"@earendil-works/pi-env"` (if p2 does not have it yet) to
    `apps/p2/package.json`; refresh the lockfile with `npm install --package-lock-only --ignore-scripts`; commit lockfile
    changes with `PI_ALLOW_LOCKFILE_CHANGE=1`.
 

@@ -24,8 +24,8 @@ const ENTRIES = 10_000;
 const CALLS = 5;
 
 const stubs = [
-	{ name: "@vertebral/p3-things", facet: thingsServer },
-	{ name: "@vertebral/p3-environments", facet: environmentsServer },
+	{ name: "@earendil-works/p3-things", facet: thingsServer },
+	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 ];
 const t = await testPlugin(
 	fileURLToPath(new URL("../plugins/files/", import.meta.url)),

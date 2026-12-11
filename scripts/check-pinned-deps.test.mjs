@@ -44,7 +44,7 @@ test("accepts exact internal and external versions, exact registry aliases, and 
 			"@vertebral/pi-codemode": "1.2.0",
 			"@vertebral/chord": "1.2.0",
 			external: "1.0.0",
-			alias: "npm:@vertebral/pi-ai@1.1.0",
+			alias: "npm:@earendil-works/pi-ai@1.1.0",
 			local: "file:../local",
 			workspace: "workspace:*",
 		},
@@ -56,7 +56,7 @@ test("accepts exact internal and external versions, exact registry aliases, and 
 
 test("rejects registry alias ranges", async (t) => {
 	const result = await check(t, {
-		dependencies: { alias: "npm:@vertebral/pi-ai@^1.2.0" },
+		dependencies: { alias: "npm:@earendil-works/pi-ai@^1.2.0" },
 	});
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /dependencies\.alias must be pinned/);

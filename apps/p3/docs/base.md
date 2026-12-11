@@ -173,7 +173,7 @@ Plugins contribute to it:
   panes in splits and tabs the person drags; on a phone one pane at a time under a strip of chips.
 - **The chrome** (plugin `chrome`) is the page's root: the top bar, the person menu, the connection state.
 
-Elanor as Inkling uses it, from npm, pinned together (`@vertebral/elanor-react`, `design-tokens`, `elanor-fonts`,
+Elanor as Inkling uses it, from npm, pinned together (`@earendil-works/elanor-react`, `design-tokens`, `elanor-fonts`,
 `elanor-icons-react`): the base's stylesheet declares `@layer reset, elanor;`, Elanor's component styles from
 `elanor.min.css`, plugins' CSS modules unlayered and winning; the server serves Elanor's fonts at `/fonts/elanor/` and
 the `pi` brand tokens at `/tokens.css` as stable files; light and dark follow the system. React and Elanor are host

@@ -45,8 +45,8 @@ const w = await world(context, [
 			host.serve(WorkerRunners, { compose: () => undefined });
 		}),
 	},
-	{ name: "@vertebral/p3-environments", facet: environmentsServer },
-	{ name: "@vertebral/p3-sessions", facet: sessionsServer },
+	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+	{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
 ]);
 const store = await w.host.get(ThingsStore, {}, context);
 const pi = (await store.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;

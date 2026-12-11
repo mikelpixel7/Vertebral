@@ -392,7 +392,7 @@ describe("the runner the server uses", () => {
 		);
 		assert.equal(conflicts.length, 1);
 		assert.equal(conflicts[0]?.registry, WorkerRunners.name);
-		assert.deepEqual(conflicts[0]?.plugins, ["@vertebral/p3-runner", "test.runner"]);
+		assert.deepEqual(conflicts[0]?.plugins, ["@earendil-works/p3-runner", "test.runner"]);
 	});
 });
 

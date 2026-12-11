@@ -5,6 +5,7 @@
  * the token budget is cut to its start and end, with the complete text in a temp file; images are saved to temp files
  * too, with their path next to them, because a script has no other way to hand their bytes on.
  */
+
 import type { ImageContent, TextContent } from "@vertebral/pi-ai";
 import type { CodemodeOutputItem, CodemodeResult } from "@vertebral/pi-codemode/portable";
 import { fromBase64 } from "../tools/image-processor.ts";

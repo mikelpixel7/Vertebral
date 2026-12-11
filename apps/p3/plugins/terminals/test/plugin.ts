@@ -70,7 +70,7 @@ export async function terminalsPlugin(): Promise<TerminalsPlugin> {
 	const signIns = new Map<string, Set<() => void>>();
 	const stubs = [
 		{
-			name: "@vertebral/p3-sign-in",
+			name: "@earendil-works/p3-sign-in",
 			facet: defineFacet((_host, self) =>
 				self.contribute(LinkOpened, (request, close) => {
 					const id = request.headers.get("x-sign-in");
@@ -82,9 +82,9 @@ export async function terminalsPlugin(): Promise<TerminalsPlugin> {
 			),
 		},
 		// Sorts first, so its type wins this device's name over the environments plugin's, whose programs are real.
-		{ name: "@vertebral/p3-a-fake-machine", facet: fakeType(() => fake.host) },
-		{ name: "@vertebral/p3-things", facet: thingsServer },
-		{ name: "@vertebral/p3-environments", facet: environmentsServer },
+		{ name: "@earendil-works/p3-a-fake-machine", facet: fakeType(() => fake.host) },
+		{ name: "@earendil-works/p3-things", facet: thingsServer },
+		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 	];
 	const t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), { kind: "server", stubs }, context);
 	const things = await t.host.get(ThingsStore, {}, context);

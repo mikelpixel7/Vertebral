@@ -37,7 +37,7 @@ export const KINDS = {
 			"@vertebral/p3/v1/web",
 			"react",
 			"react/jsx-runtime",
-			"@vertebral/elanor-react",
+			"@earendil-works/elanor-react",
 		],
 	},
 } as const;

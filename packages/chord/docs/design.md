@@ -587,7 +587,7 @@ drops, folds or resets.
 - **JSON plus `Uint8Array` leaves**, with a bytes schema type, defined independently of the transport. Every link
   carries the same `Message` through its codec (section 22); parts are encoded at their origin; byte segments travel
   raw, never base64. Same-host calls (no link) pass values by reference.
-- Schemas are plain JSON Schema built with `@vertebral/pi-schema` (decision "The schema switch") and must
+- Schemas are plain JSON Schema built with `@earendil-works/pi-schema` (decision "The schema switch") and must
   describe data (no callbacks, no native types, no runtime codecs); `format` is an annotation, never checked. Method arguments are
   validated at the provider for every caller against closed schemas (section 5, R7, Q12, Q15); results and state are
   never validated (section 30). Values are immutable by convention once handed over (Delta's rule): nobody mutates a
@@ -3543,7 +3543,7 @@ revisions).
 
 ## 29. Telemetry
 
-Chord reports traces, events and metrics through `@vertebral/pi-telemetry`; one adapter per host
+Chord reports traces, events and metrics through `@earendil-works/pi-telemetry`; one adapter per host
 (`createHost({ telemetry })`, NOOP by default) decides sampling, buffering, export and filtering.
 
 - **Types:** the adapter is a `TelemetryContext` (`startSpan` plus optional readonly `metrics` and `propagation`

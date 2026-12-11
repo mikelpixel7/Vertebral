@@ -8,7 +8,7 @@ import { contribute, type FacetHost, type P3Principal } from "@vertebral/p3/v1";
 import { defineWorkspace, ThingKinds } from "./kind.ts";
 
 /** The things plugin's package name: the source of what it writes itself (Pi, a leaf's agent put in). */
-export const THINGS_PLUGIN = "@vertebral/p3-things";
+export const THINGS_PLUGIN = "@earendil-works/p3-things";
 
 /** The plain workspace kind: no members, no ticks of its own; made by people. */
 export const WorkspaceKind = defineWorkspace("things.workspace", {

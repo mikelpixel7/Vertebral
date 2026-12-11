@@ -52,8 +52,8 @@ const BY: Source = { kind: "plugin", plugin: "test" };
 
 /** What the files plugin's server facet uses of other plugins. */
 const STUBS = [
-	{ name: "@vertebral/p3-things", facet: thingsServer },
-	{ name: "@vertebral/p3-environments", facet: environmentsServer },
+	{ name: "@earendil-works/p3-things", facet: thingsServer },
+	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 ];
 
 let t: TestedPlugin<P3Principal>;
@@ -1041,10 +1041,10 @@ describe("the cost of Files", () => {
 				name: "p3.server",
 				facet: defineFacet((h) => h.serve(ServerRuntime, { compose: () => runtime as ServerRuntime })),
 			},
-			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 		];
 		const plugin = {
-			name: "@vertebral/p3-files",
+			name: "@earendil-works/p3-files",
 			root: fileURLToPath(new URL("../", import.meta.url)),
 			server: filesServer,
 		};

@@ -80,16 +80,16 @@ describe("the plans of the stores' queries", () => {
 			await host.load(
 				[
 					{ name: "p3.server", facet: serverCoreFacet(runtime) },
-					{ name: "@vertebral/p3-canvas", facet: canvasServer },
-					{ name: "@vertebral/p3-checklist", facet: checklistServer },
-					{ name: "@vertebral/p3-environments", facet: environmentsServer },
-					{ name: "@vertebral/p3-notes", facet: notesServer },
-					{ name: "@vertebral/p3-sessions", facet: sessionsServer },
-					{ name: "@vertebral/p3-things", facet: thingsServer },
+					{ name: "@earendil-works/p3-canvas", facet: canvasServer },
+					{ name: "@earendil-works/p3-checklist", facet: checklistServer },
+					{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+					{ name: "@earendil-works/p3-notes", facet: notesServer },
+					{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
+					{ name: "@earendil-works/p3-things", facet: thingsServer },
 					// The kinds' store alone: its kinds need the things plugin, whose store has a plan test of its own.
-					{ name: "@vertebral/p3-prompt", facet: defineFacet((h) => servePrompt(h)) },
+					{ name: "@earendil-works/p3-prompt", facet: defineFacet((h) => servePrompt(h)) },
 					// Files' staged uploads alone: the files plugin's kind needs the things plugin's kinds loaded.
-					{ name: "@vertebral/p3-files", facet: defineFacet((h) => serveStaging(h)) },
+					{ name: "@earendil-works/p3-files", facet: defineFacet((h) => serveStaging(h)) },
 				],
 				context,
 			);

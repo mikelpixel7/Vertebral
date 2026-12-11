@@ -39,9 +39,9 @@ describe("Files' routes and the machine's host", () => {
 		root = await mkdtemp(join(tmpdir(), "p3-files-connect-"));
 		await writeFile(join(root, "file"), "bytes");
 		const stubs = [
-			{ name: "@vertebral/p3-a-counting-machine", facet: counting },
-			{ name: "@vertebral/p3-things", facet: thingsServer },
-			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@earendil-works/p3-a-counting-machine", facet: counting },
+			{ name: "@earendil-works/p3-things", facet: thingsServer },
+			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 		];
 		t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), { kind: "server", stubs }, context);
 		const things = await t.host.get(ThingsStore, {}, context);

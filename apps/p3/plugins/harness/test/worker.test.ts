@@ -447,7 +447,7 @@ describe("the harness plugin on a worker", () => {
 			context,
 			[],
 			{
-				stubs: [{ name: "@vertebral/p3-environments", facet: environmentsWorker }],
+				stubs: [{ name: "@earendil-works/p3-environments", facet: environmentsWorker }],
 			},
 		);
 		const control = loaded.control;

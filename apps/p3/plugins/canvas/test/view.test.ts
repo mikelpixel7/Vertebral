@@ -22,7 +22,7 @@ import { Canvas, CanvasKind, MAX_SHAPES, type Shape } from "../kind.ts";
 const SHOTS = process.env.P3_SHOTS ?? "/tmp/p3-base/shots";
 
 /** The canvas plugin's name. */
-const PLUGIN = "@vertebral/p3-canvas";
+const PLUGIN = "@earendil-works/p3-canvas";
 
 /** A small box. */
 const BOX: Shape = { kind: "rect", color: "#0969da", x: 10, y: 10, w: 20, h: 20, fill: false };

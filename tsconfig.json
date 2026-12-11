@@ -69,8 +69,8 @@
 			"typebox": ["./node_modules/typebox"],
 			"@vertebral/pi-tui": ["./packages/tui/src/index.ts"],
 			"@vertebral/pi-tui/*": ["./packages/tui/src/*"],
-			"@vertebral/pi-agent-old": ["./packages/agent-old/src/index.ts"],
-			"@vertebral/pi-agent-old/*": ["./packages/agent-old/src/*"]
+			"@earendil-works/pi-agent-old": ["./packages/agent-old/src/index.ts"],
+			"@earendil-works/pi-agent-old/*": ["./packages/agent-old/src/*"]
 		}
 	},
 	"include": ["scripts/model-catalog-protocol.ts", "scripts/model-catalog-protocol.test.ts", "packages/*/src/**/*", "packages/*/test/**/*", "packages/ai/catalog/**/*", "packages/durable/test-workers/**/*", "packages/coding-agent/examples/**/*", "packages/agent/examples/**/*"],

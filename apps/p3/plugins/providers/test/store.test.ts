@@ -161,7 +161,7 @@ describe("the store's statements", () => {
 			await host.close(context);
 			await stored.close(context);
 		});
-		const facets = [{ name: "@vertebral/p3-things", facet: thingsServer }, ...providerFacets(() => host)];
+		const facets = [{ name: "@earendil-works/p3-things", facet: thingsServer }, ...providerFacets(() => host)];
 		await host.load([...facets, gated().plugin, cutting().plugin], context);
 		const store = await host.get(LoginStore, {}, context);
 		await store.create({ thing: "t1", provider: FAUX_PROVIDER, credential: CREDENTIAL }, context);

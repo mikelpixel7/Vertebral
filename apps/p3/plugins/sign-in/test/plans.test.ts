@@ -61,7 +61,7 @@ describe("the plans of the sign-ins table's reads", () => {
 			await host.load(
 				[
 					{ name: "chord.http", facet: http.facet },
-					{ name: "@vertebral/p3-sign-in", facet: signInServer },
+					{ name: "@earendil-works/p3-sign-in", facet: signInServer },
 				],
 				context,
 			);

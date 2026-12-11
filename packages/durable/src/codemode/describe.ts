@@ -6,6 +6,7 @@
  * (with its description) whether or not it has tools yet, so the section stays the same when an extension's deferred
  * tools come and go (an MCP server connecting); the tool's description never changes.
  */
+
 import type { CodemodeJsonSchema } from "@vertebral/pi-codemode";
 import { renderToolSample, toCodemodeIdentifier } from "@vertebral/pi-codemode/declarations";
 import type { Extension, ToolNamespace, ToolRegistration } from "../harness/types.ts";

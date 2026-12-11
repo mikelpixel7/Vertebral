@@ -361,8 +361,8 @@ export function standIns(
 		}
 	});
 	const stubs: PluginFacet<P3Principal>[] = [
-		{ name: "@vertebral/p3-things", facet: things },
-		{ name: "@vertebral/p3-tools", facet: tools },
+		{ name: "@earendil-works/p3-things", facet: things },
+		{ name: "@earendil-works/p3-tools", facet: tools },
 		{ name: "test.device", facet: device },
 		{ name: "test.holding", facet: holding },
 		{ name: "test.logins", facet: logins },

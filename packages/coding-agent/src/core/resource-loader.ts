@@ -62,7 +62,7 @@ const HOST_PROVIDED_EXTENSION_PACKAGES = new Set([
 	"@vertebral/cli",
 	"@vertebral/pi-agent-core",
 	"@vertebral/pi-ai",
-	"@vertebral/pi-coding-agent",
+	"@earendil-works/pi-coding-agent",
 	"@vertebral/pi-tui",
 	"@mariozechner/pi-agent-core",
 	"@mariozechner/pi-ai",

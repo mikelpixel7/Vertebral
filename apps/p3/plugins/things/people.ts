@@ -33,7 +33,7 @@ import {
 import { messages } from "./messages.ts";
 
 /** The source of what the things plugin itself writes: Pi, the first start's owner, a workspace's Guests group. */
-export const THINGS: Source = { kind: "plugin", plugin: "@vertebral/p3-things" };
+export const THINGS: Source = { kind: "plugin", plugin: "@earendil-works/p3-things" };
 
 /** A person's id and name, joined to their memberships' rows (a group's members, with names). */
 export const PersonColumns = defineColumns("things.person-columns", {

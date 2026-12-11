@@ -191,8 +191,8 @@ startWorker({ api: API, kinds: KINDS, onError: (error) => console.error("p3 sess
 ```
 
 `src/kinds.ts` holds `API` (`{ name: "@p3/app", versions: ["v1"], modules: { ... } }`) and `KINDS`: `server` and
-`worker` on Node, `web` in the browser with React. The worker kind also lists `@vertebral/pi-ai` and
-`@vertebral/pi-durable` as host packages, so plugins import them by name and every plugin shares the process's one
+`worker` on Node, `web` in the browser with React. The worker kind also lists `@earendil-works/pi-ai` and
+`@earendil-works/pi-durable` as host packages, so plugins import them by name and every plugin shares the process's one
 instance (decision 2).
 
 The principal is the kit's minimum plus the worker:
@@ -238,8 +238,8 @@ tokens); the `harness` plugin serves them.
 
 ```ts
 // apps/p3/src/api/v1/worker.ts
-import type { Provider } from "@vertebral/pi-ai";
-import type { Extension, Harness as DurableHarness } from "@vertebral/pi-durable";
+import type { Provider } from "@earendil-works/pi-ai";
+import type { Extension, Harness as DurableHarness } from "@earendil-works/pi-durable";
 
 /** Durable extensions: one per contributing plugin (a writable when its tools change at runtime). */
 export const Extensions = defineRegistry<Extension, readonly Extension[]>("p3.extensions", { version: 1 });
@@ -301,9 +301,9 @@ Durable harness as a native.
 
 ```ts
 // apps/p3/plugins/harness/worker.ts
-import { createModels } from "@vertebral/pi-ai";
-import { Harness as DurableHarness } from "@vertebral/pi-durable";
-import { StoreStorage } from "@vertebral/pi-durable/storage/store";
+import { createModels } from "@earendil-works/pi-ai";
+import { Harness as DurableHarness } from "@earendil-works/pi-durable";
+import { StoreStorage } from "@earendil-works/pi-durable/storage/store";
 import { ChordRoot, defineFacet, HostRuntime, KeepAlive, local, withContextValue } from "@p3/app/v1";
 import { Extensions, HarnessNative, ModelProviders } from "@p3/app/v1/worker";
 import { durableRegistry } from "./registry.ts";
@@ -441,7 +441,7 @@ plugin does not have. Pages and terminals have no store and are not served it.
 
 ```ts
 // apps/p3/plugins/fake-model/worker.ts
-import { fauxAssistantMessage, type FauxResponseFactory, fauxProvider } from "@vertebral/pi-ai";
+import { fauxAssistantMessage, type FauxResponseFactory, fauxProvider } from "@earendil-works/pi-ai";
 import { defineFacet } from "@p3/app/v1";
 import { ModelProviders } from "@p3/app/v1/worker";
 

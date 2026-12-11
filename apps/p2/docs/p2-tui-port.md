@@ -9,7 +9,7 @@ differs, the "As built" sections of section 10 describe the code.
 Notation:
 
 - **(a) copy**: copy the source into p2 (usually `apps/p2/src/tui/` or a plugin's `tui.ts`) and strip what section 11
-  lists. p2 must not import `packages/coding-agent` at runtime. `@vertebral/pi-tui` as a library is fine.
+  lists. p2 must not import `packages/coding-agent` at runtime. `@earendil-works/pi-tui` as a library is fine.
 - **(b) Chord**: re-implement on Chord objects. The table names the object or contract that supplies the data,
   marked **new** when it does not exist yet.
 - **(c) skip**: not applicable, with the reason. **(d) deferred**: applicable, scheduled late.

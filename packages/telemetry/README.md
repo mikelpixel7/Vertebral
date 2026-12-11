@@ -1,4 +1,4 @@
-# @vertebral/pi-telemetry
+# @earendil-works/pi-telemetry
 
 Vendor-neutral telemetry contracts and typed schema utilities for Vertebral packages.
 
@@ -38,7 +38,7 @@ Applications can use the in-memory reference or provide an adapter for OpenTelem
 ## Installation
 
 ```bash
-npm install @vertebral/pi-telemetry
+npm install @earendil-works/pi-telemetry
 ```
 
 ## Telemetry Concepts
@@ -74,7 +74,7 @@ A `TelemetryContext` starts a span around a callback. The callback receives a `T
 import {
   NOOP_TELEMETRY_CONTEXT,
   type TelemetryContext,
-} from '@vertebral/pi-telemetry';
+} from '@earendil-works/pi-telemetry';
 
 async function loadAccount(
   accountId: string,
@@ -242,7 +242,7 @@ Metric definitions use `kind: 'counter' | 'upDownCounter' | 'histogram'`; only h
 Use `NOOP_TELEMETRY_CONTEXT` when telemetry is optional:
 
 ```typescript
-import { NOOP_TELEMETRY_CONTEXT } from '@vertebral/pi-telemetry';
+import { NOOP_TELEMETRY_CONTEXT } from '@earendil-works/pi-telemetry';
 
 const result = await NOOP_TELEMETRY_CONTEXT.startSpan(
   { name: 'example.operation' },
@@ -263,7 +263,7 @@ The no-op context:
 `InMemoryTelemetryContext` is the backend-neutral reference implementation. It is useful for tests, local diagnostics, and applications that intentionally want process-local capture without an exporter:
 
 ```typescript
-import { InMemoryTelemetryContext } from '@vertebral/pi-telemetry';
+import { InMemoryTelemetryContext } from '@earendil-works/pi-telemetry';
 
 const telemetry = new InMemoryTelemetryContext();
 
@@ -299,7 +299,7 @@ Only settled spans are returned. A trace ID is the root's globally unique span I
 Rendering is a separate subpath, kept out of the root entry graph:
 
 ```typescript
-import { renderTrace } from '@vertebral/pi-telemetry/render';
+import { renderTrace } from '@earendil-works/pi-telemetry/render';
 
 const page = await telemetry.findTraces({ errors: true, limit: 10 });
 for (const trace of page.traces) console.log(renderTrace(trace.spans));
@@ -309,13 +309,13 @@ for (const trace of page.traces) console.log(renderTrace(trace.spans));
 
 ## Adapter Conformance
 
-`@vertebral/pi-telemetry/testing` exports a runner-independent conformance suite modeled as grouped cases. A fixture supplies a fresh context and converts its backend's finished spans into normalized `RecordedTelemetrySpan` snapshots:
+`@earendil-works/pi-telemetry/testing` exports a runner-independent conformance suite modeled as grouped cases. A fixture supplies a fresh context and converts its backend's finished spans into normalized `RecordedTelemetrySpan` snapshots:
 
 ```typescript
 import {
   createTelemetryAdapterConformance,
   type TelemetryAdapterFixture,
-} from '@vertebral/pi-telemetry/testing';
+} from '@earendil-works/pi-telemetry/testing';
 import { describe, it } from 'vitest';
 
 const conformance = createTelemetryAdapterConformance(async () => {
@@ -348,7 +348,7 @@ The low-level span API intentionally accepts open names and attribute bags so ad
 import {
   createTypedSpanStarter,
   defineTelemetrySchema,
-} from '@vertebral/pi-telemetry';
+} from '@earendil-works/pi-telemetry';
 
 export const EXAMPLE_TELEMETRY_SCHEMA = defineTelemetrySchema({
   version: 1,
@@ -455,7 +455,7 @@ Attributes do not end the span. Returning, resolving, throwing, or rejecting fro
 A starter can compose multiple independently versioned schemas:
 
 ```typescript
-import { AGENT_TELEMETRY_SCHEMAS } from '@vertebral/pi-agent-core';
+import { AGENT_TELEMETRY_SCHEMAS } from '@earendil-works/pi-agent-core';
 
 const startAgentSpan = createTypedSpanStarter(
   telemetryContext,
@@ -498,14 +498,14 @@ Adapters do not need to understand schema objects. Instrumentation helpers and t
 
 Package ownership is intentionally split:
 
-- `@vertebral/pi-telemetry` owns the vendor-neutral contract, no-op and in-memory reference contexts, schema utilities, and adapter conformance suite;
-- `@vertebral/pi-ai` accepts a parent `TelemetrySpan` through `telemetry` in provider request options and exports `AI_TELEMETRY_SCHEMA` from its root and `./models` entry points;
-- `@vertebral/pi-durable` exports `DURABLE_TELEMETRY_SCHEMA` for short task-handler and submission spans, events, and metrics;
-- `@vertebral/pi-agent-core` retains its existing agent-loop and session instrumentation and schemas.
+- `@earendil-works/pi-telemetry` owns the vendor-neutral contract, no-op and in-memory reference contexts, schema utilities, and adapter conformance suite;
+- `@earendil-works/pi-ai` accepts a parent `TelemetrySpan` through `telemetry` in provider request options and exports `AI_TELEMETRY_SCHEMA` from its root and `./models` entry points;
+- `@earendil-works/pi-durable` exports `DURABLE_TELEMETRY_SCHEMA` for short task-handler and submission spans, events, and metrics;
+- `@earendil-works/pi-agent-core` retains its existing agent-loop and session instrumentation and schemas.
 
 ```typescript
-import { AI_TELEMETRY_SCHEMA } from '@vertebral/pi-ai/models';
-import { DURABLE_TELEMETRY_SCHEMA } from '@vertebral/pi-durable';
+import { AI_TELEMETRY_SCHEMA } from '@earendil-works/pi-ai/models';
+import { DURABLE_TELEMETRY_SCHEMA } from '@earendil-works/pi-durable';
 ```
 
 The AI and Durable schemas use pi-owned `pi.ai.*` and `pi.durable.*` names. Adapters may translate them to backend conventions without changing the emitted pi vocabulary.

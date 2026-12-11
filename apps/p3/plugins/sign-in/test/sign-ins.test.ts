@@ -457,7 +457,7 @@ describe("one person's sign-ins, and the sign-ins version 1 kept", () => {
 			await before.host.root(async (ctx) => (await ctx.get(V1, {})).seed({ hash: hashToken(secret) }, ctx), context);
 			await before.close();
 			for (let start = 0; start < 3; start++) {
-				const after = await open([{ name: "@vertebral/p3-sign-in", facet: signInServer }]);
+				const after = await open([{ name: "@earendil-works/p3-sign-in", facet: signInServer }]);
 				try {
 					const signIns = await after.host.get(SignIns, {}, context);
 					if (start === 2) {

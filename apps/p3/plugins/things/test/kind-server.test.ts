@@ -16,7 +16,7 @@ import { BY, kindServer } from "./kind-server.ts";
 
 /** The notes plugin as a kind's tests start it. */
 const NOTES = {
-	name: "@vertebral/p3-notes",
+	name: "@earendil-works/p3-notes",
 	root: fileURLToPath(new URL("../../notes/", import.meta.url)),
 	server: notesServer,
 };

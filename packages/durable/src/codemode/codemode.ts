@@ -34,6 +34,7 @@
  * or when the script diverges: it makes another call, or calls in another order, than the journal says. Each ends the
  * call with an error result.
  */
+
 import type { Context } from "@vertebral/chord/context";
 import { ownedSlice } from "@vertebral/chord/delta";
 import { copyJson, type JsonValue } from "@vertebral/chord/json";

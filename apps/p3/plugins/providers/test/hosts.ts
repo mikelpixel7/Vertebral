@@ -13,7 +13,7 @@ import { type World, world } from "../../things/test/world.ts";
 import providersServer from "../server.ts";
 
 /** The providers plugin's name, as a host loads it. */
-export const PROVIDERS = "@vertebral/p3-providers";
+export const PROVIDERS = "@earendil-works/p3-providers";
 
 /**
  * The faux login, the providers plugin and the server's runtime with the host `host` gives once the test made it, and

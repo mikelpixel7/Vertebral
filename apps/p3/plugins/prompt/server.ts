@@ -11,7 +11,7 @@ import { SkillsKind } from "./skills-kind.ts";
 import { PromptStore, serveStore, UNSET_INSTRUCTIONS } from "./store.ts";
 
 /** This plugin's name: the maker of the things it seeds. */
-const PLUGIN = "@vertebral/p3-prompt";
+const PLUGIN = "@earendil-works/p3-prompt";
 
 /** What Pi's seeded instructions say at first. */
 const SEED: InstructionsSettings = {

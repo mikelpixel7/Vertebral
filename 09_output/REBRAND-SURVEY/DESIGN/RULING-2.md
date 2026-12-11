@@ -59,11 +59,11 @@ binding on the authoring job:
    must not claim to be.
 2. `config.ts:603` `PACKAGE_NAME` fallback — **`@vertebral/cli`**. It is only read when `package.json` is absent.
 3. `loader.ts:107`, `virtual-modules.ts:10-33`, `resource-loader.ts:64` — **add `@vertebral/cli` and keep
-   `@vertebral/pi-coding-agent` as a legacy alias**, exactly as `@mariozechner/pi-coding-agent` is kept. This
+   `@earendil-works/pi-coding-agent` as a legacy alias**, exactly as `@mariozechner/pi-coding-agent` is kept. This
    is what lets an already-installed extension keep importing the old specifier.
 4. `theme.ts:648` — the same pattern: a new `Symbol.for("@vertebral/cli:theme")` with the previous keys kept.
-5. `generate-coding-agent-install-lock.mjs` — `installPackageName` becomes `@vertebral/cli-install`;
-   `internalPackagePrefix` stays `@vertebral/pi-` because the siblings do not move.
+5. `generate-coding-agent-install-lock.mjs` — `installPackageName` becomes `@earendil-works/cli-install`;
+   `internalPackagePrefix` stays `@earendil-works/pi-` because the siblings do not move.
 6. Every tsconfig `paths` entry, example, eval, script and non-fixture test import that names the package is
    updated so `tsc --noEmit` stays at its baseline.
 7. Test fixtures that assert the legacy alias resolves **keep asserting the legacy alias** — they are the proof

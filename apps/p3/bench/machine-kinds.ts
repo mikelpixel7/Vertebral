@@ -36,10 +36,10 @@ const t = await testPlugin(
 	{
 		kind: "server",
 		stubs: [
-			{ name: "@vertebral/p3-a-fake-machine", facet: fakeType(() => device.host) },
-			{ name: "@vertebral/p3-things", facet: thingsServer },
-			{ name: "@vertebral/p3-environments", facet: environmentsServer },
-			{ name: "@vertebral/p3-files", facet: filesServer },
+			{ name: "@earendil-works/p3-a-fake-machine", facet: fakeType(() => device.host) },
+			{ name: "@earendil-works/p3-things", facet: thingsServer },
+			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+			{ name: "@earendil-works/p3-files", facet: filesServer },
 			BOARD,
 		],
 	},

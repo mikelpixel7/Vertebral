@@ -51,23 +51,23 @@ type Plugin = { readonly name: string; readonly facet: Facet<P3Principal> };
 
 /** The server's plugins, by name. */
 const SERVER_PLUGINS: readonly Plugin[] = [
-	{ name: "@vertebral/p3-control", facet: controlServer },
-	{ name: "@vertebral/p3-environments", facet: environmentsServer },
-	{ name: "@vertebral/p3-files", facet: filesServer },
-	{ name: "@vertebral/p3-runner", facet: runnerServer },
-	{ name: "@vertebral/p3-sessions", facet: sessionsServer },
-	{ name: "@vertebral/p3-sign-in", facet: signInServer },
-	{ name: "@vertebral/p3-terminals", facet: terminalsServer },
+	{ name: "@earendil-works/p3-control", facet: controlServer },
+	{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+	{ name: "@earendil-works/p3-files", facet: filesServer },
+	{ name: "@earendil-works/p3-runner", facet: runnerServer },
+	{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
+	{ name: "@earendil-works/p3-sign-in", facet: signInServer },
+	{ name: "@earendil-works/p3-terminals", facet: terminalsServer },
 	// The things plugin: the persons and the owner (`Me`, the owners' admission), the owner link's person.
-	{ name: "@vertebral/p3-things", facet: thingsServer },
+	{ name: "@earendil-works/p3-things", facet: thingsServer },
 ];
 
 /** A worker's plugins, by name. */
 const WORKER_PLUGINS: readonly Plugin[] = [
-	{ name: "@vertebral/p3-environments", facet: environmentsWorker },
-	{ name: "@vertebral/p3-runner", facet: runnerWorker },
-	{ name: "@vertebral/p3-sessions", facet: sessionsWorker },
-	{ name: "@vertebral/p3-things", facet: thingsWorker },
+	{ name: "@earendil-works/p3-environments", facet: environmentsWorker },
+	{ name: "@earendil-works/p3-runner", facet: runnerWorker },
+	{ name: "@earendil-works/p3-sessions", facet: sessionsWorker },
+	{ name: "@earendil-works/p3-things", facet: thingsWorker },
 	{ name: "p3-test-probe", facet: probeWorker },
 ];
 

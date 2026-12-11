@@ -99,7 +99,7 @@ example to copy. This section shows the Chord side every plugin with a store has
 views that forward, lists) on the sessions plugin, a workspace kind with objects of its own.
 
 ```text
-package.json         { "name": "@vertebral/p3-sessions", "private": true, "type": "module" }
+package.json         { "name": "@earendil-works/p3-sessions", "private": true, "type": "module" }
 contract.ts          contracts every facet imports (one per audience): the kinds, the worker's objects
 contract.server.ts   the store's contract, for server facets only
 server.ts            the server facet: the store, the kinds (`session.ts`, `defaults.ts`), the waker, the facts
@@ -355,5 +355,5 @@ reference or a native.
 | One closure of a store's factory holding every table, queue and helper: hundreds of lines nobody can test or read alone | the factory wires; tables, named queries and writes are files or classes of their own, given only what they need |
 | Tests named after review rounds ("round 3", "Astra's repro") | name the case after the rule it pins; the reviewer and round go in a comment beside it |
 | A helper copied into the next plugin instead of shared (`useAction` and `failureText` word for word in two views; `person`, `holding`, `refused` in each kind's tests) | move it where both can import it in the change that needs the second copy: `plugins/things/test/kind-server.ts` for tests, `useErrorText` of `plugins/things/contract.web.tsx` for a failure's text |
-| A plugin's or a kind's name written out as a string where it is compared (`by.plugin === "@vertebral/p3-prompt"`, `"sessions.session"` written out in two other plugins beside its owner's `SESSION_KIND`) | import the owner's contract constant (`MACHINE_KIND`), or pass the data instead of asking who called (a `create.input`, a registry entry's `plugin`) |
+| A plugin's or a kind's name written out as a string where it is compared (`by.plugin === "@earendil-works/p3-prompt"`, `"sessions.session"` written out in two other plugins beside its owner's `SESSION_KIND`) | import the owner's contract constant (`MACHINE_KIND`), or pass the data instead of asking who called (a `create.input`, a registry entry's `plugin`) |
 | A table's definition changed in place (a column added to a version that was already on main): Chord refused to open the stores written by the build before, and a running Pi's update broke | never in place: `evolveTable` to a new version with a migration and its test, in the same commit; a contract whose members change bumps its `version` (decision 125) |

@@ -101,7 +101,7 @@ try {
 	} catch {
 		// reported below as absent
 	}
-	if (durableResolved !== "installed") fail(`@vertebral/pi-durable is not installed at ${durableDir}`);
+	if (durableResolved !== "installed") fail(`@earendil-works/pi-durable is not installed at ${durableDir}`);
 
 	console.log(`OK artifact ${tarball}`);
 	console.log(`   bytes  ${bytes}`);

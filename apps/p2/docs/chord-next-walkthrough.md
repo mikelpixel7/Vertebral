@@ -1715,7 +1715,7 @@ entry's value must not be kept beyond a use. The next generation gets the new ru
 **The problem.** A guest's `add` is slow. The call crossed the browser, the server and the worker. Where did the time
 go?
 
-**The idea.** Chord reports traces, events and metrics through `@vertebral/pi-telemetry`. Each host gets one
+**The idea.** Chord reports traces, events and metrics through `@earendil-works/pi-telemetry`. Each host gets one
 adapter (`createHost({ telemetry })`, nothing by default) that decides sampling, buffering, export and filtering.
 
 - **The trace travels with the call.** `ctx.telemetry` is the current span. `call` and `hold` frames carry the

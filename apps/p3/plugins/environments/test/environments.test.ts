@@ -54,8 +54,8 @@ const remoteType = fakeType(
 
 /** What the server facet uses of other plugins. */
 const STUBS = [
-	{ name: "@vertebral/p3-a-remote-type", facet: remoteType },
-	{ name: "@vertebral/p3-things", facet: thingsServer },
+	{ name: "@earendil-works/p3-a-remote-type", facet: remoteType },
+	{ name: "@earendil-works/p3-things", facet: thingsServer },
 ];
 
 describe("this device's machine", () => {

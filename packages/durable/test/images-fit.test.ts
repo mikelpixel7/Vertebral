@@ -1,5 +1,6 @@
 // `fitImage`, `fitImages` and the `fit-images` extension (src/images/fit.ts): images fitted to the model's limits as
 // they enter a conversation, before they are stored.
+
 import type { ImageContent, TextContent, ToolResultMessage } from "@vertebral/pi-ai";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@vertebral/pi-ai";
 import {

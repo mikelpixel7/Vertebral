@@ -28,7 +28,7 @@ let n: KindServer<typeof Notes>;
 let s1: string;
 
 beforeEach(async () => {
-	n = await kindServer({ name: "@vertebral/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
+	n = await kindServer({ name: "@earendil-works/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
 	s1 = await n.workspace("s1");
 });
 

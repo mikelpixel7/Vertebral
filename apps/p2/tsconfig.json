@@ -68,8 +68,8 @@
 			"typebox": ["../../node_modules/typebox"],
 			"@vertebral/pi-tui": ["../../packages/tui/src/index.ts"],
 			"@vertebral/pi-tui/*": ["../../packages/tui/src/*"],
-			"@vertebral/pi-agent-old": ["../../packages/agent-old/src/index.ts"],
-			"@vertebral/pi-agent-old/*": ["../../packages/agent-old/src/*"]
+			"@earendil-works/pi-agent-old": ["../../packages/agent-old/src/index.ts"],
+			"@earendil-works/pi-agent-old/*": ["../../packages/agent-old/src/*"]
 		}
 	},
 	"include": ["src/**/*.ts", "src/**/*.tsx", "plugins/**/*.ts", "plugins/**/*.tsx", "test/**/*.ts", "scripts/**/*.ts"]

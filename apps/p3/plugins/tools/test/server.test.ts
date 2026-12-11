@@ -33,7 +33,7 @@ let tools: string;
 
 beforeEach(async () => {
 	n = await kindServer(
-		{ name: "@vertebral/p3-tools", root: ROOT, server: toolsServer },
+		{ name: "@earendil-works/p3-tools", root: ROOT, server: toolsServer },
 		CodingToolsKind,
 		context,
 	);
@@ -48,7 +48,7 @@ afterEach(() => n.close());
 describe("the kind", () => {
 	it("is registered by the tools plugin, which makes the one thing in Pi", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(CodingToolsKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-tools", "plugin"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-tools", "plugin"]);
 		// `OneThing` finds the thing its plugin made.
 		assert.notEqual(tools, "");
 	});

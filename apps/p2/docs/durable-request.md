@@ -16,7 +16,7 @@ store on top of it.
 
 ## What we need
 
-1. **A document-only transaction core**, exported from Durable (for example `@vertebral/pi-durable/documents`):
+1. **A document-only transaction core**, exported from Durable (for example `@earendil-works/pi-durable/documents`):
    - acquire a draft for a document address (`kind`, `scope`, optional `key`), creating it on first write
      (`initial()`), loading and migrating it through the host otherwise;
    - retire a document;

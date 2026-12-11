@@ -49,7 +49,7 @@ beforeEach(async () => {
 	device = fakeMachine();
 	dataDir = await mkdtemp(join(tmpdir(), "p3-terminals-part-"));
 	// This device's type, its plugin name sorting first: programs are fakes.
-	await started([{ name: "@vertebral/p3-a-fake", facet: fakeType(() => device.host) }]);
+	await started([{ name: "@earendil-works/p3-a-fake", facet: fakeType(() => device.host) }]);
 });
 
 /** Starts the terminals plugin beside the environments plugin and `types` (machine types), with s1's workspace. */
@@ -61,9 +61,9 @@ async function started(types: readonly PluginFacet<P3Principal>[]): Promise<void
 			facet: defineFacet((host) => host.serve(ServerRuntimeRegistry, { compose: () => runtime as ServerRuntime })),
 		},
 		...types,
-		{ name: "@vertebral/p3-environments", facet: environmentsServer },
+		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 	];
-	const plugin = { name: "@vertebral/p3-terminals", root: ROOT, server: terminalsServer };
+	const plugin = { name: "@earendil-works/p3-terminals", root: ROOT, server: terminalsServer };
 	k = await kindServer(plugin, TerminalsKind, context, beside);
 	terminals = await seeded(await k.host.get(OneThing, { kind: TerminalsKind.name }, context), context);
 	machine = await seeded(await k.host.get(OneThing, { kind: MACHINE_KIND }, context), context);

@@ -30,7 +30,7 @@ export async function promptKind<C extends Contract>(Kind: ThingKind<C>, context
 			facet: defineFacet((host) => host.serve(ServerRuntime, { compose: () => runtime as ServerRuntime })),
 		},
 	];
-	const plugin = { name: "@vertebral/p3-prompt", root: ROOT, server: promptServer };
+	const plugin = { name: "@earendil-works/p3-prompt", root: ROOT, server: promptServer };
 	const n = await kindServer(plugin, Kind, context, beside);
 	return {
 		...n,

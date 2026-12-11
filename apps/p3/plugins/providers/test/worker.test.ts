@@ -351,8 +351,8 @@ describe("a provider replaced while a login is held", () => {
 		server.accept(down, { principal: { kind: "worker", session: "s1" } }, context);
 		host.connect(up, { principal: { kind: "server" } }, context);
 		let facets: PluginFacet<P3Principal>[] = [
-			{ name: "@vertebral/p3-providers", facet: providersWorker },
-			{ name: "@vertebral/p3-things", facet: thingsWorker },
+			{ name: "@earendil-works/p3-providers", facet: providersWorker },
+			{ name: "@earendil-works/p3-things", facet: thingsWorker },
 			{ name: "swap", facet: answering("first") },
 			// The worker's runtime as far as the providers plugin reads it: the session and its host.
 			{

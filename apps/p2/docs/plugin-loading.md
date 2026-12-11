@@ -56,7 +56,7 @@ Non-goals (v1):
   **Project scope:** the base scope plus the approved project plugins of one directory.
 - **Scope key:** `(env id, canonical session cwd)`. **Revision:** the digest of an immutable project snapshot (6.2).
 - **Host packages:** packages the running p2 supplies to every plugin as single instances: p2's API
-  (`@p2/app/v1`, re-exporting the part of Chord v2 plugins use, with per-kind modules), `@vertebral/pi-ai`, `pi-codemode`, `pi-durable`, `pi-env`, `pi-tui`, `pi-schema` (all `@vertebral/`),
+  (`@p2/app/v1`, re-exporting the part of Chord v2 plugins use, with per-kind modules), `@earendil-works/pi-ai`, `pi-codemode`, `pi-durable`, `pi-env`, `pi-tui`, `pi-schema` (all `@vertebral/`),
   `react`, `react-dom` (with subpaths such as `react/jsx-runtime`, `react-dom/client`), and p2 itself
   (`@vertebral/p2/runtime/*`, `@vertebral/p2/plugins/*`).
 - **Data directory:** `P2_DATA_DIR` (default `~/.pi/p2`), written `<data>` below.
@@ -395,10 +395,10 @@ through `accepts[M]`. That only works if the plugin carries its own contract ver
 resolved to the running p2's modules, every plugin would carry the current version, the adapter would never apply, and
 a plugin compiled against v1 types would break at runtime.
 
-- p2 publishes its contracts as a versioned package (e.g. `@vertebral/p2-contracts`). A contract's `version` is its
+- p2 publishes its contracts as a versioned package (e.g. `@earendil-works/p2-contracts`). A contract's `version` is its
   major version: additive changes need no bump (Chord's coverage check admits them); a breaking change bumps it and
   adds an `accepts` adapter for the previous version for as long as it is supported.
-- A plugin depends on that package (`"@vertebral/p2-contracts": "^1"`) and builds against it.
+- A plugin depends on that package (`"@earendil-works/p2-contracts": "^1"`) and builds against it.
 - The loader never maps contract modules to the host's instance, unlike host packages (9.1, 9.2). Contracts are plain
   data (14.3), so copies are harmless. Under D each facet bundle inlines the contract modules it imports, resolved
   **from the plugin's own `node_modules`**, never from p2's tree; the bundle check (14.5) must allow them and fail on

@@ -56,9 +56,9 @@ describe("the canvas end to end", () => {
 			(found) => found,
 			10_000,
 		);
-		const applied = await e.reload("canvas", "@vertebral/p3-canvas");
+		const applied = await e.reload("canvas", "@earendil-works/p3-canvas");
 		assert.equal(applied.stopped, undefined);
-		assert.deepEqual(restarted(applied, CanvasKind.name), { changed: ["@vertebral/p3-canvas"], restarted: 2 });
+		assert.deepEqual(restarted(applied, CanvasKind.name), { changed: ["@earendil-works/p3-canvas"], restarted: 2 });
 		await until(
 			anns.state,
 			(state) => state.kind === "live" && anns.add !== undefined,

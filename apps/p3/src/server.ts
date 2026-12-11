@@ -532,7 +532,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  */
 export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
 	const require = createRequire(import.meta.url);
-	const fontRoot = dirname(require.resolve("@vertebral/elanor-fonts/mallos-serif.css"));
+	const fontRoot = dirname(require.resolve("@earendil-works/elanor-fonts/mallos-serif.css"));
 	const files = ["mallos-serif.css", "commit-mono.css"];
 	for (const directory of ["files", "licenses"]) {
 		for (const file of await readdir(join(fontRoot, directory))) files.push(`${directory}/${file}`);
@@ -542,7 +542,7 @@ export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mim
 		const mime = MIME_TYPES[extname(file)] ?? "application/octet-stream";
 		assets.set(`/fonts/elanor/${file}`, { mime, bytes: await readFile(join(fontRoot, file)) });
 	}
-	const tokens = await readFile(require.resolve("@vertebral/design-tokens/pi.css"));
+	const tokens = await readFile(require.resolve("@earendil-works/design-tokens/pi.css"));
 	assets.set("/tokens.css", { mime: MIME_TYPES[".css"]!, bytes: tokens });
 	return assets;
 }

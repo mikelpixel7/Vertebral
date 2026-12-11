@@ -378,7 +378,7 @@ older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/d
   `stop`, `restart`, a background supervisor, and several Pis on one machine by `--pi`/`--dir`), then slice 27 (a
   terminal client scaffold that `p3` connects to), then slice 25 (sign-in with Radius); further arguments (mirroring
   coding-agent's where sensible) are iterations on that base. The API is `@vertebral/p3/v1`, no shorthand; the
-  built-in plugin is `@vertebral/p3-sessions`; Chord exports the `Method` and `LiteralsSchema` types so
+  built-in plugin is `@earendil-works/p3-sessions`; Chord exports the `Method` and `LiteralsSchema` types so
   contracts can be named in declarations. The lockfile change of the rename is OK.
 - **Fable plans and reviews, never builds (owner, 2026-11-15):** builders are Opus; Fable writes designs, briefs and
   reviews only. (Slice 14, the frame fixes, slice 1's redo and slice 26's first part were built by Fable before this

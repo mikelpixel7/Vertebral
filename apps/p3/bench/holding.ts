@@ -33,7 +33,7 @@ import thingsWorker from "../plugins/things/worker.ts";
 
 const BY: Source = { kind: "plugin", plugin: "bench" };
 
-const SESSIONS = "@vertebral/p3-sessions";
+const SESSIONS = "@earendil-works/p3-sessions";
 
 const RUNS = 30;
 
@@ -60,7 +60,7 @@ async function setup(n: number): Promise<{ w: World; worker: Host<P3Principal>; 
 			name: "p3.worker",
 			facet: defineFacet((host) => host.serve(WorkerRuntimeRegistry, { compose: (): WorkerRuntime => runtime })),
 		},
-		{ name: "@vertebral/p3-things", facet: thingsWorker },
+		{ name: "@earendil-works/p3-things", facet: thingsWorker },
 		{
 			name: "bench-part",
 			facet: defineFacet((_host, self) => {

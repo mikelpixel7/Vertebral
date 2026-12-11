@@ -59,8 +59,8 @@ let agent: P3Principal;
 beforeEach(async () => {
 	w = await providersWorld(context, [
 		{ name: "p3-test-other-faux", facet: OTHER },
-		{ name: "@vertebral/p3-environments", facet: environmentsServer },
-		{ name: "@vertebral/p3-sessions", facet: sessionsServer },
+		{ name: "@earendil-works/p3-environments", facet: environmentsServer },
+		{ name: "@earendil-works/p3-sessions", facet: sessionsServer },
 	]);
 	things = await w.host.get(ThingsStore, {}, context);
 	const pi = (await things.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;

@@ -118,11 +118,11 @@ way to read a signal.
 
 ### 2.3 Example
 
-Examples build schemas with `@vertebral/pi-schema` (`obj`, `str`, `bool`,
+Examples build schemas with `@earendil-works/pi-schema` (`obj`, `str`, `bool`,
 `oneOf`), as Durable's tools do.
 
 ```ts
-import { obj, str } from "@vertebral/pi-schema";
+import { obj, str } from "@earendil-works/pi-schema";
 
 const HOUR = 60 * 60 * 1000;
 const Answer = defineSignal({ name: "app.answer", version: 1, schema: obj({ text: str() }) });
@@ -384,7 +384,7 @@ runs again by `execute()` being called again with the same arguments and
 `invalid_park`).
 
 ```ts
-import { obj, oneOf, str } from "@vertebral/pi-schema";
+import { obj, oneOf, str } from "@earendil-works/pi-schema";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -579,7 +579,7 @@ without an explicit key, and an unkeyed `createTask()`, throw when `api.wake`
 is set.
 
 ```ts
-import { obj, str } from "@vertebral/pi-schema";
+import { obj, str } from "@earendil-works/pi-schema";
 
 type ResearchCheckpoint = { done: TaskId[] };
 const ResearchParameters = obj({ x: str(), y: str() });
@@ -633,7 +633,7 @@ not fail the settling commit. A submission that settles before the tool sleeps
 is an early signal, and the sleep wakes at once.
 
 ```ts
-import { obj, str } from "@vertebral/pi-schema";
+import { obj, str } from "@earendil-works/pi-schema";
 
 // The answer entry's text, read from the settled record's answer entry.
 declare function answerText(api: ToolExecutionApi, settled: SettledSubmissionRecord, context: Context): Promise<string>;
@@ -716,7 +716,7 @@ whole pass ends without a block or sleep; once intent is committed,
 sleep; a violation ends the call with `invalid_park`.
 
 ```ts
-import { bool, obj } from "@vertebral/pi-schema";
+import { bool, obj } from "@earendil-works/pi-schema";
 
 const Approval = defineSignal({ name: "approvals.decision", version: 1, schema: obj({ allow: bool() }) });
 const DAY = 24 * 60 * 60 * 1000;

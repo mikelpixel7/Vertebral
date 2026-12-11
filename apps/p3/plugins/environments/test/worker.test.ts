@@ -57,11 +57,11 @@ beforeEach(async () => {
 		},
 		// A machine type of the test's, `remote`, whose machines are stand-ins.
 		{
-			name: "@vertebral/p3-a-remote-type",
+			name: "@earendil-works/p3-a-remote-type",
 			facet: fakeType(() => fakeMachine().host, "remote", obj({ host: str() })),
 		},
 	];
-	const plugin = { name: "@vertebral/p3-environments", root: ROOT, server: environmentsServer };
+	const plugin = { name: "@earendil-works/p3-environments", root: ROOT, server: environmentsServer };
 	k = await kindServer(plugin, MachineKind, context, beside);
 	device = await seeded(await k.host.get(OneThing, { kind: MACHINE_KIND }, context), context);
 	s1 = await k.workspace("s1");

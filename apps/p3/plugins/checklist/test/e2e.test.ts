@@ -44,10 +44,10 @@ describe("the checklist end to end", () => {
 		const stove = await anns.addItem!({ text: "stove" }, context);
 		await anns.setDone!({ id: tent, done: true }, context);
 		await shows(bens, [true, false]);
-		const applied = await e.reload("checklist", "@vertebral/p3-checklist");
+		const applied = await e.reload("checklist", "@earendil-works/p3-checklist");
 		assert.equal(applied.stopped, undefined);
 		assert.deepEqual(restarted(applied, ChecklistKind.name), {
-			changed: ["@vertebral/p3-checklist"],
+			changed: ["@earendil-works/p3-checklist"],
 			restarted: 2,
 		});
 		await until(

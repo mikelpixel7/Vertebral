@@ -185,10 +185,10 @@
 			"@vertebral/pi-tui/*": [
 				"../../../packages/tui/src/*"
 			],
-			"@vertebral/pi-agent-old": [
+			"@earendil-works/pi-agent-old": [
 				"../../../packages/agent-old/src/index.ts"
 			],
-			"@vertebral/pi-agent-old/*": [
+			"@earendil-works/pi-agent-old/*": [
 				"../../../packages/agent-old/src/*"
 			],
 			"@mariozechner/pi-ai": [

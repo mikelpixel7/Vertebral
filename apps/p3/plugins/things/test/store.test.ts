@@ -104,7 +104,7 @@ describe("the tree", () => {
 			/no workspace nowhere/,
 		);
 		// After a reload of the plugin Pi is still the one root.
-		await w.reload("@vertebral/p3-things", context);
+		await w.reload("@earendil-works/p3-things", context);
 		const again = await w.host.get(ThingsStore, {}, context);
 		assert.equal((await again.workspaces.children.page({ parent: "" }, 10, context)).items.length, 1);
 	});

@@ -33,7 +33,7 @@ import {
 import { eventually, within } from "../../../test/until.ts";
 
 /** The runner plugin's name, as its dirty mark names it. */
-const RUNNER = "@vertebral/p3-runner";
+const RUNNER = "@earendil-works/p3-runner";
 
 /** The worker plugin a test writes (`constantPlugin`) and its contract. */
 const MARKED = "marked";

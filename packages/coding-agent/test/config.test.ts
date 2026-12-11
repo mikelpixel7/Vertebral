@@ -170,8 +170,8 @@ describe("detectInstallMethod", () => {
 		);
 
 		expect(detectInstallMethod()).toBe("pnpm");
-		expect(getUpdateInstruction("@vertebral/pi-coding-agent")).toBe(
-			"Run: pnpm install -g --ignore-scripts --config.minimumReleaseAge=0 @vertebral/pi-coding-agent",
+		expect(getUpdateInstruction("@earendil-works/pi-coding-agent")).toBe(
+			"Run: pnpm install -g --ignore-scripts --config.minimumReleaseAge=0 @earendil-works/pi-coding-agent",
 		);
 	});
 
@@ -179,9 +179,9 @@ describe("detectInstallMethod", () => {
 		setExecPath("/usr/local/bin/node");
 
 		expect(detectInstallMethod()).toBe("unknown");
-		expect(getSelfUpdateCommand("@vertebral/pi-coding-agent")).toBeUndefined();
-		expect(getUpdateInstruction("@vertebral/pi-coding-agent")).toBe(
-			"Update @vertebral/pi-coding-agent using the package manager, wrapper, or source checkout that provides this installation.",
+		expect(getSelfUpdateCommand("@earendil-works/pi-coding-agent")).toBeUndefined();
+		expect(getUpdateInstruction("@earendil-works/pi-coding-agent")).toBe(
+			"Update @earendil-works/pi-coding-agent using the package manager, wrapper, or source checkout that provides this installation.",
 		);
 	});
 
@@ -206,16 +206,16 @@ describe("detectInstallMethod", () => {
 		setExecPath(join(packageDir, "dist", "cli.js"));
 
 		expect(detectInstallMethod()).toBe("pnpm");
-		expect(getSelfUpdateCommand("@vertebral/pi-coding-agent")).toBeUndefined();
-		expect(getSelfUpdateUnavailableInstruction("@vertebral/pi-coding-agent")).toBe(
-			"Update @vertebral/pi-coding-agent using the package manager, wrapper, or source checkout that provides this installation.",
+		expect(getSelfUpdateCommand("@earendil-works/pi-coding-agent")).toBeUndefined();
+		expect(getSelfUpdateUnavailableInstruction("@earendil-works/pi-coding-agent")).toBe(
+			"Update @earendil-works/pi-coding-agent using the package manager, wrapper, or source checkout that provides this installation.",
 		);
 	});
 
 	test("self-updates npm installs from custom prefixes", () => {
 		const { prefix } = createNpmPrefixInstall();
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent");
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent");
 
 		expect(detectInstallMethod()).toBe("npm");
 		expect(command).toEqual({
@@ -227,18 +227,18 @@ describe("detectInstallMethod", () => {
 				"-g",
 				"--ignore-scripts",
 				"--min-release-age=0",
-				"@vertebral/pi-coding-agent",
+				"@earendil-works/pi-coding-agent",
 			],
-			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @vertebral/pi-coding-agent`,
+			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @earendil-works/pi-coding-agent`,
 		});
 	});
 
 	test("self-updates exact npm versions without uninstalling the current package", () => {
 		const { prefix } = createNpmPrefixInstall();
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent", undefined, {
-			packageName: "@vertebral/pi-coding-agent",
-			installSpec: "@vertebral/pi-coding-agent@1.2.3",
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent", undefined, {
+			packageName: "@earendil-works/pi-coding-agent",
+			installSpec: "@earendil-works/pi-coding-agent@1.2.3",
 		});
 
 		expect(command).toEqual({
@@ -250,9 +250,9 @@ describe("detectInstallMethod", () => {
 				"-g",
 				"--ignore-scripts",
 				"--min-release-age=0",
-				"@vertebral/pi-coding-agent@1.2.3",
+				"@earendil-works/pi-coding-agent@1.2.3",
 			],
-			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @vertebral/pi-coding-agent@1.2.3`,
+			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @earendil-works/pi-coding-agent@1.2.3`,
 		});
 	});
 
@@ -283,7 +283,7 @@ describe("detectInstallMethod", () => {
 	test("self-update respects configured npmCommand", () => {
 		const { prefix } = createNpmPrefixInstall();
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent", ["npm", "--prefix", prefix]);
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent", ["npm", "--prefix", prefix]);
 
 		expect(command).toEqual({
 			command: "npm",
@@ -294,16 +294,16 @@ describe("detectInstallMethod", () => {
 				"-g",
 				"--ignore-scripts",
 				"--min-release-age=0",
-				"@vertebral/pi-coding-agent",
+				"@earendil-works/pi-coding-agent",
 			],
-			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @vertebral/pi-coding-agent`,
+			display: `npm --prefix ${prefix} install -g --ignore-scripts --min-release-age=0 @earendil-works/pi-coding-agent`,
 		});
 	});
 
 	test("self-update treats empty npmCommand as unset", () => {
 		const { prefix } = createNpmPrefixInstall();
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent", []);
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent", []);
 
 		expect(command?.args).toEqual([
 			"--prefix",
@@ -312,17 +312,17 @@ describe("detectInstallMethod", () => {
 			"-g",
 			"--ignore-scripts",
 			"--min-release-age=0",
-			"@vertebral/pi-coding-agent",
+			"@earendil-works/pi-coding-agent",
 		]);
 	});
 
 	test("quotes npm self-update display paths", () => {
 		const { prefix } = createNpmPrefixInstall("pi prefix ");
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent");
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent");
 
 		expect(command?.display).toBe(
-			`npm --prefix "${prefix}" install -g --ignore-scripts --min-release-age=0 @vertebral/pi-coding-agent`,
+			`npm --prefix "${prefix}" install -g --ignore-scripts --min-release-age=0 @earendil-works/pi-coding-agent`,
 		);
 	});
 
@@ -332,21 +332,21 @@ describe("detectInstallMethod", () => {
 		setExecPath(`${packageDir}\\dist\\cli.js`);
 
 		expect(detectInstallMethod()).toBe("npm");
-		expect(getUpdateInstruction("@vertebral/pi-coding-agent")).toBe(
-			"Run: npm install -g --ignore-scripts --min-release-age=0 @vertebral/pi-coding-agent",
+		expect(getUpdateInstruction("@earendil-works/pi-coding-agent")).toBe(
+			"Run: npm install -g --ignore-scripts --min-release-age=0 @earendil-works/pi-coding-agent",
 		);
 	});
 
 	test("self-updates bun global installs from bun pm bin", () => {
 		createBunGlobalInstall();
 
-		const command = getSelfUpdateCommand("@vertebral/pi-coding-agent");
+		const command = getSelfUpdateCommand("@earendil-works/pi-coding-agent");
 
 		expect(detectInstallMethod()).toBe("bun");
 		expect(command).toEqual({
 			command: "bun",
-			args: ["install", "-g", "--ignore-scripts", "--minimum-release-age=0", "@vertebral/pi-coding-agent"],
-			display: "bun install -g --ignore-scripts --minimum-release-age=0 @vertebral/pi-coding-agent",
+			args: ["install", "-g", "--ignore-scripts", "--minimum-release-age=0", "@earendil-works/pi-coding-agent"],
+			display: "bun install -g --ignore-scripts --minimum-release-age=0 @earendil-works/pi-coding-agent",
 		});
 	});
 
@@ -380,7 +380,7 @@ describe("detectInstallMethod", () => {
 		const temp = mkdtempSync(join(tmpdir(), "pi-pnpm11-"));
 		const binDir = join(temp, "bin");
 		const root = join(temp, "Library", "pnpm", "global", "v11");
-		const packageName = "@vertebral/pi-coding-agent";
+		const packageName = "@earendil-works/pi-coding-agent";
 		const globalPackageDir = join(root, "11e9a", "node_modules", "@earendil-works", "pi-coding-agent");
 		const storePackageDir = join(
 			temp,
@@ -474,8 +474,8 @@ describe("detectInstallMethod", () => {
 		const { packageDir } = createNpmPrefixInstall();
 		chmodSync(packageDir, 0o500);
 
-		expect(getSelfUpdateCommand("@vertebral/pi-coding-agent")).toBeUndefined();
-		expect(getSelfUpdateUnavailableInstruction("@vertebral/pi-coding-agent")).toContain(
+		expect(getSelfUpdateCommand("@earendil-works/pi-coding-agent")).toBeUndefined();
+		expect(getSelfUpdateUnavailableInstruction("@earendil-works/pi-coding-agent")).toContain(
 			"the install path is not writable",
 		);
 	});
@@ -554,21 +554,21 @@ describe("configured self-update command", () => {
 	test("fills placeholders in every argument", () => {
 		const command = makeConfiguredSelfUpdateCommand(
 			["wrapper", "install", "{installSpec}", "--name={packageName}", "--version", "{version}", "{unknown}"],
-			{ packageName: "@vertebral/pi-coding-agent", version: "1.2.3" },
+			{ packageName: "@earendil-works/pi-coding-agent", version: "1.2.3" },
 		);
 
 		expect(command).toEqual({
 			command: "wrapper",
 			args: [
 				"install",
-				"@vertebral/pi-coding-agent@1.2.3",
-				"--name=@vertebral/pi-coding-agent",
+				"@earendil-works/pi-coding-agent@1.2.3",
+				"--name=@earendil-works/pi-coding-agent",
 				"--version",
 				"1.2.3",
 				"{unknown}",
 			],
 			display:
-				"wrapper install @vertebral/pi-coding-agent@1.2.3 --name=@vertebral/pi-coding-agent --version 1.2.3 {unknown}",
+				"wrapper install @earendil-works/pi-coding-agent@1.2.3 --name=@earendil-works/pi-coding-agent --version 1.2.3 {unknown}",
 		});
 	});
 });

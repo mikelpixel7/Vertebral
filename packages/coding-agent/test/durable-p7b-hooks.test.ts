@@ -1,4 +1,5 @@
 // Behavioural proofs for P7b durable extension/hook bridge (proofs 1-6 + printed turn event ordering).
+
 import {
 	type AssistantMessage,
 	fauxAssistantMessage,

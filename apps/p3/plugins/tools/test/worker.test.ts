@@ -27,7 +27,7 @@ let tools: string;
 
 beforeEach(async () => {
 	n = await kindServer(
-		{ name: "@vertebral/p3-tools", root: ROOT, server: toolsServer },
+		{ name: "@earendil-works/p3-tools", root: ROOT, server: toolsServer },
 		CodingToolsKind,
 		context,
 	);

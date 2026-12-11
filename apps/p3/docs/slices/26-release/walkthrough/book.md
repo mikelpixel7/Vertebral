@@ -70,7 +70,7 @@ starting one foreground server is this slice's.
 | `biome.json` | 24 | changed: `scripts/` linted |
 | `README.md` | 44 | changed: the command, the package, how to build a release |
 | `src/app.ts` | 36 | changed: the API's name and module map, `@vertebral/p3/v1` |
-| `plugins/sessions/package.json` | 5 | changed: the plugin is `@vertebral/p3-sessions` |
+| `plugins/sessions/package.json` | 5 | changed: the plugin is `@earendil-works/p3-sessions` |
 | `server.ts`, `worker.ts` | 37, 9 | changed: `startP3` takes `onStop` and the Pi's port; the start script moved to `bin.ts` |
 | root `package.json` | +1 | the script `release:p3:local` |
 | `package-lock.json` | +21 −4 | the workspace's entry renamed, with esbuild, `ws`, its `bin`, pi-ai and Durable as dev dependencies |
@@ -169,10 +169,10 @@ checkout resolves `source`; an install resolves `types` and `import`.
 	},
 	"engines": { "node": ">=24.4.0" },
 	"dependencies": {
-		"@vertebral/chord": "1.5.2", "@vertebral/pi-schema": "1.5.2", "@vertebral/pi-telemetry": "1.5.2",
+		"@vertebral/chord": "1.5.2", "@earendil-works/pi-schema": "1.5.2", "@earendil-works/pi-telemetry": "1.5.2",
 		"esbuild": "0.28.2", "ws": "8.21.0"
 	},
-	"devDependencies": { "@vertebral/pi-ai": "1.5.2", "@vertebral/pi-durable": "1.5.2" }
+	"devDependencies": { "@earendil-works/pi-ai": "1.5.2", "@earendil-works/pi-durable": "1.5.2" }
 }
 ```
 
@@ -2277,7 +2277,7 @@ paths because Chord bundles the entry again even when it already is a bundle; a 
 
 ## Decided by the owner during the slice
 
-- The package name, `@vertebral/p3`, private until publishing; the built-in plugin `@vertebral/p3-sessions`.
+- The package name, `@vertebral/p3`, private until publishing; the built-in plugin `@earendil-works/p3-sessions`.
 - The workspace's `package.json` is the shipped one; the lockfile change is allowed (shown before the commit).
 - Chord exports the types a contract's declaration needs (decision F).
 - `ws` a dependency, pinned to Chord's 8.21.0.

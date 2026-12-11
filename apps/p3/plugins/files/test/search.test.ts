@@ -77,9 +77,9 @@ describe("Files' search", () => {
 		root = await mkdtemp(join(tmpdir(), "p3-files-search-"));
 		hiddenFolder = join(root, "private");
 		const stubs = [
-			{ name: "@vertebral/p3-a-hiding-machine", facet: hiding },
-			{ name: "@vertebral/p3-things", facet: thingsServer },
-			{ name: "@vertebral/p3-environments", facet: environmentsServer },
+			{ name: "@earendil-works/p3-a-hiding-machine", facet: hiding },
+			{ name: "@earendil-works/p3-things", facet: thingsServer },
+			{ name: "@earendil-works/p3-environments", facet: environmentsServer },
 		];
 		t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), { kind: "server", stubs }, context);
 		const things = await t.host.get(ThingsStore, {}, context);

@@ -39,7 +39,7 @@ import thingsServer from "../server.ts";
 import { BOARD } from "./kinds.ts";
 
 /** The things plugin as a host loads it. */
-export const THINGS: PluginFacet<P3Principal> = { name: "@vertebral/p3-things", facet: thingsServer };
+export const THINGS: PluginFacet<P3Principal> = { name: "@earendil-works/p3-things", facet: thingsServer };
 
 /**
  * The base's `ServerRuntime` as far as the things plugin reads it (the machine's user, "ann": it names the owner's

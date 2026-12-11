@@ -162,7 +162,7 @@ example is the notes plugin's `test/` folder, one file per source file (the samp
 // plugins/notes/test/server.test.ts: every case gets its own server
 let n: KindServer<typeof Notes>;
 beforeEach(async () => {
-	n = await kindServer({ name: "@vertebral/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
+	n = await kindServer({ name: "@earendil-works/p3-notes", root: ROOT, server: notesServer }, NotesKind, context);
 });
 afterEach(() => n.close());
 

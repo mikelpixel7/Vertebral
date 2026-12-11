@@ -168,7 +168,7 @@ async function measure(which: Variant): Promise<void> {
 		onError: (error) => console.error(error),
 	});
 	const plugins = [
-		{ name: "@vertebral/p3-things", facet: thingsServer },
+		{ name: "@earendil-works/p3-things", facet: thingsServer },
 		RUNTIME,
 		BOARD,
 		{ name: "bench", facet: benchFacet },
@@ -180,7 +180,7 @@ async function measure(which: Variant): Promise<void> {
 	// The things plugin's next object: its index starts with nothing loaded (the seed loaded what the agents hold).
 	const report = await server.reload(
 		plugins.map((plugin) =>
-			plugin.name === "@vertebral/p3-things" ? { ...plugin, facet: { ...plugin.facet } } : plugin,
+			plugin.name === "@earendil-works/p3-things" ? { ...plugin, facet: { ...plugin.facet } } : plugin,
 		),
 		context,
 	);

@@ -31,7 +31,7 @@ nothing; `reload_plugins` does.
 ```
 
 Imports: only `@p2/app/v1` (any facet), `@p2/app/v1/server` (server), `@p2/app/v1/worker` (worker),
-`@p2/app/v1/web` (web), `@vertebral/pi-schema`, `@vertebral/pi-durable` (worker, for
+`@p2/app/v1/web` (web), `@earendil-works/pi-schema`, `@earendil-works/pi-durable` (worker, for
 `defineExtension`), `react` (web), and the plugin's own files by relative path. No other packages, no top-level
 await, no `import.meta`. `pluginFile(path)` from `@vertebral/chord/plugins` gives a facet the absolute path of
 a file of its own plugin.
@@ -39,7 +39,7 @@ a file of its own plugin.
 ## The pieces
 
 - **Contract** (`contract.ts`): `remote(name, { version, params, hostAddress: serverHost, state, methods, events })`:
-  `state` (JSON schemas from `@vertebral/pi-schema`), `methods` (`method(args, result)`) and `events`
+  `state` (JSON schemas from `@earendil-works/pi-schema`), `methods` (`method(args, result)`) and `events`
   (fire-and-forget values for motion: pointers, drags, game inputs; never kept or replayed). One shape for every
   caller: a member only some callers get is marked `grantable(...)` (`grantable(method(...))`), and the server grants
   it per caller (below). Every change of a contract's shape bumps its `version`.

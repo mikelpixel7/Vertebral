@@ -645,7 +645,7 @@ import {
 	str, type TableItem, union, unknown, type Watchable,
 } from "@vertebral/chord";
 import type { JsonValue } from "@vertebral/chord/json";
-import { compile, type Validator } from "@vertebral/pi-schema";
+import { compile, type Validator } from "@earendil-works/pi-schema";
 import { Server } from "./hosts.ts";
 
 /** A declared setting as the registry and the store see it. */
@@ -1121,7 +1121,7 @@ cannot be pinned, and Radius refuses to save it as an org plugin.
 // retrying will not help.
 
 import { PluginError } from "@vertebral/chord";
-import type { ToolExecutionResult } from "@vertebral/pi-durable";
+import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import type { ManagedMark } from "@p3/app/v1/settings";
 
 /** The tool result for `error`, with `managed` (the view's marks) to say who manages the setting it names. */
@@ -1194,7 +1194,7 @@ export const McpToolsView = remote("mcp.tools", {
 
 import { forbidden, PluginError, type Reference } from "@vertebral/chord";
 import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
-import { McpClient, StreamableHttpTransport, type Tool } from "@vertebral/pi-mcp";
+import { McpClient, StreamableHttpTransport, type Tool } from "@earendil-works/pi-mcp";
 import { defineFacet, type P3Principal } from "@p3/app/v1";
 import { RadiusAuth } from "@p3/radius/contract";
 import { SettingKinds, setting } from "@p3/app/v1/settings";
@@ -1286,9 +1286,9 @@ store for a named secret. The Jira token never enters the profile, the settings 
 // A session's MCP tools, and the agent's tool to add a server: both through server views, as the owner's session.
 
 import type { Reference } from "@vertebral/chord";
-import { defineTool, type ToolRegistration } from "@vertebral/pi-durable";
-import { createMcpToolName, toLlmContent } from "@vertebral/pi-mcp";
-import { obj, str } from "@vertebral/pi-schema";
+import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
+import { createMcpToolName, toLlmContent } from "@earendil-works/pi-mcp";
+import { obj, str } from "@earendil-works/pi-schema";
 import { defineFacet, HarnessTools, local, type P3Principal } from "@p3/app/v1";
 import { SettingsView } from "@p3/app/v1/settings";
 import { toolError } from "../harness/refusals.ts";
@@ -1900,7 +1900,7 @@ So, at the owner's suggestion, the agent's tools run **only in sandbox environme
 folders mounted into them, never directly as the Pi's service user and never as Dana's user. This is a profile setting,
 enforced by the environments plugin, which Earendil ships as a Pi plugin that Acme selects in Radius like any other.
 
-**What Gondolin is, as it exists today.** `@vertebral/gondolin` (0.14.0 in this repo's lockfile) is Earendil's
+**What Gondolin is, as it exists today.** `@earendil-works/gondolin` (0.14.0 in this repo's lockfile) is Earendil's
 sandbox: "Local Linux micro-VMs with a fully programmable network stack and filesystem", running on macOS or Linux with
 QEMU or krun (libkrun; prebuilt runners for macOS arm64 and Linux x64), guest images of about 200 MB (Alpine Linux by default),
 Node 22.19 or newer on the host. Its network stack and virtual file system are TypeScript in the host process: a VM sees
@@ -2092,7 +2092,7 @@ blocked tool result the model sees.
 
 ```ts
 // PROPOSED · @earendil/p3-tool-rules, worker.ts. Durable API: defineExtension, hook, ToolTask, beforeTool's { block }.
-import { defineExtension, hook, ToolTask } from "@vertebral/pi-durable";
+import { defineExtension, hook, ToolTask } from "@earendil-works/pi-durable";
 
 /** Blocks every tool whose name matches the effective `toolRules.blocked`, in every session. */
 export function toolRules(blocked: () => readonly string[]) {

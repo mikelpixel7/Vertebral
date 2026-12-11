@@ -13,7 +13,7 @@ const outputPackageJsonPath = join(outputDir, "package.json");
 const outputLockfilePath = join(outputDir, "package-lock.json");
 const internalPackagePrefix = "@vertebral/pi-";
 const internalPackageNames = new Set(["@vertebral/chord", "@vertebral/cli"]);
-const installPackageName = "@vertebral/cli-install";
+const installPackageName = "@earendil-works/cli-install";
 const allowedInstallScriptPackages = new Map([
 	["protobufjs@7.6.6", "postinstall only warns about protobufjs version scheme mismatches"],
 ]);

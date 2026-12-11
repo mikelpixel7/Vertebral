@@ -31,7 +31,7 @@ import {
 	ReadonlyProvider,
 	RealFSProvider,
 	VM,
-} from "@vertebral/gondolin";
+} from "@earendil-works/gondolin";
 
 /** How long a client waits for a starting sandbox: the first start downloads the guest image (about 200 MB). */
 const START_TIMEOUT_MS = 600_000;

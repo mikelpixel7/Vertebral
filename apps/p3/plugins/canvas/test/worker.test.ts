@@ -29,7 +29,7 @@ let n: KindServer<typeof Canvas>;
 let s1: string;
 
 beforeEach(async () => {
-	n = await kindServer({ name: "@vertebral/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
+	n = await kindServer({ name: "@earendil-works/p3-canvas", root: ROOT, server: canvasServer }, CanvasKind, context);
 	s1 = await n.workspace("s1");
 });
 

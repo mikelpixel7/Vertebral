@@ -58,7 +58,7 @@ describe("instructions", () => {
 
 	it("are registered by the prompt plugin, made by people", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(InstructionsKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-prompt", "people"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-prompt", "people"]);
 	});
 
 	it("give the agent Use and the owner nothing; a person put in is let in only with @open, with no flag", async () => {
@@ -177,7 +177,7 @@ describe("a set of skills", () => {
 
 	it("is registered by the prompt plugin, made by people", async () => {
 		const entry = (await n.host.registry(ThingKinds, context)).value.get(SkillsKind.name);
-		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@vertebral/p3-prompt", "people"]);
+		assert.deepEqual([entry?.plugin, entry?.value.makers], ["@earendil-works/p3-prompt", "people"]);
 	});
 
 	it("lists its folder's skills; the agent reads a skill's text and files, never another set's", async () => {
