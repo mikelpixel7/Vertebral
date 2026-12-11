@@ -41,7 +41,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/mikelpixel7/Vertebral.git",
 		"directory": "packages/telemetry"
 	},
 	"engines": {
