@@ -11,8 +11,8 @@ import {
 	type P3Principal,
 	type PluginFacet,
 	until,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
 import { FAUX_PROVIDER } from "../../../test/plugins/faux-login/contract.ts";
 import { within } from "../../../test/until.ts";
 import { SignIn } from "../contract.ts";

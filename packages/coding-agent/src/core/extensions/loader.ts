@@ -7,9 +7,9 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Provider } from "@earendil-works/pi-ai";
-import { mcpNamespace } from "@earendil-works/pi-mcp";
-import type { KeyId } from "@earendil-works/pi-tui";
+import type { Provider } from "@vertebral/pi-ai";
+import { mcpNamespace } from "@vertebral/pi-mcp";
+import type { KeyId } from "@vertebral/pi-tui";
 import type { createJiti } from "jiti";
 import { CONFIG_DIR_NAME, getAgentDir, isBunBinary, isBundledNode } from "../../config.ts";
 import { canonicalizePath, pathsEqual, resolvePath } from "../../utils/paths.ts";
@@ -89,22 +89,29 @@ function getAliases(): Record<string, string> {
 	};
 
 	const piCodingAgentEntry = packageIndex;
-	const piAgentCoreEntry = resolveWorkspaceOrImport("agent/dist/index.js", "@earendil-works/pi-agent-core");
-	const piTuiEntry = resolveWorkspaceOrImport("tui/dist/index.js", "@earendil-works/pi-tui");
+	const piAgentCoreEntry = resolveWorkspaceOrImport("agent/dist/index.js", "@vertebral/pi-agent-core");
+	const piTuiEntry = resolveWorkspaceOrImport("tui/dist/index.js", "@vertebral/pi-tui");
 	// Extensions resolve the pi-ai root to the extension view: the compat
 	// entrypoint (a strict superset of the core entrypoint) plus TypeBox's Type,
 	// Static and TSchema, so extensions using the old global API and pi-ai's
 	// former TypeBox re-exports keep working.
 	const piAiCompatEntry = path.resolve(__dirname, "pi-ai-extension-view.js");
-	const piAiModelsEntry = resolveWorkspaceOrImport("ai/dist/models.js", "@earendil-works/pi-ai/models");
-	const piAiOauthEntry = resolveWorkspaceOrImport("ai/dist/oauth.js", "@earendil-works/pi-ai/oauth");
-	const piAiProvidersEntry = resolveWorkspaceOrImport(
-		"ai/dist/providers/all.js",
-		"@earendil-works/pi-ai/providers/all",
-	);
+	const piAiModelsEntry = resolveWorkspaceOrImport("ai/dist/models.js", "@vertebral/pi-ai/models");
+	const piAiOauthEntry = resolveWorkspaceOrImport("ai/dist/oauth.js", "@vertebral/pi-ai/oauth");
+	const piAiProvidersEntry = resolveWorkspaceOrImport("ai/dist/providers/all.js", "@vertebral/pi-ai/providers/all");
 
 	_aliases = {
 		"@vertebral/cli": piCodingAgentEntry,
+		"@vertebral/pi-coding-agent": piCodingAgentEntry,
+		"@vertebral/pi-agent-core": piAgentCoreEntry,
+		"@vertebral/pi-tui": piTuiEntry,
+		"@vertebral/pi-ai/providers/all": piAiProvidersEntry,
+		"@vertebral/pi-ai/compat": piAiCompatEntry,
+		"@vertebral/pi-ai/models": piAiModelsEntry,
+		"@vertebral/pi-ai/oauth": piAiOauthEntry,
+		"@vertebral/pi-ai": piAiCompatEntry,
+		// Legacy upstream specifiers kept resolving for extensions written against
+		// earendil-works/pi; this workspace owns the @vertebral scope now.
 		"@earendil-works/pi-coding-agent": piCodingAgentEntry,
 		"@earendil-works/pi-agent-core": piAgentCoreEntry,
 		"@earendil-works/pi-tui": piTuiEntry,

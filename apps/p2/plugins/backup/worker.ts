@@ -2,7 +2,7 @@
 // commit (about 200 ms after an urgent one: what the user sent, a finished answer), and once more as the worker stops.
 // Inert while backup is off (the server's `device` is null). The device is the server's: the one it stamps on every
 // slot, which an upload compares with a taken slot's to tell its own lost answer from another machine's upload.
-import type { CommitPublication } from "@earendil-works/pi-durable";
+import type { CommitPublication } from "@vertebral/pi-durable";
 import { defineFacet, INPUT_ENTRY, local, untilAborted } from "@p2/app/v1";
 import { backupTarget, processLogs, sessionDirectory } from "@p2/app/v1/node";
 import { harnessOf, workerOf } from "@p2/app/v1/worker";

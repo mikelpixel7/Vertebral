@@ -21,7 +21,7 @@ session workers           one process per session: host at Session({ id }), its 
   worker facets when they are first needed (the first worker's start or the first apply, whichever comes first; a
   later apply builds what changed), then ships them to the workers: a broken worker facet shows its error there, in
   the first worker's start and the server's log, not at the server's start. A built-in plugin failing fails the start;
-  a plugin of the user's root that fails is reported in the server's log and left out. A plugin imports only `@earendil-works/p3/v1` (and `/v1/server`, `/v1/worker` in those
+  a plugin of the user's root that fails is reported in the server's log and left out. A plugin imports only `@vertebral/p3/v1` (and `/v1/server`, `/v1/worker` in those
   facets), its own files, other plugins' contract files by relative path, and its npm dependencies (inlined).
   Never Chord directly; never `import()` (plugins load whole, at start).
 - **The store:** the server and every worker have one SQLite store, synchronous (a query blocks the event loop).
@@ -47,7 +47,7 @@ session workers           one process per session: host at Session({ id }), its 
   the data directory and its immediate parent only (`files.ts`), no ancestor above it (ERNDL-1059). POSIX only: p3
   refuses to start on Windows, where a named pipe is reachable by every local user (ERNDL-1059). A socket file a
   killed holder left is cleared and taken under a kernel-owned guard (Chord's `processLock`,
-  `@earendil-works/chord/workers/child`), so two starters after a crash cannot both win; the guard is held for
+  `@vertebral/chord/workers/child`), so two starters after a crash cannot both win; the guard is held for
   milliseconds, and a start that waits 10 s for it fails naming it (on Linux any local user can hold that name). A
   release removes the file only while it is still its own (same inode). Socket paths are short (108 bytes on Linux and Android, 103 on macOS):
   the start refuses a data directory too long for its longest socket, `supervisor.sock`.
@@ -71,7 +71,7 @@ session workers           one process per session: host at Session({ id }), its 
   killed worker leaves nothing behind) before it opens the store, so a successor (after a server's crash, or a reload
   of the runner) waits until the previous worker exited.
 
-## The API (`@earendil-works/p3/v1`)
+## The API (`@vertebral/p3/v1`)
 
 | Module | What you get |
 | --- | --- |

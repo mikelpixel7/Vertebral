@@ -5,8 +5,8 @@ import {
 	fauxToolCall,
 	type Model,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
-import { compile, obj, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-ai";
+import { compile, obj, str } from "@vertebral/pi-schema";
 import { expect, it } from "vitest";
 import { createHarness } from "./suite/harness.ts";
 

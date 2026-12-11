@@ -55,7 +55,7 @@ startPage<P>({
   visibility, `online` and network change, replace a silent socket, stop on an outdated protocol (reload the page) or
   when `canRetry` says no); `onConnection` reports `connecting | connected | waiting`.
 - Loads the combined plugins file, evaluates each registered facet with `modules` (the `require` they get answers only
-  host packages and `@earendil-works/chord/plugins`'s browser half if any), loads them with `core` in one
+  host packages and `@vertebral/chord/plugins`'s browser half if any), loads them with `core` in one
   `host.load`, then holds `WebScripts`: on a new set it fetches the changed scripts (`<script src>`, one each), and
   calls `host.reload` with the complete set (P4: in place; a failed plugin keeps its old facet, reported to the app);
   a changed `base` hash reloads the page.

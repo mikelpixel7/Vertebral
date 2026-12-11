@@ -25,7 +25,7 @@ import {
 	type Static,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /**
  * Where a store's backup stands. This is what a session's row stores.

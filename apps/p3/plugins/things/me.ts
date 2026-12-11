@@ -1,7 +1,7 @@
 // Who the caller is (`Me`) and whether a caller is an owner (`OwnerAccess`, what `admitOwner` derives from), both
 // read live from `things.persons`: a person's name and owner flag, a session's agent as itself.
 
-import { callerKey, constant, type FacetHost, forbidden, type P3Principal } from "@earendil-works/p3/v1";
+import { callerKey, constant, type FacetHost, forbidden, type P3Principal } from "@vertebral/p3/v1";
 import { callerOfKey } from "./admission.ts";
 import { ThingsStore } from "./contract.server.ts";
 import { Me, OwnerAccess } from "./contract.ts";

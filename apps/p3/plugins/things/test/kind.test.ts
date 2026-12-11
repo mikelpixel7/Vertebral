@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type defineFacet, memberNames, method, str } from "@earendil-works/p3/v1";
+import { type defineFacet, memberNames, method, str } from "@vertebral/p3/v1";
 import { defineThing, expand } from "../kind.ts";
 import { serveThing } from "../serve.ts";
 

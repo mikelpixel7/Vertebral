@@ -9,7 +9,7 @@ import {
 	type P3Principal,
 	type Provider,
 	type TableItem,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** The providers, by provider id, each with its plugin. */
 export type ProviderMap = ReadonlyMap<string, TableItem<Provider>>;

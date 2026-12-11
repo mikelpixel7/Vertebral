@@ -2,7 +2,7 @@
 // `Sessions.fork` before the chosen message with its text in the new session's editor, `Sessions.clone`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ConversationView, type EntryId, ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import { type ConversationView, type EntryId, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat, type ModelMeta } from "../../plugins/chat/contract.ts";
 import chatTui, { ChatSurface } from "../../plugins/chat/tui.ts";
 import { SESSIONS_OWNER, type Session, Sessions } from "../../plugins/sessions/contract.ts";

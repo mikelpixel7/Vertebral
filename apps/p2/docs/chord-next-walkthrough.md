@@ -730,7 +730,7 @@ self.derive("public", [list], ([l]) => ({ items: l.items.map((n) => ({ text: n.t
 // one note added: 2,001 new objects, all compared by content
 ```
 
-**`mapShared(f)`** (from `@earendil-works/chord/delta`) keeps one result per source element: `f` runs only for new or
+**`mapShared(f)`** (from `@vertebral/chord/delta`) keeps one result per source element: `f` runs only for new or
 changed elements; unchanged ones return their previous result object.
 
 ```ts
@@ -1341,7 +1341,7 @@ that no longer exists, with its native values closed. Instead: a registry entry,
 **The problem.** Every plugin that serves a download would repeat ranges, HEAD requests, download headers, streaming
 and abort on disconnect, and get some of it wrong.
 
-**The idea.** HTTP is an optional Chord component (`@earendil-works/chord/http`) with a registry. It is built
+**The idea.** HTTP is an optional Chord component (`@vertebral/chord/http`) with a registry. It is built
 after the kernel and a first real proof (harness, one tool with an approval pause, a code mode reload); until then the
 playground serves its pages with plain app code. The design below is the target. A route gets a
 plain request summary (method, path params, query, principal, provenance such as local or relayed, selected headers,

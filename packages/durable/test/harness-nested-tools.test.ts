@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { withAbortSignal } from "@earendil-works/chord/context";
-import { applyImmutable } from "@earendil-works/chord/delta";
-import type { JsonValue } from "@earendil-works/chord/json";
+import { withAbortSignal } from "@vertebral/chord/context";
+import { applyImmutable } from "@vertebral/chord/delta";
+import type { JsonValue } from "@vertebral/chord/json";
 import {
 	type AssistantMessage,
 	fauxAssistantMessage,
@@ -11,7 +11,7 @@ import {
 	fauxToolCall,
 	type ToolResultMessage,
 	type Usage,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	AssistantEntry,
 	type ConversationView,
@@ -31,8 +31,8 @@ import {
 	type ToolTaskInput,
 	type ToolTaskResult,
 	UsageDoc,
-} from "@earendil-works/pi-durable";
-import { obj, opt, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { obj, opt, str } from "@vertebral/pi-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
 import { commitWrites } from "../src/testing/commit-writes.ts";

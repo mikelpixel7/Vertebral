@@ -1,6 +1,6 @@
 // The prices plugin's server facet: serves `Price`.
 
-import { constant, defineFacet } from "@earendil-works/chord";
+import { constant, defineFacet } from "@vertebral/chord";
 import { Price } from "./contract.ts";
 
 export default defineFacet((host) => host.serve(Price, () => ({ cents: constant(250) })));

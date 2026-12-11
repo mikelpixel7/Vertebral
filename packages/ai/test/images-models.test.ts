@@ -394,7 +394,11 @@ describe("Models with image models", () => {
 		expect(provider.getModels().every((model) => isModelType(model, "chat"))).toBe(true);
 		expect(provider.getAllModels?.().some((model) => isModelType(model, "image"))).toBe(true);
 		expect(images.every((m) => m.type === "image" && m.api === "openrouter-images")).toBe(true);
-		expect(models.getModelsOfType("image").every((m) => m.provider === "openrouter")).toBe(true);
+		// Every image model in the builtin catalogue comes from one of the two providers that
+		// declare image operations; the 2026-12-02 refresh gave radius its own.
+		expect(models.getModelsOfType("image").every((m) => m.provider === "openrouter" || m.provider === "radius")).toBe(
+			true,
+		);
 
 		// One upstream id can expose separate chat and image operations.
 		const chat = models.getModel("openrouter", "google/gemini-3-pro-image");

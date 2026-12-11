@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/p3/v1";
-import type { WebSocketHandle } from "@earendil-works/p3/v1/server";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/p3/v1";
+import type { WebSocketHandle } from "@vertebral/p3/v1/server";
 import type { TerminalHost } from "../../environments/contract.terminal-host.server.ts";
 import { type Answerer, Answering } from "../answering.ts";
 import { Ghostty } from "../ghostty.ts";

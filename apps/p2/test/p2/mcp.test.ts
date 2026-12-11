@@ -11,7 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Connection } from "@earendil-works/pi-env";
+import { Connection } from "@vertebral/pi-env";
 import { constant, follow, type Location, type P2Principal, type SessionLock } from "@p2/app/v1";
 import { Hosts, Server, type WorkerState } from "@p2/app/v1/server";
 import type { EnvConfig } from "../../plugins/envs/config.ts";

@@ -2,7 +2,7 @@
 // `Traces` (server) by the owner's pages (the Traces view and Settings) and by the agent of a session that is neither
 // shared nor locked (the `telemetry` code-mode tools). Results are bounded: a page of traces, a trace's spans, metric
 // rows.
-import { arr, bool, int, nul, num, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, int, nul, num, obj, oneOf, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, method, record, remote, serverHost } from "@p2/app/v1";
 
 /** The most traces one search returns. */

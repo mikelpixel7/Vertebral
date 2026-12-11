@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import type { SqliteDatabase, SqliteExecutor } from "@earendil-works/chord/sqlite";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import type { SqliteDatabase, SqliteExecutor } from "@vertebral/chord/sqlite";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	type Context,
 	constant,
@@ -27,7 +27,7 @@ import {
 	str,
 	until,
 	withCancel,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { eventually, within } from "../../../test/until.ts";
 import { Gives, OneThing, type ThingHook, ThingHooks, ThingsStore } from "../contract.server.ts";
 import { OPEN, type Source } from "../contract.ts";

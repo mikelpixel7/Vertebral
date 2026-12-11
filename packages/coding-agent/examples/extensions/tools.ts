@@ -9,9 +9,9 @@
  * 2. Use /tools to open the tool selector
  */
 
-import { Container, type SettingItem, SettingsList } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@vertebral/cli";
 import { getSettingsListTheme } from "@vertebral/cli";
+import { Container, type SettingItem, SettingsList } from "@vertebral/pi-tui";
 
 // State persisted to session
 interface ToolsState {

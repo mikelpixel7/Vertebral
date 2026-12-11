@@ -5,16 +5,8 @@
  * Multiple questions: tab bar navigation between questions
  */
 
-import {
-	Editor,
-	type EditorTheme,
-	Key,
-	matchesKey,
-	Text,
-	visibleWidth,
-	wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@vertebral/cli";
+import { Editor, type EditorTheme, Key, matchesKey, Text, visibleWidth, wrapTextWithAnsi } from "@vertebral/pi-tui";
 import { Type } from "typebox";
 
 // Types

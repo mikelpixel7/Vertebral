@@ -4,7 +4,7 @@
 // (`codemode <script>`), a disposable session.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
+import type { ToolResultMessage } from "@vertebral/pi-ai";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";

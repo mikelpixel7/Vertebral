@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAssistantMessageEventStream, fauxAssistantMessage, type Provider } from "@earendil-works/pi-ai";
-import { getModel } from "@earendil-works/pi-ai/compat";
+import { createAssistantMessageEventStream, fauxAssistantMessage, type Provider } from "@vertebral/pi-ai";
+import { getModel } from "@vertebral/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
@@ -12,8 +12,14 @@ import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
+// The fake native provider below exposes exactly this model, and the session under test
+// must ask for the same id or ModelRuntime cannot apply the provider override (an
+// unknown id silently falls back to the built-in catalog base URL). Keep both ends
+// pinned to this one constant.
+const NATIVE_PROVIDER_MODEL = "claude-opus-5-5";
+
 function nativeAnthropicProvider(baseUrl: string): Provider {
-	const model = { ...getModel("anthropic", "claude-opus-5-5")!, baseUrl };
+	const model = { ...getModel("anthropic", NATIVE_PROVIDER_MODEL)!, baseUrl };
 	return {
 		id: "anthropic",
 		name: "Native Anthropic",
@@ -70,7 +76,7 @@ describe("AgentSession dynamic provider registration", () => {
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			model: getModel("anthropic", NATIVE_PROVIDER_MODEL)!,
 			settingsManager,
 			sessionManager,
 			modelRuntime,

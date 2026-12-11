@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { compile } from "@earendil-works/pi-schema";
+import { compile } from "@vertebral/pi-schema";
 import { envRevision, LockedFile, optionalText, stripBom, stripJsonComments } from "@p2/app/v1/node";
 import { ENV_NAME, type EnvConfig, EnvConfigSchema, type EnvsConfig, type GondolinEnvConfig } from "./schema.ts";
 

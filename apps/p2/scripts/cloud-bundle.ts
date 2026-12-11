@@ -10,9 +10,9 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { registeredSource } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { buildBase, pageBootstrap } from "@earendil-works/chord/surfaces";
+import { registeredSource } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { buildBase, pageBootstrap } from "@vertebral/chord/surfaces";
 import { createP2Plugins } from "../src/hosts/plugins.ts";
 import { WEB_ENTRY, WEB_RESOLUTION } from "../src/hosts/web/base.ts";
 

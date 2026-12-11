@@ -5,8 +5,8 @@
 // and its spans' details, and Settings shows it too. Fake provider, disposable data.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
-import type { ConversationView } from "@earendil-works/pi-durable";
+import type { ToolResultMessage } from "@vertebral/pi-ai";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, isChordError } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, SessionLock, Sessions, type SessionsOwner } from "../../plugins/sessions/contract.ts";

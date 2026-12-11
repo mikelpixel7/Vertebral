@@ -13,8 +13,8 @@ import {
 	forbidden,
 	type P3Principal,
 	withCancel,
-} from "@earendil-works/p3/v1";
-import type { FileError } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import type { FileError } from "@vertebral/p3/v1/server";
 import { type MachineHostResolver, MachineHosts, type Pty } from "./contract.server.ts";
 import {
 	TERMINAL_BACKLOG,

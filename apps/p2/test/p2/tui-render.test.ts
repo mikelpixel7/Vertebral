@@ -2,14 +2,14 @@
 // provenance) of p2-tui-port.md, on a bare host; the sandboxed run is in the last test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@vertebral/pi-ai";
 import {
 	type ConversationView,
 	type EntryId,
 	type EntryRecord,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
-import { stripTerminalSequences, Text, TuiAltScreen, visibleWidth } from "@earendil-works/pi-tui";
+} from "@vertebral/pi-durable";
+import { stripTerminalSequences, Text, TuiAltScreen, visibleWidth } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { VirtualTerminal } from "../../../../packages/tui/test/virtual-terminal.ts";
 import { CHAT_PARTICIPANT, Chat, type EntriesPage } from "../../plugins/chat/contract.ts";

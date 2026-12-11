@@ -2,7 +2,7 @@
 // it, pointers and the shapes being drawn, as events. Each holder's object (`server.ts`) sends its caller's motion
 // here and hands out `motion`; nothing is stored, and a lost event is replaced by the next.
 
-import { event, type FacetHost, local, method, type P3Principal, str } from "@earendil-works/p3/v1";
+import { event, type FacetHost, local, method, type P3Principal, str } from "@vertebral/p3/v1";
 import { Motion } from "./kind.ts";
 
 /**

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type Reference } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type Reference } from "@vertebral/p3/v1";
 import { refused } from "../../things/test/kind-server.ts";
 import { type Instructions, InstructionsKind } from "../instructions-kind.ts";
 import { PromptStore } from "../store.ts";

@@ -1,8 +1,8 @@
 // What the things plugin's page parts share: every registered kind by name, how a "from" reads, what a party opens,
 // how a party is named, what a denial or a gone target says, and whether the window is wide.
 
-import type { RefState } from "@earendil-works/p3/v1";
-import { type Target, useHold, useLive, useMessages, useWatch } from "@earendil-works/p3/v1/web";
+import type { RefState } from "@vertebral/p3/v1";
+import { type Target, useHold, useLive, useMessages, useWatch } from "@vertebral/p3/v1/web";
 import { useMemo, useSyncExternalStore } from "react";
 import type { Party } from "./contract.ts";
 import { messageOf, useMessageText } from "./contract.web.tsx";

@@ -1,7 +1,7 @@
-import type { Contract, ParamsOf, Reference as Ref } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { TuiScope as ChordTuiScope, type OptimisticAdd } from "@earendil-works/chord/tui";
-import type { NativeWatchable, Watchable } from "@earendil-works/chord/watch";
+import type { Contract, ParamsOf, Reference as Ref } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { TuiScope as ChordTuiScope, type OptimisticAdd } from "@vertebral/chord/tui";
+import type { NativeWatchable, Watchable } from "@vertebral/chord/watch";
 import {
 	type Component,
 	type Focusable,
@@ -12,7 +12,7 @@ import {
 	Text,
 	type TUI,
 	VStack,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { BuiltInFooter, BuiltInHeader, type Notice, StatusLines } from "../tui/components/chrome.ts";
 import { type PanelContent, PanelFrame } from "../tui/components/panel.ts";
 import type { TranscriptAnchor } from "../tui/components/transcript.ts";
@@ -62,7 +62,7 @@ export function tuiFacet(
 	});
 }
 
-export type { OptimisticAdd } from "@earendil-works/chord/tui";
+export type { OptimisticAdd } from "@vertebral/chord/tui";
 
 /** What `TuiScope.watch`'s bind follows: a member of the live reference (a state member, a derive). */
 export type TuiFollow = <T>(source: Watchable<T> | NativeWatchable<T>, fn: (value: T) => void) => void;

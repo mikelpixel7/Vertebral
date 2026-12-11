@@ -20,7 +20,7 @@ import {
 	str,
 	unknown,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type ConversationId,
 	type ConversationView,
@@ -28,7 +28,7 @@ import {
 	type OpenHarness,
 	ROOT_CONVERSATION_ID,
 	SessionHarness,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { TRANSCRIPT_GRANTS, Transcript } from "./contract.ts";
 
 /** One conversation's view, followed once for every reader of it; `conversation` is its Durable id. */

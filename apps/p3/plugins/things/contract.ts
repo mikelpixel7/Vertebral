@@ -26,7 +26,7 @@ import {
 	str,
 	union,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** The prefix of the reserved tick names (item 113): a kind's own tick names cannot start with it. */
 export const RESERVED = "@";

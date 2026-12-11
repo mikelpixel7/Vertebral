@@ -6,7 +6,7 @@
 // Run from apps/p3 with Node 26:
 //   node --conditions=source --disable-warning=ExperimentalWarning bench/lists.ts
 
-import { BACKGROUND_CONTEXT as context, type P3Principal } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal } from "@vertebral/p3/v1";
 import { ThingsStore } from "../plugins/things/contract.server.ts";
 import { Board } from "../plugins/things/test/kinds.ts";
 import { world } from "../plugins/things/test/world.ts";

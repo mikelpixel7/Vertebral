@@ -189,8 +189,8 @@ passes its own instance in, so contracts and helpers are the same objects everyw
 
 // Everything of Chord's root; the names this module defines itself (`defineFacet`, `Server`, `Session`) win over a
 // same-named export of Chord's.
-export * from "@earendil-works/chord";
-export { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+export * from "@vertebral/chord";
+export { BACKGROUND_CONTEXT, type Context } from "@vertebral/chord/context";
 export { contribute } from "../../kit/contribute.ts";
 export { forward } from "../../kit/forward.ts";
 export type { P3Principal } from "../../principals.ts";
@@ -215,7 +215,7 @@ sessions plugin. The reason is in its comment; chapter VII uses it.
 // server (`AppInfo`), the registry of HTTP routes (`Http`), and the contracts base code reads and a plugin serves
 // (`SessionRoute`).
 
-export { Http } from "@earendil-works/chord/http";
+export { Http } from "@vertebral/chord/http";
 export { AppInfo } from "../../kit/info.ts";
 
 /**

@@ -4,11 +4,11 @@
 // two host kinds: projects become a third directory of the same shape.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { openStore, type Store, sqliteBackend } from "@earendil-works/chord";
-import { privateDirectory, privateStore } from "@earendil-works/chord/app/files";
-import type { Context } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { createSqliteTelemetry, type SqliteTelemetry } from "@earendil-works/chord/telemetry-sqlite";
+import { openStore, type Store, sqliteBackend } from "@vertebral/chord";
+import { privateDirectory, privateStore } from "@vertebral/chord/app/files";
+import type { Context } from "@vertebral/chord/context";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
+import { createSqliteTelemetry, type SqliteTelemetry } from "@vertebral/chord/telemetry-sqlite";
 
 /** A session id as a directory name: the catalog's UUIDs (anything else would name another directory). */
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;

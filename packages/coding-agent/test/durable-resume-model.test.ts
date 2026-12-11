@@ -1,9 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
-import { AssistantEntry } from "@earendil-works/pi-durable";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { fauxAssistantMessage, fauxProvider } from "@vertebral/pi-ai";
+import { AssistantEntry } from "@vertebral/pi-durable";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { openDurableHost } from "../src/core/durable/host.ts";

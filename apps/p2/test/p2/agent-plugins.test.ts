@@ -8,9 +8,9 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
-import type { ConversationView } from "@earendil-works/pi-durable";
-import { arr, int, obj, str } from "@earendil-works/pi-schema";
+import type { ToolResultMessage } from "@vertebral/pi-ai";
+import type { ConversationView } from "@vertebral/pi-durable";
+import { arr, int, obj, str } from "@vertebral/pi-schema";
 import { BACKGROUND_CONTEXT, method, param, remote, serverHost } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
@@ -45,7 +45,7 @@ const Notes = remote("notes.file", {
 
 const NOTES: Record<string, string> = {
 	"package.json": '{ "name": "notes", "private": true, "type": "module" }\n',
-	"contract.ts": `import { obj, str } from "@earendil-works/pi-schema";
+	"contract.ts": `import { obj, str } from "@vertebral/pi-schema";
 import { method, remote, serverHost } from "@p2/app/v1";
 export const Notes = remote("notes.file", {
 	version: 1,
@@ -55,7 +55,7 @@ export const Notes = remote("notes.file", {
 });
 `,
 	"server.ts": `import { readFileSync } from "node:fs";
-import { pluginFile } from "@earendil-works/chord/plugins";
+import { pluginFile } from "@vertebral/chord/plugins";
 import { defineFacet } from "@p2/app/v1";
 import { Notes } from "./contract.ts";
 export default defineFacet((host) => {
@@ -64,7 +64,7 @@ export default defineFacet((host) => {
 	}));
 });
 `,
-	"worker.ts": `import { pluginFile } from "@earendil-works/chord/plugins";
+	"worker.ts": `import { pluginFile } from "@vertebral/chord/plugins";
 import { contribute, defineFacet } from "@p2/app/v1";
 import { PluginSkills } from "@p2/app/v1/worker";
 export default defineFacet((host) => {

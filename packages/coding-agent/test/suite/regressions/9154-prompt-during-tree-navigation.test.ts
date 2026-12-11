@@ -1,4 +1,4 @@
-import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage } from "@vertebral/pi-ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHarness, getMessageText, getUserTexts, type Harness, seedTwoTurns } from "../harness.ts";
 

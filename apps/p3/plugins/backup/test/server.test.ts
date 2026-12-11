@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -30,13 +30,13 @@ import {
 	Session,
 	sqliteBackend,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type ServerRuntime,
 	ServerRuntime as ServerRuntimeRegistry,
 	WorkerRunners,
-} from "@earendil-works/p3/v1/server";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import environmentsServer from "../../environments/server.ts";
 import { SessionKind } from "../../sessions/kind.ts";
 import sessionsServer from "../../sessions/server.ts";

@@ -5,7 +5,7 @@
  * no subsequent writes to the same conversation allowed to race the reference reads.
  */
 
-import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT, type Context } from "@vertebral/chord/context";
 import {
 	AgentDoc,
 	type CommitPublication,
@@ -19,7 +19,7 @@ import {
 	type Observer,
 	ProviderDoc,
 	UsageDoc,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import { expect } from "vitest";
 
 const MOUNTED_DOCS = [AgentDoc, LiveDoc, InboxDoc, ProviderDoc, UsageDoc] as const;

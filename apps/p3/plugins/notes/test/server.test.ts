@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal, type Reference, until } from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks } from "../../things/contract.server.ts";
 import { OPEN } from "../../things/contract.ts";

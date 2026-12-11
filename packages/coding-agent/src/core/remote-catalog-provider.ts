@@ -22,7 +22,7 @@ import {
 	type SamplingParams,
 	type SamplingParamsByThinkingLevel,
 	type ThinkingLevelMap,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import { VERSION } from "../config.ts";
 import { fetchWithRetry } from "../utils/management-http.ts";
 import { getPiUserAgent } from "../utils/pi-user-agent.ts";

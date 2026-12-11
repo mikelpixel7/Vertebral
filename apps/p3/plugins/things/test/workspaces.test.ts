@@ -20,7 +20,7 @@ import {
 	type Reference,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { Gives, ThingsStore } from "../contract.server.ts";
 import { MAKE_ANY, makeTick, type Party, type Source } from "../contract.ts";

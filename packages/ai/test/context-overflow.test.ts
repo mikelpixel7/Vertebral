@@ -19,6 +19,7 @@ import type { AssistantMessage, Context, Model, Usage } from "../src/types.ts";
 import { isContextOverflow } from "../src/utils/overflow.ts";
 import { hasAzureOpenAICredentials } from "./azure-utils.ts";
 import { hasBedrockCredentials } from "./bedrock-utils.ts";
+import { TEST_OPENROUTER_GEMINI_FLASH_MODEL } from "./model-fixtures.ts";
 import { resolveApiKey } from "./oauth.ts";
 
 // Resolve OAuth tokens at module level (async, runs before tests)
@@ -585,8 +586,8 @@ describe("Context overflow error handling", () => {
 		}, 120000);
 
 		// Google backend
-		it("google/gemini-2.5-flash via OpenRouter - should detect overflow via isContextOverflow", async () => {
-			const model = getModel("openrouter", "google/gemini-2.5-flash");
+		it(`${TEST_OPENROUTER_GEMINI_FLASH_MODEL} via OpenRouter - should detect overflow via isContextOverflow`, async () => {
+			const model = getModel("openrouter", TEST_OPENROUTER_GEMINI_FLASH_MODEL);
 			const result = await testContextOverflow(model, process.env.OPENROUTER_API_KEY!);
 			logResult(result);
 

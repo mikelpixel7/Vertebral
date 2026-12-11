@@ -14,9 +14,9 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/p3/v1";
-import { type PluginScript, processLock, ServerRuntime, WorkerRunners } from "@earendil-works/p3/v1/server";
-import { type TestServer, testServer } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, until } from "@vertebral/p3/v1";
+import { type PluginScript, processLock, ServerRuntime, WorkerRunners } from "@vertebral/p3/v1/server";
+import { type TestServer, testServer } from "@vertebral/p3/v1/testing";
 import { Probe } from "../../../test/plugins/probe/contract.ts";
 import {
 	alive,

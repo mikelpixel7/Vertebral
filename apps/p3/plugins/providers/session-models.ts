@@ -24,8 +24,8 @@ import {
 	type Reference,
 	type Watchable,
 	type Writable,
-} from "@earendil-works/p3/v1";
-import { ServerRuntime } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { ServerRuntime } from "@vertebral/p3/v1/server";
 import { SESSION_KIND } from "../sessions/contract.ts";
 import { Gives } from "../things/contract.server.ts";
 import { type AccountModels, LoginAccount, SessionModelSet } from "./contract.server.ts";

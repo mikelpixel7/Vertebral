@@ -6,8 +6,8 @@
  * as expandable custom entries.
  */
 
-import { Box, Text } from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@vertebral/cli";
+import { Box, Text } from "@vertebral/pi-tui";
 
 const ENTRY_TYPE = "debug-provider-events";
 const STATUS_KEY = "debug-provider";

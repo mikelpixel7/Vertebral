@@ -1,10 +1,10 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai";
-import type { Conversation } from "@earendil-works/pi-durable";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { BACKGROUND_CONTEXT as ctx } from "@vertebral/chord/context";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@vertebral/pi-ai";
+import type { Conversation } from "@vertebral/pi-durable";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";

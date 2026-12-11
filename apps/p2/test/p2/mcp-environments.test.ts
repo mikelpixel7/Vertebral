@@ -4,7 +4,7 @@
 // start and fails to spawn.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Connection } from "@earendil-works/pi-env";
+import { Connection } from "@vertebral/pi-env";
 import { type EnvConfig, envRevision } from "../../plugins/envs/config.ts";
 import { EnvConnections } from "../../plugins/mcp/environments.ts";
 

@@ -20,7 +20,7 @@ colophon: p3 slice 26 walkthrough · first edition · 2026-11-17 · apps/p3, pac
 
 # Every File {.preface .nodrop}
 
-Slice 26 packages p3 as it would ship to npm: one package, `@earendil-works/p3`, with a command `p3`, the server's
+Slice 26 packages p3 as it would ship to npm: one package, `@vertebral/p3`, with a command `p3`, the server's
 base code bundled (no TypeScript at run time), the built-in plugins as source, and the API with its types for
 third-party plugins. The command runs a Pi in the background under a supervisor, says whether it runs, stops it, and
 keeps several Pis apart. A local command builds the package, packs it, installs it outside the repository and runs the
@@ -65,17 +65,17 @@ starting one foreground server is this slice's.
 | `scripts/build-release.ts` | 212 | created: `npm run build`: one bundle per process, the launcher, the guards, `tsc` for the API |
 | `scripts/release-local.ts` | 137 | created: `npm run release:p3:local`: build, pack four packages, install outside the repository, test |
 | `tsconfig.build.json` | 13 | created: compiles the API modules with declarations and declaration maps |
-| `package.json` | 59 | changed: renamed `@earendil-works/p3`; `bin`, `exports`, `files`, the five dependencies, two dev ones, the scripts |
+| `package.json` | 59 | changed: renamed `@vertebral/p3`; `bin`, `exports`, `files`, the five dependencies, two dev ones, the scripts |
 | `tsconfig.json` | 12 | changed: `declaration: false` gone, `scripts/` included |
 | `biome.json` | 24 | changed: `scripts/` linted |
 | `README.md` | 44 | changed: the command, the package, how to build a release |
-| `src/app.ts` | 36 | changed: the API's name and module map, `@earendil-works/p3/v1` |
+| `src/app.ts` | 36 | changed: the API's name and module map, `@vertebral/p3/v1` |
 | `plugins/sessions/package.json` | 5 | changed: the plugin is `@earendil-works/p3-sessions` |
 | `server.ts`, `worker.ts` | 37, 9 | changed: `startP3` takes `onStop` and the Pi's port; the start script moved to `bin.ts` |
 | root `package.json` | +1 | the script `release:p3:local` |
 | `package-lock.json` | +21 −4 | the workspace's entry renamed, with esbuild, `ws`, its `bin`, pi-ai and Durable as dev dependencies |
 
-Every import of `@p3/app` (base code, the plugin, tests, bench) became `@earendil-works/p3`. Those changes are one line
+Every import of `@p3/app` (base code, the plugin, tests, bench) became `@vertebral/p3`. Those changes are one line
 each and are not listed.
 
 ## Tests and the bench
@@ -109,7 +109,7 @@ The other Chord changes in the tree (`memberNames`, `links.opened(…, close)`) 
 ## Ten things to know
 
 :::findings
-1. **One package, `@earendil-works/p3`.** Its `package.json` in the workspace is the one that ships: `bin`, `exports`
+1. **One package, `@vertebral/p3`.** Its `package.json` in the workspace is the one that ships: `bin`, `exports`
    with `source`, `types` and `import`, `files`, exact dependencies.
 2. **Three bundles, one per process.** `main.js` (the command and the server), `worker.js`, `supervisor.js`; Chord,
    the kit and `ws` inlined; only esbuild left to `node_modules`. A worker holds none of the server's code.
@@ -150,7 +150,7 @@ checkout resolves `source`; an install resolves `types` and `import`.
 
 ```json
 {
-	"name": "@earendil-works/p3",
+	"name": "@vertebral/p3",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -169,7 +169,7 @@ checkout resolves `source`; an install resolves `types` and `import`.
 	},
 	"engines": { "node": ">=24.4.0" },
 	"dependencies": {
-		"@earendil-works/chord": "1.5.2", "@earendil-works/pi-schema": "1.5.2", "@earendil-works/pi-telemetry": "1.5.2",
+		"@vertebral/chord": "1.5.2", "@earendil-works/pi-schema": "1.5.2", "@earendil-works/pi-telemetry": "1.5.2",
 		"esbuild": "0.28.2", "ws": "8.21.0"
 	},
 	"devDependencies": { "@earendil-works/pi-ai": "1.5.2", "@earendil-works/pi-durable": "1.5.2" }
@@ -182,12 +182,12 @@ Why each dependency is there, although the server's bundle inlines most of it:
 | --- | --- | --- |
 | esbuild | yes | Chord's plugins component bundles every plugin facet at start, and the worker base after the listen |
 | Chord, pi-schema, pi-telemetry | no (inlined) | the declarations a third-party plugin's `tsc` reads, and the compiled API for code outside the server |
-| `ws` | no (inlined) | the compiled `@earendil-works/p3/v1/server` re-exports Chord's `Http`, whose module loads `ws` (review round 2, owner: pinned to Chord's 8.21.0) |
+| `ws` | no (inlined) | the compiled `@vertebral/p3/v1/server` re-exports Chord's `Http`, whose module loads `ws` (review round 2, owner: pinned to Chord's 8.21.0) |
 | pi-ai, Durable (dev) | no | the memory test's real harness |
 
 ## The install
 
-What `npm run release:p3:local -- --out /tmp/p3-release` leaves in `install/node_modules/@earendil-works/p3/`, this
+What `npm run release:p3:local -- --out /tmp/p3-release` leaves in `install/node_modules/@vertebral/p3/`, this
 tree's build:
 
 ```text
@@ -446,8 +446,8 @@ It compiles against the workspace's sources, yet the declarations name Chord thr
 resolves it. Part of `dist/api/v1/index.d.ts`:
 
 ```ts
-export * from "@earendil-works/chord";
-export { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+export * from "@vertebral/chord";
+export { BACKGROUND_CONTEXT, type Context } from "@vertebral/chord/context";
 export { contribute } from "../../kit/contribute.ts";
 export { forward } from "../../kit/forward.ts";
 ```
@@ -579,7 +579,7 @@ export function version(): string {
 | | Checkout | Release |
 | --- | --- | --- |
 | this module | `apps/p3/src/install.ts` | `…/p3/dist/main.js` |
-| `ROOT` | `apps/p3` | `node_modules/@earendil-works/p3` |
+| `ROOT` | `apps/p3` | `node_modules/@vertebral/p3` |
 | the worker | `node --conditions=source … worker.ts` | `node … dist/worker.js` |
 | the command a supervisor runs | `node --conditions=source … bin.ts` | `node dist/p3.js` |
 | `version()` | `apps/p3/package.json` | the installed `package.json` |
@@ -1814,7 +1814,7 @@ p3's `tsconfig.json` used to set `declaration: false`. With declarations on, six
 
 ```text
 plugins/sessions/contract.ts(61,14): error TS2883: The inferred type of 'Sessions' cannot be named without a
-reference to 'Method' from '../../../../node_modules/@earendil-works/chord/src/contracts/schema.ts'.
+reference to 'Method' from '../../../../node_modules/@vertebral/chord/src/contracts/schema.ts'.
 ```
 
 A contract's type is inferred and holds the types `method(...)` and `oneOf(...)` return. Chord declared them and did
@@ -1850,7 +1850,7 @@ and type-checks it with `strict`, `NodeNext`, `declaration` on and `types: []`:
 
 ```ts
 // contract.ts
-import { method, obj, oneOf, remote, Server, str } from "@earendil-works/p3/v1";
+import { method, obj, oneOf, remote, Server, str } from "@vertebral/p3/v1";
 
 /** A greeting the server has for its owner, plain or loud. */
 export const Hello = remote("hello.greeting", {
@@ -1863,7 +1863,7 @@ export const Hello = remote("hello.greeting", {
 
 ```ts
 // server.ts
-import { constant, defineFacet, forbidden } from "@earendil-works/p3/v1";
+import { constant, defineFacet, forbidden } from "@vertebral/p3/v1";
 import { Hello } from "./contract.ts";
 
 export default defineFacet((host) => {
@@ -2277,7 +2277,7 @@ paths because Chord bundles the entry again even when it already is a bundle; a 
 
 ## Decided by the owner during the slice
 
-- The package name, `@earendil-works/p3`, private until publishing; the built-in plugin `@earendil-works/p3-sessions`.
+- The package name, `@vertebral/p3`, private until publishing; the built-in plugin `@earendil-works/p3-sessions`.
 - The workspace's `package.json` is the shipped one; the lockfile change is allowed (shown before the commit).
 - Chord exports the types a contract's declaration needs (decision F).
 - `ws` a dependency, pinned to Chord's 8.21.0.

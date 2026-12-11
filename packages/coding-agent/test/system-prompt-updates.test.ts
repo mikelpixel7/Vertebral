@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@vertebral/pi-agent-core";
 import {
 	fauxAssistantMessage,
 	fauxToolCall,
@@ -9,8 +9,8 @@ import {
 	getCurrentSystemPrompt,
 	getSystemMessageText,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
-import { getModel } from "@earendil-works/pi-ai/compat";
+} from "@vertebral/pi-ai";
+import { getModel } from "@vertebral/pi-ai/compat";
 import { Type } from "typebox";
 import { describe, expect, test } from "vitest";
 import { createAgentSession } from "../src/core/sdk.ts";
@@ -22,6 +22,7 @@ import {
 	diffSystemPromptSections,
 } from "../src/core/system-prompt.ts";
 import type { ExtensionFactory } from "../src/index.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 import { createHarness } from "./suite/harness.ts";
 
 describe("system prompt updates", () => {
@@ -88,7 +89,7 @@ describe("system prompt updates", () => {
 			const created = await createAgentSession({
 				cwd: tempDir,
 				agentDir: join(tempDir, "agent"),
-				model: getModel("anthropic", "claude-sonnet-4-5")!,
+				model: getModel("anthropic", TEST_ANTHROPIC_MODEL)!,
 				settingsManager: SettingsManager.inMemory(),
 				sessionManager,
 				noTools: "all",

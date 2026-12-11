@@ -20,8 +20,8 @@ import {
 	type P3Principal,
 	str,
 	until,
-} from "@earendil-works/p3/v1";
-import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@vertebral/p3/v1/server";
 import { within } from "../../../test/until.ts";
 import { OneThing } from "../../things/contract.server.ts";
 import type { HarnessContribution, HarnessExtension, HarnessLocation } from "../../things/contract.worker.ts";

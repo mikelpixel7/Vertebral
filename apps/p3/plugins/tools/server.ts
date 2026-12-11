@@ -2,7 +2,7 @@
 // implement; who may is the things plugin's), and the one thing of the kind in Pi, which the things plugin makes at
 // start (`one`).
 
-import { defineFacet } from "@earendil-works/p3/v1";
+import { defineFacet } from "@vertebral/p3/v1";
 import { serveThing } from "../things/serve.ts";
 import { CodingToolsKind } from "./kind.ts";
 

@@ -2,7 +2,7 @@
 // result lists the nested tool calls (`context.calls`: live `pi.live.nestedTools` slots while running, with depth and
 // running output, then the settled `details.calls`, as nested.ts reads them), followed by the script output without
 // Durable's "Script completed|failed / Wall time / Output:" header (durable/src/codemode/output.ts).
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text } from "@vertebral/pi-tui";
 import {
 	getTextOutput,
 	lineText,

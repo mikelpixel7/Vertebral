@@ -4,7 +4,7 @@
 // the stop. One object per session's conversation on the worker follows Durable once, however many people watch.
 // `/v1` re-exports it.
 
-import { arr, bool, grantable, int, method, obj, opt, remote, Session, str, unknown } from "@earendil-works/p3/v1";
+import { arr, bool, grantable, int, method, obj, opt, remote, Session, str, unknown } from "@vertebral/p3/v1";
 
 /** A page of entries before (or between) what a view holds: Durable's entries, newest last, and whether more lie before. */
 export const EntriesPage = obj({ items: arr(unknown()), more: bool() });

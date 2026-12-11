@@ -7,8 +7,8 @@
 // node --expose-gc --conditions=source --disable-warning=ExperimentalWarning bench/machine-kinds.ts
 
 import { fileURLToPath } from "node:url";
-import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal } from "@earendil-works/p3/v1";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+import { type Ctx, BACKGROUND_CONTEXT as context, type P3Principal } from "@vertebral/p3/v1";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";
 import { Machine } from "../plugins/environments/kind.ts";
 import environmentsServer from "../plugins/environments/server.ts";

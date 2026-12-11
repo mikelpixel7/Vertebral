@@ -33,7 +33,7 @@ things](https://linear.app/earendil/issue/ERNDL-1148); decisions are cited by nu
 
 - **Imports of the things layer.** On main the built-in kinds import the things plugin's files by path
   (`../things/kind.ts`, `../things/serve.ts`, `../things/contract.worker.ts`, `../things/contract.web.tsx`), as notes
-  does. The API already exports most of it (`defineThing` from `@earendil-works/p3/v1`, `serveThing` and the things
+  does. The API already exports most of it (`defineThing` from `@vertebral/p3/v1`, `serveThing` and the things
   store's contracts from `/v1/server`, the web registries and hooks from `/v1/web`), not yet the worker's
   (`thingHarnessPart`, `ThingHarnessParts`): a plugin of another root cannot write a harness part today. Decision 139:
   every built-in facet will import through the API, as a third party does, and the "never through `/v1/web`" comments

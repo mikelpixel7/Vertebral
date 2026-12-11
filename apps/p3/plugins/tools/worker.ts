@@ -4,8 +4,8 @@
 // machine the agent works on, not on the thing. A tick withheld while a call runs: that call finishes; the next step
 // has the tools anew without it.
 
-import { defineFacet } from "@earendil-works/p3/v1";
-import { createCodingTools } from "@earendil-works/p3/v1/worker";
+import { defineFacet } from "@vertebral/p3/v1";
+import { createCodingTools } from "@vertebral/p3/v1/worker";
 import { type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { type CodingTools, CodingToolsKind } from "./kind.ts";
 

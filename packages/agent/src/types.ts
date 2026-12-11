@@ -13,8 +13,8 @@ import type {
 	ToolResultMessage,
 	TranscriptContext,
 	Usage,
-} from "@earendil-works/pi-ai";
-import type { Static } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-ai";
+import type { Static } from "@vertebral/pi-schema";
 
 /**
  * Stream function used by the agent loop. `Models.streamSimple` satisfies

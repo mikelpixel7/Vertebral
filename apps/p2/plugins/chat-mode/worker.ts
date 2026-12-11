@@ -10,8 +10,8 @@ import {
 	type EntryRecord,
 	InboxDoc,
 	type InboxState,
-} from "@earendil-works/pi-durable";
-import { num, obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { num, obj } from "@vertebral/pi-schema";
 import {
 	type Context,
 	type Ctx,

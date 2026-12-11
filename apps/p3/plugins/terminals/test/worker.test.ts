@@ -19,8 +19,8 @@ import {
 	type P3Principal,
 	type PluginFacet,
 	until,
-} from "@earendil-works/p3/v1";
-import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { type ServerRuntime, ServerRuntime as ServerRuntimeRegistry } from "@vertebral/p3/v1/server";
 import { within } from "../../../test/until.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
 import environmentsServer from "../../environments/server.ts";

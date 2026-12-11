@@ -7,7 +7,7 @@
 // opens terminals, types in them (and sizes them, on the socket), reads their kept output and closes them. By default
 // only the agents get Use; people get a tick through Who may.
 
-import { arr, bool, int, lit, method, obj, opt, type Static, str, union } from "@earendil-works/p3/v1";
+import { arr, bool, int, lit, method, obj, opt, type Static, str, union } from "@vertebral/p3/v1";
 import { TerminalRow } from "../environments/contract.ts";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";

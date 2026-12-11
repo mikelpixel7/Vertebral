@@ -2,10 +2,10 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/10-extension-state.ts
 
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { obj, str } from "@earendil-works/pi-schema";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { createModels } from "@vertebral/pi-ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@vertebral/pi-ai/providers/faux";
+import { obj, str } from "@vertebral/pi-schema";
 import {
 	createRegistry,
 	defineDoc,

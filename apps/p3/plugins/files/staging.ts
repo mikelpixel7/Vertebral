@@ -25,7 +25,7 @@ import {
 	type Reference,
 	reportError,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { MachineHost, StagedFile } from "../environments/contract.server.ts";
 import { must } from "./places.ts";
 

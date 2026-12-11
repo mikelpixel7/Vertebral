@@ -3,7 +3,7 @@
 // (a page's strict: every field bounded, ids printable ASCII, no control characters; a worker's, the server's own
 // child, generous), and the two remote objects on the server that take them, `PageTelemetry` and `WorkerTelemetry`.
 
-import type { AttributeValue, StoredMetric, StoredSpan } from "@earendil-works/pi-telemetry";
+import type { AttributeValue, StoredMetric, StoredSpan } from "@vertebral/pi-telemetry";
 import {
 	arr,
 	grantable,

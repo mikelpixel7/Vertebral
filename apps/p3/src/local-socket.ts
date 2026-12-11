@@ -23,8 +23,8 @@ import { lstatSync, unlinkSync } from "node:fs";
 import { lstat, rename } from "node:fs/promises";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { dirname, join } from "node:path";
-import { type Context, withAbortSignal } from "@earendil-works/chord/context";
-import { processLock } from "@earendil-works/chord/workers/child";
+import { type Context, withAbortSignal } from "@vertebral/chord/context";
+import { processLock } from "@vertebral/chord/workers/child";
 
 /** A held socket: `release` closes it and removes its file (the process's exit does too). */
 export type HeldSocket = { release(): Promise<void> };

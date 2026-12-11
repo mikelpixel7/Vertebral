@@ -1,5 +1,5 @@
 // Translate committed presentation changes to the modes' AgentSessionEvent contract.
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@vertebral/pi-agent-core";
 import {
 	type AssistantMessage,
 	type AssistantMessageEvent,
@@ -7,7 +7,7 @@ import {
 	retryDelayMs,
 	type ToolCall,
 	type ToolResultMessage,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	type ContextEdit,
 	type ConversationView,
@@ -20,7 +20,7 @@ import {
 	type RunFailure,
 	SystemEntry,
 	type TaskId,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session.ts";
 import type {
 	BashExecutionMessage,

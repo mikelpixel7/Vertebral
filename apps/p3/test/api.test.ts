@@ -4,8 +4,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
-import { createHost } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
+import { createHost } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
 import {
 	ChordError,
 	constant,
@@ -20,7 +20,7 @@ import {
 	type Writable,
 	withAbortSignal,
 	withCancel,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** A registry of greetings, composed into one list. */
 const Greetings = defineRegistry<string, readonly string[]>("test.greetings", { version: 1 });

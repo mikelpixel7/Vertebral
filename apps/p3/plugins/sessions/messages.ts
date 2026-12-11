@@ -1,7 +1,7 @@
 // The sessions plugin's texts people see (decision 65): its ticks' labels, and what its refusals and denials say.
 // Every facet that renders imports it; the server and the worker build them as data (`messages.message("…")`).
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The sessions plugin's messages, by key. */
 export const messages = defineMessages("sessions", {

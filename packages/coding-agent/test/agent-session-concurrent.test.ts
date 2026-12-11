@@ -6,14 +6,14 @@ import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage } from "@vertebral/pi-ai";
 import {
 	type AssistantMessage,
 	createAssistantMessageEventStream,
 	type ImageContent,
 	type TextContent,
-} from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+} from "@vertebral/pi-ai/compat";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";

@@ -1,5 +1,5 @@
 import { getEventListeners } from "node:events";
-import { InMemoryTelemetryContext } from "@earendil-works/pi-telemetry";
+import { InMemoryTelemetryContext } from "@vertebral/pi-telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../src/context/index.ts";
 import { evolve, int, local, map, method, remote, str } from "../../src/contracts/index.ts";

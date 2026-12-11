@@ -1,6 +1,6 @@
 {
-	"name": "@earendil-works/pi-env",
-	"version": "1.8.1",
+	"name": "@vertebral/pi-env",
+	"version": "0.1.0",
 	"description": "Remote execution environments for Pi Durable: a small daemon deployed over SSH and its ExecutionEnv client",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -38,15 +38,15 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/mikelpixel7/Vertebral.git",
 		"directory": "packages/env"
 	},
 	"engines": {
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@earendil-works/chord": "1.8.1",
-		"@earendil-works/pi-durable": "1.8.1"
+		"@vertebral/chord": "0.1.0",
+		"@vertebral/pi-durable": "0.1.0"
 	},
 	"devDependencies": {
 		"vitest": "4.1.12"

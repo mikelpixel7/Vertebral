@@ -1,5 +1,5 @@
-import type { Draft } from "@earendil-works/chord/delta";
-import { copyJson } from "@earendil-works/chord/json";
+import type { Draft } from "@vertebral/chord/delta";
+import { copyJson } from "@vertebral/chord/json";
 import { defineDoc } from "../documents.ts";
 import { documentRetention, persistWithin } from "../session/session.ts";
 import type { ConversationId, ConversationRecord, Tx } from "../types.ts";

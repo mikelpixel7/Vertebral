@@ -1,8 +1,8 @@
 // The file index contract (plugins/file-index serves it) lives here, not in the plugin: the chat UIs use it when the
 // plugin is installed and must not make chat depend on it (chat works without the plugin loaded).
 
-import { local, method, remote } from "@earendil-works/chord";
-import { arr, bool, int, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { local, method, remote } from "@vertebral/chord";
+import { arr, bool, int, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { param, sessionHost } from "./chord.ts";
 import { literal } from "./schema.ts";
 

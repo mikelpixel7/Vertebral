@@ -9,7 +9,7 @@ import {
 	fauxToolCall,
 	type Message,
 	type Provider,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { FAUX_MODEL, FAUX_PROVIDER, type FauxRequest, type Step } from "./contract.ts";
 
 /** The faux provider; each request it answers is told to `recorded`. */

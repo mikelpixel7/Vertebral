@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { ConversationView } from "@earendil-works/pi-durable";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, type RefWith } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { ConversationBroker, type Query } from "../../plugins/conversations/contract.ts";

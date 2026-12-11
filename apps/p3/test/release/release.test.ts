@@ -14,9 +14,9 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { until } from "@earendil-works/p3/v1";
-import { ownerClient, ownerCookie } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { until } from "@vertebral/p3/v1";
+import { ownerClient, ownerCookie } from "@vertebral/p3/v1/testing";
 import { ThisDevice } from "../../plugins/environments/contract.ts";
 import { SessionWorker } from "../../plugins/sessions/contract.ts";
 import { Terminals, TerminalsKind } from "../../plugins/terminals/kind.ts";
@@ -31,7 +31,7 @@ if (P3_RELEASE === undefined) throw new Error("release.test.ts: set P3_RELEASE t
 
 /** The install's node_modules and the installed package. */
 const MODULES = join(P3_RELEASE, "node_modules");
-const PACKAGE = join(MODULES, "@earendil-works", "p3");
+const PACKAGE = join(MODULES, "@vertebral", "p3");
 
 /** Node's arguments that run the installed command. */
 const P3 = [join(PACKAGE, "dist", "p3.js")];
@@ -144,7 +144,7 @@ describe("the installed release", () => {
 		const plugin = join(dataDir, "plugins", "hello");
 		await mkdir(join(plugin, "test"), { recursive: true });
 		for (const [name, text] of Object.entries(HELLO)) await writeFile(join(plugin, name), text);
-		// The author's project resolves `@earendil-works/p3` from the install, as an npm dependency would.
+		// The author's project resolves `@vertebral/p3` from the install, as an npm dependency would.
 		await symlink(MODULES, join(plugin, "node_modules"));
 		const checked = await run(process.execPath, [TSC, "-p", plugin]).catch((error: { stdout: string }) => error);
 		assert.equal(checked.stdout, "", "the plugin type-checks against the installed API");
@@ -185,7 +185,7 @@ const HELLO = {
 		include: ["contract.ts", "server.ts", "worker.ts"],
 	}),
 	"contract.ts": [
-		'import { method, obj, oneOf, OwnerAdmission, remote, Server, Session, str } from "@earendil-works/p3/v1";',
+		'import { method, obj, oneOf, OwnerAdmission, remote, Server, Session, str } from "@vertebral/p3/v1";',
 		"",
 		"/** A greeting the server has for its owner, plain or loud. */",
 		'export const Hello = remote("hello.greeting", {',
@@ -207,7 +207,7 @@ const HELLO = {
 		"});",
 	].join("\n"),
 	"server.ts": [
-		'import { admitOwner, constant, defineFacet } from "@earendil-works/p3/v1";',
+		'import { admitOwner, constant, defineFacet } from "@vertebral/p3/v1";',
 		'import { Hello } from "./contract.ts";',
 		"",
 		"export default defineFacet((host) => {",
@@ -222,8 +222,8 @@ const HELLO = {
 		"});",
 	].join("\n"),
 	"worker.ts": [
-		'import { constant, defineFacet, followSession } from "@earendil-works/p3/v1";',
-		'import { WorkerRuntime } from "@earendil-works/p3/v1/worker";',
+		'import { constant, defineFacet, followSession } from "@vertebral/p3/v1";',
+		'import { WorkerRuntime } from "@vertebral/p3/v1/worker";',
 		'import { Where } from "./contract.ts";',
 		"",
 		"export default defineFacet((host) => {",
@@ -240,8 +240,8 @@ const HELLO = {
 		'import assert from "node:assert/strict";',
 		'import { it } from "node:test";',
 		'import { fileURLToPath } from "node:url";',
-		'import { BACKGROUND_CONTEXT as context, constant, defineFacet, OwnerAccess } from "@earendil-works/p3/v1";',
-		'import { testPlugin } from "@earendil-works/p3/v1/testing";',
+		'import { BACKGROUND_CONTEXT as context, constant, defineFacet, OwnerAccess } from "@vertebral/p3/v1";',
+		'import { testPlugin } from "@vertebral/p3/v1/testing";',
 		'import { Hello } from "../contract.ts";',
 		"",
 		"/** Who the owner is, as the things plugin answers `admitOwner`: a stand-in, Olga. */",
@@ -277,8 +277,8 @@ const HELLO = {
 		'import assert from "node:assert/strict";',
 		'import { it } from "node:test";',
 		'import { fileURLToPath } from "node:url";',
-		'import { BACKGROUND_CONTEXT as context, Roots, SessionKind, ThisDevice, until, withGranted, Workspace } from "@earendil-works/p3/v1";',
-		'import { testServer } from "@earendil-works/p3/v1/testing";',
+		'import { BACKGROUND_CONTEXT as context, Roots, SessionKind, ThisDevice, until, withGranted, Workspace } from "@vertebral/p3/v1";',
+		'import { testServer } from "@vertebral/p3/v1/testing";',
 		'import { Hello, Where } from "../contract.ts";',
 		"",
 		'it("greets the owner over /chord, and runs on a session\'s worker of its own", async () => {',
@@ -306,7 +306,7 @@ const HELLO = {
 	].join("\n"),
 	// The plugin's own client, outside the server: the compiled API modules run it.
 	"client.mjs": [
-		'import { BACKGROUND_CONTEXT as context, createHost, webSocketLink } from "@earendil-works/p3/v1";',
+		'import { BACKGROUND_CONTEXT as context, createHost, webSocketLink } from "@vertebral/p3/v1";',
 		'import { Hello } from "./contract.ts";',
 		"",
 		"const [port, cookie] = process.argv.slice(2);",

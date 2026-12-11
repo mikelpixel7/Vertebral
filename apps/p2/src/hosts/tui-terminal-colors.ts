@@ -2,7 +2,7 @@
 // terminal (OSC 10/11/4 + DA1, as pi-tui's TUI.queryTerminalColors) and follows light/dark reports (mode 2031). Replies
 // are consumed here, never forwarded; the worker receives validated colors as data. The worker's own query
 // sequences would be stripped by the output filter.
-import type { RgbColor } from "@earendil-works/pi-tui";
+import type { RgbColor } from "@vertebral/pi-tui";
 import type { TerminalState, TerminalTheme } from "../tui/theme/theme.ts";
 
 const PALETTE_SIZE = 16;

@@ -13,9 +13,9 @@ import {
 	defineFacet,
 	type P3Principal,
 	type Reference,
-} from "@earendil-works/p3/v1";
-import { Http, type HttpRequest, LinkOpened, type WebSocketHandle } from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { Http, type HttpRequest, LinkOpened, type WebSocketHandle } from "@vertebral/p3/v1/server";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { MACHINE_KIND } from "../../environments/contract.ts";
 import environmentsServer from "../../environments/server.ts";
 import { type FakeMachine, fakeMachine, fakeType } from "../../environments/test/fake-machine.ts";

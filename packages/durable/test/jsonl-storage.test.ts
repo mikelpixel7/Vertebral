@@ -1,10 +1,10 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { registerStorageConformance } from "@earendil-works/pi-durable/testing";
+import type { Context } from "@vertebral/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { JsonValue } from "@vertebral/chord/json";
+import { registerStorageConformance } from "@vertebral/pi-durable/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { err, FileError, type FileSystem, type Result } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";

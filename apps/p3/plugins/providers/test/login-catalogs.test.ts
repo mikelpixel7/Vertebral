@@ -13,8 +13,8 @@ import {
 	LoginProviders,
 	type P3Principal,
 	until,
-} from "@earendil-works/p3/v1";
-import { fauxProvider } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { fauxProvider } from "@vertebral/p3/v1/server";
 import { eventually, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Source } from "../../things/contract.ts";

@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { within } from "../../../test/until.ts";
 import { ThingsStore } from "../contract.server.ts";
 import { ThingKindsView } from "../kind.ts";

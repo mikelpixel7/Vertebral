@@ -1,8 +1,8 @@
 // Guest-local TUI preferences (p2-tui-port.md section 4.2): validated by the launcher, posted to the worker as data
 // and merged over the server's defaults there. Pure (no fs/env); shared by the launcher, the worker and the server.
 
-import { compile, type Schema } from "@earendil-works/pi-schema";
-import type { KeybindingsConfig } from "@earendil-works/pi-tui";
+import { compile, type Schema } from "@vertebral/pi-schema";
+import type { KeybindingsConfig } from "@vertebral/pi-tui";
 import { type TuiServerPreferences, type TuiSettings, TuiSettingsSchema } from "../runtime/tui-preferences.ts";
 import { isPrivileged, sanitizeKeybindings } from "./keybindings.ts";
 import type { ThemeJson } from "./theme/theme.ts";

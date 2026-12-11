@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { afterEach, describe, it } from "node:test";
-import { isChordError } from "@earendil-works/chord";
+import { isChordError } from "@vertebral/chord";
 import {
 	BACKGROUND_CONTEXT as context,
 	Environments,
@@ -17,8 +17,8 @@ import {
 	Workspace,
 	WorkspaceChildren,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { Http, type Router, ServerCommands, SessionsStore, ThingsStore } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { Http, type Router, ServerCommands, SessionsStore, ThingsStore } from "@vertebral/p3/v1/server";
 import { MachineHosts } from "../plugins/environments/contract.server.ts";
 import { TerminalHosts } from "../plugins/environments/contract.terminal-host.server.ts";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";

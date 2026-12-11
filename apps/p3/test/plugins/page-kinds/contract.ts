@@ -1,7 +1,7 @@
 // Two kinds of thing for the page's tests only: a note with no view of its own (it opens in the Settings view) whose
 // new links give everyone Read and the agents Write, and a wall whose view takes the whole page.
 
-import { defineMessages, defineThing } from "@earendil-works/p3/v1";
+import { defineMessages, defineThing } from "@vertebral/p3/v1";
 
 /** The kinds' texts: their ticks' labels, the wall's title and the plugin's. */
 export const messages = defineMessages("page-kinds", {

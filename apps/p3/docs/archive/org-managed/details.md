@@ -643,8 +643,8 @@ The same as in chapter I, complete:
 import {
 	arr, defineRegistry, lit, local, map, method, obj, oneOf, PluginError, remote, type Schema, type Self, type Static,
 	str, type TableItem, union, unknown, type Watchable,
-} from "@earendil-works/chord";
-import type { JsonValue } from "@earendil-works/chord/json";
+} from "@vertebral/chord";
+import type { JsonValue } from "@vertebral/chord/json";
 import { compile, type Validator } from "@earendil-works/pi-schema";
 import { Server } from "./hosts.ts";
 
@@ -737,8 +737,8 @@ harness to say, from `managed`.
 // PROPOSED · apps/p3/plugins/settings/server.ts (app root)
 // The registry of declared settings, the store of the member's values with the managed layer on top, and the view.
 
-import { defineState, forbidden, keyedEntries, map, obj, PluginError, unknown } from "@earendil-works/chord";
-import type { JsonValue } from "@earendil-works/chord/json";
+import { defineState, forbidden, keyedEntries, map, obj, PluginError, unknown } from "@vertebral/chord";
+import type { JsonValue } from "@vertebral/chord/json";
 import { defineFacet, type P3Principal } from "@p3/app/v1";
 import { type Gate, type ManagedSetting, OrgGate } from "@p3/app/v1/org";
 import { type SettingKind, SettingKinds, Settings, SettingsView, type SettingWrite } from "@p3/app/v1/settings";
@@ -847,7 +847,7 @@ drops its entry.
 // The gate's contract and schemas (`@p3/app/v1/org`): the org's managed settings as the profile carries them, and the
 // five states of the gate.
 
-import { bool, lit, local, map, nul, num, obj, oneOf, type Static, str, union, unknown } from "@earendil-works/chord";
+import { bool, lit, local, map, nul, num, obj, oneOf, type Static, str, union, unknown } from "@vertebral/chord";
 
 /** One managed setting in a profile. */
 export const ManagedSetting = obj({ lock: oneOf("default", "locked"), value: unknown() });
@@ -887,7 +887,7 @@ export const OrgGate = local("p3.org-gate", { version: 1, params: {}, members: {
 // PROPOSED · apps/p3/app/v1/plugins.ts
 // The plugin settings and the plugin service (`@p3/app/v1/plugins`): installs, writes and Apply go only through it.
 
-import { arr, bool, lit, local, map, method, nul, obj, oneOf, remote, type Static, str, union } from "@earendil-works/chord";
+import { arr, bool, lit, local, map, method, nul, obj, oneOf, remote, type Static, str, union } from "@vertebral/chord";
 import { Server } from "./hosts.ts";
 import { defineSetting } from "./settings.ts";
 
@@ -958,8 +958,8 @@ export const PluginsView = remote("p3.plugins-view", {
 
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { forbidden, PluginError } from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
+import { forbidden, PluginError } from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
 import { defineFacet, type P3Principal, PluginManager } from "@p3/app/v1";
 import { OrgGate } from "@p3/app/v1/org";
 import { OwnPlugins, PluginEntries, type PluginEntry, Plugins, PluginsView } from "@p3/app/v1/plugins";
@@ -1058,7 +1058,7 @@ loaded it runs the same `admits` the kit runs and says why: "not in Acme's catal
 // PROPOSED · apps/p3/src/admit.ts (base code)
 // Which discovered plugins load: the kit asks `admits` at every discovery (the kit change of chapter III).
 
-import type { Plugin } from "@earendil-works/chord/plugins";
+import type { Plugin } from "@vertebral/chord/plugins";
 import type { Gate } from "../app/v1/org.ts";
 
 /** What admission depends on: the gate, the org root's verified hashes, and the effective `p3.plugins.own`. */
@@ -1120,7 +1120,7 @@ cannot be pinned, and Radius refuses to save it as an org plugin.
 // Every tool error goes through `toolError`: a refusal that names a setting tells the model who manages it and that
 // retrying will not help.
 
-import { PluginError } from "@earendil-works/chord";
+import { PluginError } from "@vertebral/chord";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import type { ManagedMark } from "@p3/app/v1/settings";
 
@@ -1152,7 +1152,7 @@ run a command. With it, the model stops and tells Dana.
 // PROPOSED · apps/p3/plugins/mcp/contract.ts
 // The MCP plugin's setting, its connections on the server, and their tools for session workers.
 
-import { arr, local, map, method, nul, obj, oneOf, opt, remote, str, union, unknown } from "@earendil-works/chord";
+import { arr, local, map, method, nul, obj, oneOf, opt, remote, str, union, unknown } from "@vertebral/chord";
 import { Server } from "@p3/app/v1/hosts";
 import { defineSetting } from "@p3/app/v1/settings";
 
@@ -1192,8 +1192,8 @@ export const McpToolsView = remote("mcp.tools", {
 // PROPOSED · apps/p3/plugins/mcp/server.ts
 // The connections: one MCP client per effective server, reconciled whenever the effective `mcp.servers` changes.
 
-import { forbidden, PluginError, type Reference } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { forbidden, PluginError, type Reference } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import { McpClient, StreamableHttpTransport, type Tool } from "@earendil-works/pi-mcp";
 import { defineFacet, type P3Principal } from "@p3/app/v1";
 import { RadiusAuth } from "@p3/radius/contract";
@@ -1285,7 +1285,7 @@ store for a named secret. The Jira token never enters the profile, the settings 
 // PROPOSED · apps/p3/plugins/mcp/worker.ts
 // A session's MCP tools, and the agent's tool to add a server: both through server views, as the owner's session.
 
-import type { Reference } from "@earendil-works/chord";
+import type { Reference } from "@vertebral/chord";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import { createMcpToolName, toLlmContent } from "@earendil-works/pi-mcp";
 import { obj, str } from "@earendil-works/pi-schema";
@@ -1350,9 +1350,9 @@ applies on top of it (decision "No per-run authority").
 // PROPOSED · apps/p3/plugins/mcp/web.tsx
 // The MCP section of the settings page: drawn from the effective value and the managed marks, never from a guess.
 
-import { PluginError } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { useHold, useWatch } from "@earendil-works/chord/react";
+import { PluginError } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { useHold, useWatch } from "@vertebral/chord/react";
 import { useState } from "react";
 import { SettingsView } from "@p3/app/v1/settings";
 import { McpServers, type McpServerConfig } from "./contract.ts";
@@ -1401,7 +1401,7 @@ export function McpSettings() {
 ```ts
 // PROPOSED · apps/p3/plugins/sharing/contract.ts
 
-import { arr, local, method, obj, oneOf, remote, str } from "@earendil-works/chord";
+import { arr, local, method, obj, oneOf, remote, str } from "@vertebral/chord";
 import { Server } from "@p3/app/v1/hosts";
 import { defineSetting } from "@p3/app/v1/settings";
 
@@ -1430,7 +1430,7 @@ export const Sharing = remote("p3.sharing", {
 // PROPOSED · apps/p3/plugins/sharing/server.ts (app root)
 // Shares: refused by the audience setting before Radius is asked; ended when the setting tightens.
 
-import { arr, defineState, forbidden, obj } from "@earendil-works/chord";
+import { arr, defineState, forbidden, obj } from "@vertebral/chord";
 import { defineFacet, type P3Principal } from "@p3/app/v1";
 import { RadiusOrg } from "@p3/radius/contract";
 import { refusedBy, SettingKinds, setting } from "@p3/app/v1/settings";
@@ -1522,7 +1522,7 @@ async function createShare(request: Request): Promise<Response> {
 ```ts
 // PROPOSED · github.com/acme/p3-deploy, contract.ts. Written by Acme's developers; nothing in it knows about orgs.
 
-import { local, map, method, obj, oneOf, str } from "@earendil-works/chord";
+import { local, map, method, obj, oneOf, str } from "@vertebral/chord";
 import { defineSetting } from "@p3/app/v1/settings";
 
 export const DeployTarget = obj({ host: str(), branch: str(), approval: oneOf("none", "review") });
@@ -1539,7 +1539,7 @@ export const Deployer = local("acme.deployer", {
 ```ts
 // PROPOSED · github.com/acme/p3-deploy, server.ts
 
-import { PluginError } from "@earendil-works/chord";
+import { PluginError } from "@vertebral/chord";
 import { defineFacet, type P3Principal } from "@p3/app/v1";
 import { SettingKinds, setting } from "@p3/app/v1/settings";
 import { Deployer, DeployTargets } from "./contract.ts";
@@ -1922,7 +1922,7 @@ user, instead of on an SSH host.
 
 ```ts
 // PROPOSED · @earendil/p3-environments (github.com/earendil-works/p3-environments), contract.ts
-import { arr, bool, obj, oneOf, str } from "@earendil-works/chord";
+import { arr, bool, obj, oneOf, str } from "@vertebral/chord";
 import { defineSetting } from "@p3/app/v1/settings";
 
 /** Which kinds of environment sessions may use. `local` is the Pi's own process user. */

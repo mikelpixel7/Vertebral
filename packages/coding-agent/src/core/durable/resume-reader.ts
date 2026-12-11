@@ -2,10 +2,10 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Message } from "@earendil-works/pi-ai";
-import { createSession, readSessionContext, type Session, type Storage } from "@earendil-works/pi-durable";
-import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { Message } from "@vertebral/pi-ai";
+import { createSession, readSessionContext, type Session, type Storage } from "@vertebral/pi-durable";
+import { openNodeJsonlStorage } from "@vertebral/pi-durable/storage/jsonl/node";
 import type { DurableLocation, SessionManager } from "../session-manager.ts";
 import { isProcessAlive } from "./process-liveness.ts";
 import { DurableStorageLockedError } from "./storage-lock.ts";

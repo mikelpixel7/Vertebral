@@ -32,7 +32,7 @@ store on top of it.
 2. **Definitions usable outside a conversation:** `defineDoc` with `scope: "session"` already exists; the core needs to
    accept a session-scoped address with an arbitrary `kind` and `key` chosen by p2 (p2 maps an object's identity hash,
    the state name and the key into them). Confirm whether `kind` must be globally registered or may be dynamic.
-3. **Move `OutputBuffer` and `Progress`** (`harness/output.ts`) to Chord (for example `@earendil-works/chord/progress`);
+3. **Move `OutputBuffer` and `Progress`** (`harness/output.ts`) to Chord (for example `@vertebral/chord/progress`);
    Durable imports them from there and **re-exports** them under their current names, so nothing breaks.
 4. **Review of p2's use of `Storage`:** p2's store calls the core and `Storage` directly (memory and SQLite backends),
    without a `Session`. It must uphold what `Session` guarantees to `Storage`: serialized commits (p2 serializes per

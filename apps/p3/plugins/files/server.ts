@@ -4,7 +4,7 @@
 // path (places.ts). The machine's files are the environments plugin's `MachineHost`. A folder's page reads the folder's
 // names once and reads only the page's entries.
 
-import { type Context, defineFacet, withAbortSignal } from "@earendil-works/p3/v1";
+import { type Context, defineFacet, withAbortSignal } from "@vertebral/p3/v1";
 import { type MachineHost, MachineHosts, type NameEntry, reachMachine } from "../environments/contract.server.ts";
 import { givesTo } from "../things/contract.server.ts";
 import { serveThing } from "../things/serve.ts";

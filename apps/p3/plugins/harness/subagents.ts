@@ -8,7 +8,7 @@
 // (`roster.ts`); messages travel in reporter tasks (`reporter.ts`), which hand each answer back to the conversation
 // that sent the message once it arrives.
 
-import { arr, bool, type Context, invalid, obj, oneOf, opt, type Static, str } from "@earendil-works/p3/v1";
+import { arr, bool, type Context, invalid, obj, oneOf, opt, type Static, str } from "@vertebral/p3/v1";
 import {
 	type Agent,
 	type AgentChange,
@@ -19,7 +19,7 @@ import {
 	LiveDoc,
 	type ModelThinkingLevel,
 	type ToolExecutionApi,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { type HarnessExtension, type HeldThing, thingHarnessPart } from "../things/contract.worker.ts";
 import type { ModelRef } from "./agent-parts.ts";
 import { SubagentsKind } from "./kind.ts";

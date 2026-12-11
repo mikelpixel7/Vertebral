@@ -1,5 +1,5 @@
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { BACKGROUND_CONTEXT as ctx } from "@vertebral/chord/context";
+import { fauxAssistantMessage, fauxToolCall } from "@vertebral/pi-ai";
 import { Type } from "typebox";
 import { expect, it, vi } from "vitest";
 import { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";

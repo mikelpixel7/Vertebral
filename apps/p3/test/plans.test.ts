@@ -8,11 +8,11 @@
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { describe, it } from "node:test";
-import { createHost, openStore, sqliteBackend } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { NodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { defineFacet, type P3Principal, Server } from "@earendil-works/p3/v1";
-import { OneThing, type ServerRuntime, SessionsStore } from "@earendil-works/p3/v1/server";
+import { createHost, openStore, sqliteBackend } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { NodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
+import { defineFacet, type P3Principal, Server } from "@vertebral/p3/v1";
+import { OneThing, type ServerRuntime, SessionsStore } from "@vertebral/p3/v1/server";
 import canvasServer from "../plugins/canvas/server.ts";
 import { CanvasStore } from "../plugins/canvas/store.ts";
 import checklistServer from "../plugins/checklist/server.ts";

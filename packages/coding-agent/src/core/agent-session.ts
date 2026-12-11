@@ -15,8 +15,8 @@
 
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { BACKGROUND_CONTEXT, type Context, withCancel } from "@earendil-works/chord/context";
-import { copyJson, type JsonRepresentation, type JsonValue } from "@earendil-works/chord/json";
+import { BACKGROUND_CONTEXT, type Context, withCancel } from "@vertebral/chord/context";
+import { copyJson, type JsonRepresentation, type JsonValue } from "@vertebral/chord/json";
 import {
 	type AfterToolCallContext,
 	type AfterToolCallResult,
@@ -33,7 +33,7 @@ import {
 	runToolCall,
 	type StreamFn,
 	type ThinkingLevel,
-} from "@earendil-works/pi-agent-core";
+} from "@vertebral/pi-agent-core";
 import {
 	type AssistantMessageEvent,
 	contentText,
@@ -43,7 +43,7 @@ import {
 	type Context as ModelContext,
 	type ModelsSimpleStreamOptions,
 	retryDelayMs,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import type {
 	Api,
 	AssistantMessage,
@@ -56,7 +56,7 @@ import type {
 	TextContent,
 	ToolResultMessage,
 	Usage,
-} from "@earendil-works/pi-ai/compat";
+} from "@vertebral/pi-ai/compat";
 import {
 	clampThinkingLevel,
 	cleanupSessionResources,
@@ -68,8 +68,8 @@ import {
 	type RetryCallbacks,
 	resetApiProviders,
 	streamSimple,
-} from "@earendil-works/pi-ai/compat";
-import { estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
+} from "@vertebral/pi-ai/compat";
+import { estimateMessageTokens } from "@vertebral/pi-ai/utils/estimate";
 import {
 	type AgentChange,
 	AssistantEntry,
@@ -99,8 +99,8 @@ import {
 	type ToolRegistration,
 	UsageDoc,
 	UserEntry,
-} from "@earendil-works/pi-durable";
-import { CODEMODE_STORE_ENTRY_TYPE } from "@earendil-works/pi-durable/codemode";
+} from "@vertebral/pi-durable";
+import { CODEMODE_STORE_ENTRY_TYPE } from "@vertebral/pi-durable/codemode";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";

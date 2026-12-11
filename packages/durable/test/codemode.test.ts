@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Context } from "@earendil-works/chord/context";
+import type { Context } from "@vertebral/chord/context";
 import {
 	type AssistantMessage,
 	type ClassifierResult,
@@ -10,8 +10,8 @@ import {
 	fauxText,
 	fauxToolCall,
 	type MutableModels,
-} from "@earendil-works/pi-ai";
-import { type CodemodeRun, CodemodeSandbox } from "@earendil-works/pi-codemode";
+} from "@vertebral/pi-ai";
+import { type CodemodeRun, CodemodeSandbox } from "@vertebral/pi-codemode";
 import {
 	defineExtension,
 	defineTool,
@@ -22,8 +22,8 @@ import {
 	ToolTask,
 	type ToolTaskInput,
 	UsageDoc,
-} from "@earendil-works/pi-durable";
-import { bool, num, obj, opt, str } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { bool, num, obj, opt, str } from "@vertebral/pi-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type CodemodeGlobal,

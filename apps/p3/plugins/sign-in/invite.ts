@@ -11,8 +11,8 @@ import {
 	type P3Principal,
 	type Reference,
 	reportError,
-} from "@earendil-works/p3/v1";
-import { Http } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { Http } from "@vertebral/p3/v1/server";
 import { ThingsStore } from "../things/contract.server.ts";
 import { INVITE_PATH, SignIns } from "./contract.ts";
 import { answer, type Issued, issue, linkPage, revoke } from "./link.ts";

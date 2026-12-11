@@ -1,6 +1,6 @@
 {
-	"name": "@earendil-works/pi-mcp",
-	"version": "1.8.1",
+	"name": "@vertebral/pi-mcp",
+	"version": "0.1.0",
 	"description": "Standalone Model Context Protocol client for pi and other applications",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -44,7 +44,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/mikelpixel7/Vertebral.git",
 		"directory": "packages/mcp"
 	},
 	"engines": {

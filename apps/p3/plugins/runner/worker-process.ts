@@ -6,9 +6,9 @@
 
 import { type ChildProcess, type ForkOptions, fork, type SpawnOptions } from "node:child_process";
 import { join } from "node:path";
-import { type Context, type IpcPort, ipcLink, type Link, type ReloadReport, reportError } from "@earendil-works/p3/v1";
-import type { PluginScript, RolloutHost, ServerRuntime, ToWorker } from "@earendil-works/p3/v1/server";
-import { type FromWorker, workerControl, workerMessage } from "@earendil-works/p3/v1/server";
+import { type Context, type IpcPort, ipcLink, type Link, type ReloadReport, reportError } from "@vertebral/p3/v1";
+import type { PluginScript, RolloutHost, ServerRuntime, ToWorker } from "@vertebral/p3/v1/server";
+import { type FromWorker, workerControl, workerMessage } from "@vertebral/p3/v1/server";
 
 /** How a worker's exit ended: asked (a stop, or the worker leaving idle), or a crash with its reason. */
 export type Exit = { readonly kind: "clean" } | { readonly kind: "crash"; readonly reason: string };

@@ -15,7 +15,7 @@ import {
 	queries,
 	str,
 	union,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** The invite link's page and post (`invite.ts`); `Workspace.inviteLink` answers links to it, `#<token>` after it. */
 export const INVITE_PATH = "/_p3/invite";

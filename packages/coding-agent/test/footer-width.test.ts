@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Usage } from "@earendil-works/pi-ai/compat";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import type { AgentMessage } from "@vertebral/pi-agent-core";
+import type { Usage } from "@vertebral/pi-ai/compat";
+import { visibleWidth } from "@vertebral/pi-tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";

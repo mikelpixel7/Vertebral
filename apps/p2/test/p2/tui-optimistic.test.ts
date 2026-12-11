@@ -3,8 +3,8 @@
 // test lets it settle, so what the screen shows meanwhile is the guess, not the server's state.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConversationView } from "@earendil-works/pi-durable";
-import { ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import type { ConversationView } from "@vertebral/pi-durable";
+import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat, type ModelMeta } from "../../plugins/chat/contract.ts";
 import chatTui, { ChatSurface } from "../../plugins/chat/tui.ts";
 import { type Operation, SESSIONS_OWNER, type Session, Sessions } from "../../plugins/sessions/contract.ts";

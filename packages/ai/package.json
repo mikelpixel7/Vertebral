@@ -1,6 +1,6 @@
 {
-	"name": "@earendil-works/pi-ai",
-	"version": "1.8.1",
+	"name": "@vertebral/pi-ai",
+	"version": "0.1.0",
 	"description": "Unified LLM API with automatic model discovery and provider configuration",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -73,7 +73,7 @@
 		"hydrate-model-data": "node catalog/generate.ts --strict --data-only",
 		"generate-model-catalog": "node catalog/generate.ts --strict --json-only --json-output ../../.artifacts/model-catalog",
 		"check:model-data": "node scripts/check-model-data.ts",
-		"build": "npm run generate-models && npm run build:offline",
+		"build": "npm run build:offline",
 		"build:offline": "npm run check:model-data && tsc -p tsconfig.build.json && node ../../scripts/package-files.mjs clean dist/providers/data && node ../../scripts/package-files.mjs copy src/providers/data dist/providers",
 		"test": "vitest --run",
 		"prepublishOnly": "npm run clean && npm run build"
@@ -82,8 +82,8 @@
 		"@anthropic-ai/sdk": "0.129.0",
 		"@aws-sdk/client-bedrock-runtime": "3.1127.0",
 		"@aws-sdk/credential-provider-node": "3.972.82",
-		"@earendil-works/pi-schema": "1.8.1",
-		"@earendil-works/pi-telemetry": "1.8.1",
+		"@vertebral/pi-schema": "0.1.0",
+		"@vertebral/pi-telemetry": "0.1.0",
 		"@google/genai": "3.6.1",
 		"@smithy/node-http-handler": "4.12.1",
 		"http-proxy-agent": "9.1.0",
@@ -105,7 +105,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/mikelpixel7/Vertebral.git",
 		"directory": "packages/ai"
 	},
 	"engines": {

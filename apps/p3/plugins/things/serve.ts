@@ -11,7 +11,7 @@ import {
 	type Implementation,
 	type P3Principal,
 	type Self,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { admitThing } from "./admission.ts";
 import { type CreateAnswer, type Made, type ThingHook, ThingHooks } from "./contract.server.ts";
 import type { Caller } from "./contract.ts";

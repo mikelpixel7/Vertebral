@@ -1,4 +1,4 @@
-import { arr, bool, num, obj, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal } from "@p2/app/v1";
 // Voice mode's wire shapes, shared by the server routes and the browser.
 

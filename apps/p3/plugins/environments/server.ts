@@ -6,7 +6,7 @@
 // every worker (`ThisDevice`).
 
 import { hostname } from "node:os";
-import { admitOwner, defineFacet } from "@earendil-works/p3/v1";
+import { admitOwner, defineFacet } from "@vertebral/p3/v1";
 import { OneThing, ThingsStore } from "../things/contract.server.ts";
 import { serveThing } from "../things/serve.ts";
 import { TerminalKeeper } from "./contract.terminal-host.server.ts";

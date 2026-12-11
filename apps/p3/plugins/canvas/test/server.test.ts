@@ -20,7 +20,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks, ThingsStore } from "../../things/contract.server.ts";
 import { OPEN, type Party, type Source } from "../../things/contract.ts";

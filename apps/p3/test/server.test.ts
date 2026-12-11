@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, mock, type TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { createHost, type HostError } from "@earendil-works/chord";
-import { type Context, BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/chord/context";
+import { createHost, type HostError } from "@vertebral/chord";
+import { type Context, BACKGROUND_CONTEXT as context, withAbortSignal } from "@vertebral/chord/context";
 import {
 	contribute,
 	defineFacet,
@@ -21,7 +21,7 @@ import {
 	SessionWorker,
 	until,
 	WebScripts,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type HttpRequest,
 	LinkOpened,
@@ -32,8 +32,8 @@ import {
 	type WorkerRunner,
 	WorkerRunners,
 	WorkerRunnerWraps,
-} from "@earendil-works/p3/v1/server";
-import { testServer } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { testServer } from "@vertebral/p3/v1/testing";
 import { PLUGINS, WORKER } from "../src/install.ts";
 import { exchange, serverSocket } from "../src/local-socket.ts";
 import {
@@ -326,7 +326,7 @@ describe("the server", () => {
 	it("reports a plugin of a root that is not required that fails at the start, and starts without it", async (t) => {
 		const { errors } = await server(t, [], {
 			"broken.server.ts":
-				'import { defineFacet } from "@earendil-works/p3/v1";\nexport default defineFacet(() => { throw new Error("broken setup"); });\n',
+				'import { defineFacet } from "@vertebral/p3/v1";\nexport default defineFacet(() => { throw new Error("broken setup"); });\n',
 			"syntax.server.ts": "export default ((\n",
 		});
 		const failed = errors.flatMap((error) => (error.kind === "plugin_failed" ? [error.error.plugin] : []));

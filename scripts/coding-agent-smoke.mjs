@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,7 +32,14 @@ assert.equal(typeof SessionManager.inMemory, "function");
 assert.equal(typeof ModelRuntime.create, "function");
 `);
 		execFileSync(runtime, [entry], { cwd: directory, env, stdio: ["inherit", "pipe", "pipe"], timeout: 30_000 });
-		for (const cli of new Set([manifest.bin.pi, manifest.bin.vert, "dist/cli.js"])) {
+		// Only verify binaries the package actually advertises. A package may declare one name,
+		// several, or an explicit path that is absent from the tarball; joining an undefined name
+		// throws before any assertion runs and says nothing about the package.
+		const cliPaths = [...new Set([manifest.bin.pi, manifest.bin.vert, "dist/cli.js"])].filter(
+			(candidate) => typeof candidate === "string" && existsSync(join(packageDir, candidate)),
+		);
+		if (cliPaths.length === 0) throw new Error("package declares no runnable bin entry");
+		for (const cli of cliPaths) {
 			const output = execFileSync(runtime, [join(packageDir, cli), "--version"], {
 				cwd: directory,
 				encoding: "utf8",

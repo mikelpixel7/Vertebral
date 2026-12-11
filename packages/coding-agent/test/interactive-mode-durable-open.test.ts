@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
-import { Container } from "@earendil-works/pi-tui";
+import type { AgentMessage } from "@vertebral/pi-agent-core";
+import { fauxAssistantMessage, fauxProvider } from "@vertebral/pi-ai";
+import { Container } from "@vertebral/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";

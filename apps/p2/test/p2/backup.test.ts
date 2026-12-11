@@ -7,10 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { openStore, type Store, sqliteBackend } from "@earendil-works/chord";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { FileSyncStateStore, pullSession } from "@earendil-works/chord/sync";
-import type { ConversationView, LiveState } from "@earendil-works/pi-durable";
+import { openStore, type Store, sqliteBackend } from "@vertebral/chord";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
+import { FileSyncStateStore, pullSession } from "@vertebral/chord/sync";
+import type { ConversationView, LiveState } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, type Host } from "@p2/app/v1";
 import { Backup } from "../../plugins/backup/contract.ts";
 import { openFolderRemote } from "../../plugins/backup/target.ts";

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type AssistantMessage, createAssistantMessageEventStream, type Model } from "@earendil-works/pi-ai/compat";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { type AssistantMessage, createAssistantMessageEventStream, type Model } from "@vertebral/pi-ai/compat";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";

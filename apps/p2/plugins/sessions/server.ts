@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
-import { arr, bool, nul, obj, str, union, unknown } from "@earendil-works/pi-schema";
+import { arr, bool, nul, obj, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type AcceptsTable,
 	type Context,

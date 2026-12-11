@@ -3,7 +3,7 @@
 // and its plugin's facet, which serves it with `serveThing` (the object members as the ticks give them; hooks that
 // record what they were called with).
 
-import { constant, defineFacet, method, obj, type P3Principal, type PluginFacet, str } from "@earendil-works/p3/v1";
+import { constant, defineFacet, method, obj, type P3Principal, type PluginFacet, str } from "@vertebral/p3/v1";
 import type { CreateAnswer } from "../contract.server.ts";
 import { MAKE_ANY, type Source } from "../contract.ts";
 import { defineThing, defineWorkspace } from "../kind.ts";

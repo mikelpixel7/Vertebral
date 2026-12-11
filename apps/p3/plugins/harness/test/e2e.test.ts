@@ -26,9 +26,9 @@ import {
 	Transcript,
 	until,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { ensureLogin, SessionsStore, setCredential } from "@earendil-works/p3/v1/server";
-import { ownerClient, type TestServer, type TestServerOptions, testServer } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { ensureLogin, SessionsStore, setCredential } from "@vertebral/p3/v1/server";
+import { ownerClient, type TestServer, type TestServerOptions, testServer } from "@vertebral/p3/v1/testing";
 import {
 	FAUX_MODEL,
 	FAUX_PROVIDER,

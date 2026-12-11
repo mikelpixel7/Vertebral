@@ -20,8 +20,8 @@ import {
 	type JsonValue,
 	obj,
 	type Watchable,
-} from "@earendil-works/p3/v1";
-import { configure, defineTool, fauxProvider, type OpenHarness } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { configure, defineTool, fauxProvider, type OpenHarness } from "@vertebral/p3/v1/worker";
 import { FAUX_MODEL, FAUX_PROVIDER, FauxRequests, keyOf } from "../../../test/plugins/faux-login/contract.ts";
 import fauxWorker from "../../../test/plugins/faux-login/worker.ts";
 import { eventually } from "../../../test/until.ts";

@@ -4,7 +4,7 @@
 // in a workspace (`TerminalOwner`). `TerminalKeeper` keeps the host and closes terminals for the things' hooks;
 // `TerminalList` is one owner's list, live.
 
-import { arr, type Context, defineRegistry, local, method, obj, str } from "@earendil-works/p3/v1";
+import { arr, type Context, defineRegistry, local, method, obj, str } from "@vertebral/p3/v1";
 import { TerminalRow } from "./contract.ts";
 
 /** Whose a terminal is: the Terminals thing and the workspace it was opened in. */

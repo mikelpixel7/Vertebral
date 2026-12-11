@@ -24,12 +24,12 @@ import {
 	SessionFacts,
 	until,
 	withGranted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type ServerRuntime,
 	ServerRuntime as ServerRuntimeRegistry,
 	WorkerRunners,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { eventually, within } from "../../../test/until.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
 import environmentsServer from "../../environments/server.ts";

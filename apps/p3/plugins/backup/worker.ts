@@ -9,8 +9,8 @@
 // recorded, so turning backup on again uploads only those. Turning the outbox off would drop them, and the next upload
 // would have to be a full copy. Turning it off for good is a separate action, later.
 
-import { contribute, defineFacet } from "@earendil-works/p3/v1";
-import { WorkerRuntime } from "@earendil-works/p3/v1/worker";
+import { contribute, defineFacet } from "@vertebral/p3/v1";
+import { WorkerRuntime } from "@vertebral/p3/v1/worker";
 import { SessionBackup } from "./contract.ts";
 
 export default defineFacet((host) => {

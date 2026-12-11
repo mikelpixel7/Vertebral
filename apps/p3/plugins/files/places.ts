@@ -5,8 +5,8 @@
 // its last component, or acts on the entry. A concurrent change of an earlier component between the check and the act
 // is a known residual race (ERNDL-1173): whoever can change the machine's files meanwhile has a shell on it already.
 
-import { type Context, invalid } from "@earendil-works/p3/v1";
-import type { FileError, Result } from "@earendil-works/p3/v1/server";
+import { type Context, invalid } from "@vertebral/p3/v1";
+import type { FileError, Result } from "@vertebral/p3/v1/server";
 import type { MachineHost } from "../environments/contract.server.ts";
 import { messages } from "./messages.ts";
 

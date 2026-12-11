@@ -2,7 +2,7 @@
 // whole, set by the kind's `set` and `configure` alike, removed with the thing; read by the thing's object and by
 // every `SessionModels` the thing reaches. This plugin's own server code only: it checks no caller.
 
-import { arr, defineTable, eq, type FacetHost, json, type P3Principal, query, str } from "@earendil-works/p3/v1";
+import { arr, defineTable, eq, type FacetHost, json, type P3Principal, query, str } from "@vertebral/p3/v1";
 import { ModelSettingsStore } from "./contract.server.ts";
 import { ModelOverride } from "./contract.ts";
 

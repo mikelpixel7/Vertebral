@@ -11,13 +11,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { defineFacet, type P3Principal, until, withGranted } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { defineFacet, type P3Principal, until, withGranted } from "@vertebral/p3/v1";
 import {
 	type ServerRuntime,
 	ServerRuntime as ServerRuntimeRegistry,
 	WorkerRunners,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { MACHINE_KIND } from "../plugins/environments/contract.ts";
 import environmentsServer from "../plugins/environments/server.ts";
 import { SessionKind, SessionObject } from "../plugins/sessions/kind.ts";

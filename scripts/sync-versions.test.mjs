@@ -30,24 +30,24 @@ test("pins published and private dependencies without touching registry aliases,
 	const root = await mkdtemp(join(tmpdir(), "pi-sync-versions-"));
 	try {
 		await writeManifest(root, "packages/ai", {
-			name: "@earendil-works/pi-ai",
+			name: "@vertebral/pi-ai",
 			version: "2.0.0",
 		});
 		await writeManifest(root, "packages/coding-agent", {
 			name: "@earendil-works/pi-coding-agent",
 			version: "2.0.0",
 			dependencies: {
-				"@earendil-works/pi-ai": "^2.0.0",
+				"@vertebral/pi-ai": "^2.0.0",
 			},
 			devDependencies: {
-				"@earendil-works/pi-ai": "~1.0.0",
+				"@vertebral/pi-ai": "~1.0.0",
 			},
 			optionalDependencies: {
-				"@earendil-works/pi-ai": "1.0.0",
+				"@vertebral/pi-ai": "1.0.0",
 			},
 		});
 		await writeManifest(root, "packages/evals", {
-			name: "@earendil-works/pi-evals",
+			name: "@vertebral/pi-evals",
 			version: "9.9.9",
 			private: true,
 			dependencies: {
@@ -60,7 +60,7 @@ test("pins published and private dependencies without touching registry aliases,
 			version: "0.0.1",
 			private: true,
 			dependencies: {
-				"@earendil-works/pi-ai": "1.0.0",
+				"@vertebral/pi-ai": "1.0.0",
 			},
 		});
 		await writeManifest(root, "packages/coding-agent/install-lock", {
@@ -77,13 +77,13 @@ test("pins published and private dependencies without touching registry aliases,
 
 		const agentManifest = await readManifest(root, "packages/coding-agent");
 		for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
-			assert.equal(agentManifest[section]["@earendil-works/pi-ai"], "2.0.0");
+			assert.equal(agentManifest[section]["@vertebral/pi-ai"], "2.0.0");
 		}
 		const evalsManifest = await readManifest(root, "packages/evals");
 		assert.equal(evalsManifest.dependencies["@earendil-works/pi-coding-agent"], "2.0.0");
 		assert.equal(evalsManifest.dependencies["@mariozechner/pi-ai"], "npm:@earendil-works/pi-ai@1.0.0");
 		const appManifest = await readManifest(root, "apps/p2");
-		assert.equal(appManifest.dependencies["@earendil-works/pi-ai"], "2.0.0");
+		assert.equal(appManifest.dependencies["@vertebral/pi-ai"], "2.0.0");
 		assert.equal(appManifest.version, "0.0.1");
 		const generatedManifest = await readManifest(root, "packages/coding-agent/install-lock");
 		assert.equal(generatedManifest.dependencies["@earendil-works/pi-coding-agent"], "^1.0.0");
@@ -93,7 +93,7 @@ test("pins published and private dependencies without touching registry aliases,
 		assert.match(alreadySynced.stdout, /All inter-package dependencies are already in sync/);
 
 		await writeManifest(root, "packages/ai", {
-			name: "@earendil-works/pi-ai",
+			name: "@vertebral/pi-ai",
 			version: "3.0.0",
 		});
 		const lockstepFailure = runSyncVersions(root);
@@ -126,7 +126,7 @@ test("syncs to the published packages only, not to private fixtures or nested co
 			dependencies: { "example-greeting": "file:../../deps/greeting" },
 		});
 		await writeManifest(root, "packages/evals", {
-			name: "@earendil-works/pi-evals",
+			name: "@vertebral/pi-evals",
 			version: "2.0.0",
 			private: true,
 			dependencies: { "@earendil-works/pi-coding-agent": "1.0.0" },
@@ -147,7 +147,7 @@ test("writes the pi-ai version constant", async () => {
 	const root = await mkdtemp(join(tmpdir(), "pi-sync-versions-"));
 	try {
 		await writeManifest(root, "packages/ai", {
-			name: "@earendil-works/pi-ai",
+			name: "@vertebral/pi-ai",
 			version: "2.0.0",
 		});
 		const versionPath = join(root, "packages/ai/src/utils/version.ts");

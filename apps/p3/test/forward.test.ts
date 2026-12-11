@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createHost } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
+import { createHost } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
 import {
 	constant,
 	defineFacet,
@@ -20,7 +20,7 @@ import {
 	remote,
 	Server,
 	str,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** A store with more members than its view shows. */
 const Store = local("test.store", {

@@ -1,8 +1,8 @@
 // What a session's agent is doing, from Durable's committed state: its live tasks (the task graph) and why the root
 // conversation's last run ended (`pi.live`'s `runFailure`). The harness reports it to the server on transitions only.
 
-import type { SessionState } from "@earendil-works/p3/v1";
-import type { LiveState, TaskGraph } from "@earendil-works/p3/v1/worker";
+import type { SessionState } from "@vertebral/p3/v1";
+import type { LiveState, TaskGraph } from "@vertebral/p3/v1/worker";
 
 /**
  * The session's state: `working` while a task outside a background boundary is live and not every such task sleeps on

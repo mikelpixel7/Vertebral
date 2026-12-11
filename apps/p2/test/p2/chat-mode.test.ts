@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ConversationView, EntryRecord, InboxState } from "@earendil-works/pi-durable";
+import type { ConversationView, EntryRecord, InboxState } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, whenLive } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import {

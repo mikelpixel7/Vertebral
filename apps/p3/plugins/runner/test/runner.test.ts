@@ -20,8 +20,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Context, BACKGROUND_CONTEXT as context, type Link, Session } from "@earendil-works/p3/v1";
-import type { PluginScript, ServerRuntime } from "@earendil-works/p3/v1/server";
+import { type Context, BACKGROUND_CONTEXT as context, type Link, Session } from "@vertebral/p3/v1";
+import type { PluginScript, ServerRuntime } from "@vertebral/p3/v1/server";
 import { WORKER } from "../../../src/install.ts";
 import { collected, eventually } from "../../../test/until.ts";
 import { LocalRunner } from "../local-runner.ts";
@@ -63,8 +63,8 @@ function workerPlugin(t: Rig, name: string, onLive: string): PluginScript {
 	return scriptOf(
 		t,
 		name,
-		`const { contribute, defineFacet } = require("@earendil-works/p3/v1");
-	const { WorkerRuntime } = require("@earendil-works/p3/v1/worker");
+		`const { contribute, defineFacet } = require("@vertebral/p3/v1");
+	const { WorkerRuntime } = require("@vertebral/p3/v1/worker");
 	module.exports = { default: defineFacet((host) => contribute(host, "${name}", (self) => {
 		const registry = self.registry(WorkerRuntime);
 		self.onLive(async () => { const runtime = registry.value; ${onLive} });

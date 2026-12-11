@@ -2,7 +2,7 @@
 // them, what a refused call says, and the terminal view's labels. Imported by the contract and by every facet that
 // renders.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The terminals plugin's messages, by key. */
 export const messages = defineMessages("terminals", {

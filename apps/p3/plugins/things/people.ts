@@ -19,7 +19,7 @@ import {
 	str,
 	type TableOf,
 	type Tx,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import type { Touched } from "./access.ts";
 import {
 	ManagedBy,

@@ -1,4 +1,4 @@
-import { createModels, fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage } from "@vertebral/pi-ai";
 import {
 	type AnyTask,
 	createRegistry,
@@ -13,8 +13,8 @@ import {
 	type SetTimer,
 	section,
 	wrapTool,
-} from "@earendil-works/pi-durable";
-import { obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { obj } from "@vertebral/pi-schema";
 import { describe, expect, it } from "vitest";
 import { chatSetup } from "./chat-support.ts";
 import { ControlledStorage, context } from "./session-support.ts";

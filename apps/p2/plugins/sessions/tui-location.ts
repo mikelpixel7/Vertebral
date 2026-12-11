@@ -2,7 +2,7 @@
 // environments to choose from (`Envs`, owner) and directory completion from `Envs.listDirectory`, as the web's
 // DirectoryPicker lists folders. Used by `/cd` (relocate), `/new` and the "+ New session" prompt.
 
-import { type AutocompleteItem, type Component, type Focusable, Input, truncateToWidth } from "@earendil-works/pi-tui";
+import { type AutocompleteItem, type Component, type Focusable, Input, truncateToWidth } from "@vertebral/pi-tui";
 import type { Ref } from "@p2/app/v1";
 import {
 	BACKGROUND_CONTEXT,

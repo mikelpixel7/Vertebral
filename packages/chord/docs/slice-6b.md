@@ -149,7 +149,7 @@ Every item below changes 6a's code; nothing is deployed, so the schema and the a
 
 ## 2. `StoreStorage`: Durable's `Storage` on the store (D1, D2)
 
-In Durable's `src` (an ordinary Vertebral module), importing Chord v2 (`@earendil-works/chord`, then `/next`) for
+In Durable's `src` (an ordinary Vertebral module), importing Chord v2 (`@vertebral/chord`, then `/next`) for
 the store and the adapter surface below, marked internal for adapters. It passes Durable's storage
 conformance suite on SQLite `:memory:` and across reopen (a wrapper that closes and reopens the store file after
 every commit, Durable's reopen harness), and Durable's Session and harness test files run on it.

@@ -26,7 +26,7 @@ import {
 	str,
 	type TableOf,
 	untilAborted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	Authenticators,
 	cookie,
@@ -37,7 +37,7 @@ import {
 	newToken,
 	type Provenance,
 	readCookie,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { SignIns } from "./contract.ts";
 
 /** How long a sign-in lives unused, and its cookie from its issue: 400 days. */

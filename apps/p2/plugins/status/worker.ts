@@ -1,8 +1,8 @@
 // The session worker's part of status: its Durable task graph, followed, and pushed to the server's index of statuses
 // (the sidebar's working dots, what each busy conversation does, and why the main conversation's last run failed). The
 // worker pushes; the server never asks.
-import type { Usage } from "@earendil-works/pi-ai";
-import { type ConversationId, type Harness, LiveDoc, type LiveState, type TaskGraph } from "@earendil-works/pi-durable";
+import type { Usage } from "@vertebral/pi-ai";
+import { type ConversationId, type Harness, LiveDoc, type LiveState, type TaskGraph } from "@vertebral/pi-durable";
 import { type Ctx, defineFacet, expectGranted } from "@p2/app/v1";
 import { harnessOf, mainConversation, workerOf } from "@p2/app/v1/worker";
 import { type RunFailure, SessionStatus, StatusReport, type Work, type WorkStep } from "./contract.ts";

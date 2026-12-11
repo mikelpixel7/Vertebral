@@ -7,8 +7,8 @@
  * derived state, and caches nothing beyond durable's own view window.
  */
 
-import type { Context } from "@earendil-works/chord/context";
-import type { Op } from "@earendil-works/chord/delta";
+import type { Context } from "@vertebral/chord/context";
+import type { Op } from "@vertebral/chord/delta";
 import {
 	AgentDoc,
 	type AgentState,
@@ -31,7 +31,7 @@ import {
 	type UsageState,
 	type WatchCall,
 	type WatchEnd,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 
 const STOPPED: WatchEnd = { kind: "stopped" };
 

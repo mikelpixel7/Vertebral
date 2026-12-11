@@ -17,9 +17,9 @@ import type {
 	PromptSection,
 	ToolExecutionApi,
 	ToolRegistration,
-} from "@earendil-works/pi-durable";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import { type CallToolResult, createMcpResultSchema, MCP_OUTPUT_MAX_BYTES } from "@earendil-works/pi-mcp";
+} from "@vertebral/pi-durable";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
+import { type CallToolResult, createMcpResultSchema, MCP_OUTPUT_MAX_BYTES } from "@vertebral/pi-mcp";
 import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
 import type { P2Tool } from "@p2/app/v1/worker";
 import type { Instance, McpTool, SessionLease } from "../../plugins/mcp/contract.ts";

@@ -17,7 +17,7 @@ import {
 	Session,
 	until,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { checkMachine, machineAvailable } from "../environments/contract.server.ts";
 import { MACHINE_KIND } from "../environments/contract.ts";
 import { type CreateAnswer, OneThing, ThingsStore } from "../things/contract.server.ts";

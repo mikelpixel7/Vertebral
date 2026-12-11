@@ -23,14 +23,14 @@ import {
 	type FacetHost,
 	type P3Principal,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	Http,
 	type HttpRequest,
 	LinkOpened,
 	type LinkOpenedHook,
 	type WebSocketHandle,
-} from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1/server";
 import { type TerminalHost, TerminalHosts } from "../environments/contract.terminal-host.server.ts";
 import { abortWhen, abortWhenLost } from "../things/contract.server.ts";
 import { type Answerer, Answering } from "./answering.ts";

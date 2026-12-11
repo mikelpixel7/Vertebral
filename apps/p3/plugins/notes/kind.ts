@@ -3,7 +3,7 @@
 // Write adds, edits and removes notes. Its one setting is the order. A new link starts with Write for everyone there
 // and the agents; a Read share's guests read.
 
-import { arr, bool, int, lit, method, obj, oneOf, opt, type Static, str, union } from "@earendil-works/p3/v1";
+import { arr, bool, int, lit, method, obj, oneOf, opt, type Static, str, union } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";
 

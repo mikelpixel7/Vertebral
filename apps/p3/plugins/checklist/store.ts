@@ -17,7 +17,7 @@ import {
 	query,
 	str,
 	type Tx,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { Item, MAX_ITEMS } from "./kind.ts";
 import { messages } from "./messages.ts";
 

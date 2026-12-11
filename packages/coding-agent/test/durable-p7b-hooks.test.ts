@@ -1,4 +1,5 @@
 // Behavioural proofs for P7b durable extension/hook bridge (proofs 1-6 + printed turn event ordering).
+
 import {
 	type AssistantMessage,
 	fauxAssistantMessage,
@@ -6,9 +7,9 @@ import {
 	getCurrentSystemPrompt,
 	getCurrentTools,
 	type TranscriptContext,
-} from "@earendil-works/pi-ai";
-import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@earendil-works/pi-mcp";
-import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
+} from "@vertebral/pi-ai";
+import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@vertebral/pi-mcp";
+import { createInMemoryTransportPair } from "@vertebral/pi-mcp/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../src/core/extensions/types.ts";

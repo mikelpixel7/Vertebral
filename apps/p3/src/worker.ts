@@ -8,14 +8,14 @@
 
 import { flushCompileCache } from "node:module";
 import { join } from "node:path";
-import { createHost, defineFacet, type Facet, type IpcPort, ipcLink } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { createPluginRuntime, type PluginScript } from "@earendil-works/chord/plugins/runtime";
-import { processLock } from "@earendil-works/chord/workers/child";
-import * as v1 from "@earendil-works/p3/v1";
-import { reportError, Session } from "@earendil-works/p3/v1";
-import * as v1worker from "@earendil-works/p3/v1/worker";
-import { WorkerBusy, WorkerRuntime } from "@earendil-works/p3/v1/worker";
+import { createHost, defineFacet, type Facet, type IpcPort, ipcLink } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { createPluginRuntime, type PluginScript } from "@vertebral/chord/plugins/runtime";
+import { processLock } from "@vertebral/chord/workers/child";
+import * as v1 from "@vertebral/p3/v1";
+import { reportError, Session } from "@vertebral/p3/v1";
+import * as v1worker from "@vertebral/p3/v1/worker";
+import { WorkerBusy, WorkerRuntime } from "@vertebral/p3/v1/worker";
 import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/control.ts";
 import { type P3Principal, SERVER, workerPrincipal } from "./app.ts";
 import { openPrivateStore, privateDirectory } from "./files.ts";
@@ -146,7 +146,7 @@ function fatal(error: unknown): void {
  * The API's modules a session worker evaluates its plugins' worker facets with: this process's instances, by
  * specifier; never the server's module, which holds the HTTP stack.
  */
-export const WORKER_MODULES = { "@earendil-works/p3/v1": v1, "@earendil-works/p3/v1/worker": v1worker };
+export const WORKER_MODULES = { "@vertebral/p3/v1": v1, "@vertebral/p3/v1/worker": v1worker };
 
 /** The base's facet on a worker: it serves `WorkerRuntime` (the process values) and `WorkerBusy` (the counts' sum). */
 export function workerCoreFacet(runtime: WorkerRuntime): Facet<P3Principal> {

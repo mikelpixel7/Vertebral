@@ -142,9 +142,9 @@ The start script is the tutorial's `startTodo` with p3's values. It is base code
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startServer } from "@earendil-works/chord/app";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { pageScripts } from "@earendil-works/chord/surfaces";
+import { startServer } from "@vertebral/chord/app";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { pageScripts } from "@vertebral/chord/surfaces";
 import * as v1 from "@p3/app/v1";
 import { API, KINDS } from "./src/kinds.ts";
 import type { P3Principal } from "./src/principals.ts";
@@ -184,7 +184,7 @@ console.log(`Open ${app.ownerLink()}`);
 
 ```ts
 // apps/p3/worker.ts
-import { startWorker } from "@earendil-works/chord/app";
+import { startWorker } from "@vertebral/chord/app";
 import { API, KINDS } from "./src/kinds.ts";
 
 startWorker({ api: API, kinds: KINDS, onError: (error) => console.error("p3 session:", error) });
@@ -230,7 +230,7 @@ export function defineFacet(setup: (host: FacetHost<P3Principal>, self: FacetSel
 }
 
 export type { P3Principal } from "../../principals.ts";
-export { AppInfo, HostRuntime, KeepAlive, WorkerInfo } from "@earendil-works/chord/app";   // HostRuntime, KeepAlive: decision 1
+export { AppInfo, HostRuntime, KeepAlive, WorkerInfo } from "@vertebral/chord/app";   // HostRuntime, KeepAlive: decision 1
 ```
 
 The worker module declares the three registries a session's worker is built around. It declares them only (their
@@ -281,7 +281,7 @@ export function useRoute(): string;
 /** Moves the page to `path` without a reload (`history.pushState`). */
 export function navigate(path: string): void;
 
-export { useHold, useHost, useMessages, usePageState, useRegistry, useWatch } from "@earendil-works/chord/react";
+export { useHold, useHost, useMessages, usePageState, useRegistry, useWatch } from "@vertebral/chord/react";
 ```
 
 `Sidebar` and `Screens` are served by the page's own core facet in `src/web/main.tsx` (as example 61's `Panels`): the

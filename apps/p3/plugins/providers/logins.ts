@@ -3,7 +3,7 @@
 // a person's create step would. No caller is checked: only server code reaches these objects. `/v1/server` exports
 // `makeLogin`, `setCredential` and `ensureLogin`.
 
-import { type Ctx, callerKey, type P3Principal } from "@earendil-works/p3/v1";
+import { type Ctx, callerKey, type P3Principal } from "@vertebral/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
 import type { Source } from "../things/contract.ts";
 import { LoginStore, SignIns } from "./contract.server.ts";

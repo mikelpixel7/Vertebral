@@ -374,17 +374,17 @@ older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/d
   through the close function Chord's HTTP component now hands `links.opened(request, principal, close)`; not through
   `host.revoke`, which ends objects by principal and so would end the owner's shared objects for every device.
 - **The basics before iterating (owner, 2026-11-15):** slice 26 (the release build, the shipped package
-  `@earendil-works/p3` with types third-party plugins type-check against, the `p3` command with `server`, `status`,
+  `@vertebral/p3` with types third-party plugins type-check against, the `p3` command with `server`, `status`,
   `stop`, `restart`, a background supervisor, and several Pis on one machine by `--pi`/`--dir`), then slice 27 (a
   terminal client scaffold that `p3` connects to), then slice 25 (sign-in with Radius); further arguments (mirroring
-  coding-agent's where sensible) are iterations on that base. The API is `@earendil-works/p3/v1`, no shorthand; the
+  coding-agent's where sensible) are iterations on that base. The API is `@vertebral/p3/v1`, no shorthand; the
   built-in plugin is `@earendil-works/p3-sessions`; Chord exports the `Method` and `LiteralsSchema` types so
   contracts can be named in declarations. The lockfile change of the rename is OK.
 - **Fable plans and reviews, never builds (owner, 2026-11-15):** builders are Opus; Fable writes designs, briefs and
   reviews only. (Slice 14, the frame fixes, slice 1's redo and slice 26's first part were built by Fable before this
   rule; each went through review rounds by Opus, Sol and Astra with mutation checks.)
 - **Correction (2026-11-15):** p3's sign-in cookie is `p3-<id>`, named after the Pi's random id (slice 26, several
-  Pis on one machine), not `p3-sign-in` as the slice 1 redo entry says. The API package is `@earendil-works/p3`.
+  Pis on one machine), not `p3-sign-in` as the slice 1 redo entry says. The API package is `@vertebral/p3`.
 - **Stack traces in the release: names kept, no source maps (owner, 2026-11-16):** the release bundle keeps
   identifiers (`minifySyntax` and `minifyWhitespace` only), as coding-agent's bundle does, so a raw stack names real
   functions; no source maps ship. Mapping stacks to source positions (maps beside the bundle, a short-lived mapper
@@ -430,7 +430,7 @@ older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/d
   about 7 MiB above Node 24's and 50 failed one run in five on Node 26).
 - **p3 ships as a single executable, likely (owner, 2026-11-17):** p3 itself is likely distributed as a Node single
   executable application (SEA: one binary per platform with Node and p3's code inside), not installed from npm; the
-  packages (the API `@earendil-works/p3` that plugins type-check against, Chord and the others) still go to npm. First
+  packages (the API `@vertebral/p3` that plugins type-check against, Chord and the others) still go to npm. First
   step: the local release build (`release:p3:local`) also makes the executable, and the release tests, the memory test
   and the bench run against it beside the npm install, measured overnight. Later the release uploads the executables.
 - **Base entries live in `src/bootstrap/` (owner, 2026-11-18; refines "Base entries are named after what they are"):**

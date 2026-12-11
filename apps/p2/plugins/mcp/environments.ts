@@ -2,7 +2,7 @@
 // instance running there and closed with the last one. A connection lost meanwhile starts again at its next request
 // (pi-env); the daemon killed the programs it ran, and their instances reconnect.
 
-import type { Connection } from "@earendil-works/pi-env";
+import type { Connection } from "@vertebral/pi-env";
 import type { EnvConfig } from "../envs/config.ts";
 
 /** A connection to environment `name` configured as `config`, which starts at its first request. */

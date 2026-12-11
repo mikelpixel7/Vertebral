@@ -2,7 +2,7 @@
 // the notebook view's texts and the refusals a person can cause. Imported by the kind, the store and every facet that
 // renders.
 
-import { defineMessages, formatTime } from "@earendil-works/p3/v1";
+import { defineMessages, formatTime } from "@vertebral/p3/v1";
 
 /** The notes plugin's messages, by key. */
 export const messages = defineMessages("notes", {

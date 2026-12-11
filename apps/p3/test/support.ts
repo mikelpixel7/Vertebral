@@ -26,7 +26,7 @@ import {
 	until,
 	Workspace,
 	withGranted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { ensureLogin, setCredential } from "../plugins/providers/logins.ts";
 import { FAUX_PROVIDER, FauxScript, keyOf, type Step } from "./plugins/faux-login/contract.ts";
 import { Probe } from "./plugins/probe/contract.ts";
@@ -292,7 +292,7 @@ export function constantContract(name: string) {
  * `constantContract(name)` with `value`: a test writes it again with another value and applies it.
  */
 export function constantPlugin(name: string, value: string): string {
-	return `import { constant, defineFacet, remote, Session, str } from "@earendil-works/p3/v1";
+	return `import { constant, defineFacet, remote, Session, str } from "@vertebral/p3/v1";
 const Constant = remote(${JSON.stringify(`${name}.${name}`)}, {
 	version: 1,
 	params: { session: str() },

@@ -32,8 +32,8 @@ import {
 	union,
 	until,
 	type Writable,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import {
 	defineTool,
 	type ExecutionEnv,
@@ -46,7 +46,7 @@ import {
 	type OpenHarness,
 	SessionHarness,
 	section,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { within } from "../../../test/until.ts";
 import {
 	type HarnessLocation,

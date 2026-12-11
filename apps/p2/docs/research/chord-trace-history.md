@@ -187,7 +187,7 @@ state.activeRequests.set(envelope.id, active);
 const context = withAbortSignal(controller.signal, TODO_CONTEXT);
 ```
 
-It passed this fresh context through `sessions.executeServiceCall()` or `serverServices.invokeService()` to provider dispatch. `TODO_CONTEXT` has no caller telemetry value. The same behavior is visible at `1a7bc80e7`; `48dd1e2f0` changed imports from the agent adapter to `@earendil-works/chord/context`, not trace semantics.
+It passed this fresh context through `sessions.executeServiceCall()` or `serverServices.invokeService()` to provider dispatch. `TODO_CONTEXT` has no caller telemetry value. The same behavior is visible at `1a7bc80e7`; `48dd1e2f0` changed imports from the agent adapter to `@vertebral/chord/context`, not trace semantics.
 
 ### Cancellation did cross the old remote boundaries
 

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 /** The path of this machine's pi-env daemon; refused, naming where it looked and how to build it, if none. */
 export async function terminalDaemon(): Promise<string> {
 	const system = `${process.platform}-${process.arch}`;
-	const root = fileURLToPath(new URL("..", import.meta.resolve("@earendil-works/pi-env")));
+	const root = fileURLToPath(new URL("..", import.meta.resolve("@vertebral/pi-env")));
 	const candidates = [
 		join(root, "daemon", "target", "release", "pi-env"),
 		join(root, "bin", `pi-env-${system}`, "pi-env"),

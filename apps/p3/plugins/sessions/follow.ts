@@ -10,7 +10,7 @@ import {
 	deny,
 	type P3Principal,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { MyAnswer } from "../things/contract.ts";
 import type { SessionTick } from "./contract.ts";
 import { SessionKind } from "./kind.ts";

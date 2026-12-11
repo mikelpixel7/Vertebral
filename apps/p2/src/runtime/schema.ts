@@ -2,7 +2,7 @@
 // state and tool parameters declared before the switch to pi-schema keep their JSON and their Chord fingerprints, and
 // `propertiesOf` for building one object schema from another's properties (TypeBox's `schema.properties`).
 
-import { type Annotations, type Optional, opt, type Schema } from "@earendil-works/pi-schema";
+import { type Annotations, type Optional, opt, type Schema } from "@vertebral/pi-schema";
 
 /** `Type.Literal(value)`: the value with its JSON type (pi-schema's `lit` has no `type`). */
 export function literal<const V extends string | number | boolean>(value: V, options: Annotations<V> = {}): Schema<V> {

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { stripTerminalSequences, TuiAltScreen } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, TuiAltScreen } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { VirtualTerminal } from "../../../../packages/tui/test/virtual-terminal.ts";
 import quietToolsTui from "../../plugins/quiet-tools/tui.ts";

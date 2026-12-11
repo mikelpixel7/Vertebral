@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getModel } from "@earendil-works/pi-ai/compat";
+import { getModel } from "@vertebral/pi-ai/compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
@@ -9,8 +9,12 @@ import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createAllToolDefinitions, createAllTools } from "../src/core/tools/index.ts";
 import { wrapToolDefinition } from "../src/core/tools/tool-definition-wrapper.ts";
+import { TEST_ANTHROPIC_MODEL } from "./model-fixtures.ts";
 
 const strictToolNames = ["read", "bash", "powershell", "edit", "write"] as const;
+const availableStrictToolNames = strictToolNames.filter(
+	(name) => name !== "powershell" || process.platform === "win32",
+);
 
 describe("strict built-in tools", () => {
 	afterEach(() => vi.unstubAllEnvs());
@@ -19,7 +23,7 @@ describe("strict built-in tools", () => {
 		vi.stubEnv("PI_EXPERIMENTAL", experimental);
 		const definitions = createAllToolDefinitions(process.cwd());
 		const tools = createAllTools(process.cwd());
-		for (const name of strictToolNames) {
+		for (const name of availableStrictToolNames) {
 			expect(definitions[name].constrainedSampling).toEqual({ type: "json_schema", strict: "prefer" });
 			expect(tools[name].constrainedSampling).toEqual(definitions[name].constrainedSampling);
 		}
@@ -33,7 +37,7 @@ describe("strict built-in tools", () => {
 
 	it("preserves explicit opt-outs when wrapping definitions for execution", () => {
 		const definitions = createAllToolDefinitions(process.cwd());
-		for (const name of strictToolNames) {
+		for (const name of availableStrictToolNames) {
 			const definition = definitions[name];
 			const override = { ...definition, constrainedSampling: false as const };
 			expect(wrapToolDefinition(override).constrainedSampling).toBe(false);
@@ -46,7 +50,7 @@ describe("strict built-in tools", () => {
 		}
 	});
 
-	it.each([{ activeTools: [] }, { activeTools: ["read"] }, { activeTools: [...strictToolNames] }])(
+	it.each([{ activeTools: [] }, { activeTools: ["read"] }, { activeTools: [...availableStrictToolNames] }])(
 		"allows extensions to re-register tools without strict sampling: $activeTools",
 		async ({ activeTools }) => {
 			const cwd = mkdtempSync(join(tmpdir(), "pi-non-strict-tools-"));
@@ -64,7 +68,7 @@ describe("strict built-in tools", () => {
 					(pi) => {
 						pi.on("session_start", () => {
 							const definitions = createAllToolDefinitions(cwd);
-							for (const name of strictToolNames) {
+							for (const name of availableStrictToolNames) {
 								pi.registerTool({ ...definitions[name], constrainedSampling: false });
 							}
 							pi.setActiveTools(activeTools);
@@ -77,7 +81,7 @@ describe("strict built-in tools", () => {
 				const { session } = await createAgentSession({
 					cwd,
 					agentDir,
-					model: getModel("anthropic", "claude-sonnet-4-5"),
+					model: getModel("anthropic", TEST_ANTHROPIC_MODEL),
 					settingsManager,
 					sessionManager: SessionManager.inMemory(cwd),
 					resourceLoader,
@@ -87,7 +91,7 @@ describe("strict built-in tools", () => {
 					await session.bindExtensions({});
 					expect(session.getActiveToolNames()).toEqual(activeTools);
 					expect(session.systemPrompt).toBe(originalPrompt);
-					for (const name of strictToolNames) {
+					for (const name of availableStrictToolNames) {
 						expect(session.getToolDefinition(name)?.constrainedSampling).toBe(false);
 					}
 					for (const tool of session.state.tools) {

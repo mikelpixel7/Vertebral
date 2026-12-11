@@ -19,7 +19,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { collected, within } from "../../../test/until.ts";
 import { type AccessHandle, AccessHandles, Gives, ThingsStore } from "../contract.server.ts";
 import type { Party, Source } from "../contract.ts";

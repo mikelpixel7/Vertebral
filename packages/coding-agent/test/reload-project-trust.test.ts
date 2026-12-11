@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { registerFauxProvider } from "@earendil-works/pi-ai/compat";
+import { registerFauxProvider } from "@vertebral/pi-ai/compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
 import { discoverAndLoadExtensions } from "../src/core/extensions/loader.ts";

@@ -2,7 +2,7 @@
 // Durable contexts, a session's files (the kit's `Files`, its spaces and downloads) and environment helpers. Files a plugin's server and worker facets share import this.
 
 // Chord's store and its sync layer, for the backup plugin (`plugins/backup`): plugins reach Chord only through this API.
-export type { Store } from "@earendil-works/chord";
+export type { Store } from "@vertebral/chord";
 export {
 	type BatchInfo,
 	FileSyncStateStore,
@@ -20,7 +20,7 @@ export {
 	type SyncFileSystem,
 	type UploadResult,
 	uploadSession,
-} from "@earendil-works/chord/sync";
+} from "@vertebral/chord/sync";
 
 export * from "../../runtime/backup.ts";
 export * from "../../runtime/config-json.ts";

@@ -1,6 +1,6 @@
 import { join, type PlatformPath } from "node:path";
-import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Observer } from "@p2/app/v1/node";
 import { isLocalEnvironment } from "@p2/app/v1/worker";

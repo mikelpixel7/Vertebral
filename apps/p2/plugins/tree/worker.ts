@@ -2,7 +2,7 @@
 // current main conversation (forking a new branch where none ends at the chosen point), and the rules that come with
 // it: older branches are read-only, branches carry stored labels, and the session catalog follows `p2.main`, pushed by
 // the worker inside the method that changed it.
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@vertebral/pi-ai";
 import {
 	AgentDoc,
 	type ConversationId,
@@ -13,7 +13,7 @@ import {
 	type Harness,
 	type JsonObject,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import {
 	agentMessage,
 	type Context,

@@ -1,6 +1,6 @@
 // Bundled on the server, evaluated inside the locked-down worker. No Node transports or local facet loader.
-import type { Link, PluginFacet } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Link, PluginFacet } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import {
 	type Component,
 	type ProgramStatus,
@@ -8,7 +8,7 @@ import {
 	setKittyProtocolActive,
 	type Terminal,
 	TuiAltScreen,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { Access } from "../runtime/access.ts";
 import { createHost, hostErrorText, newerPeerProtocol } from "../runtime/chord.ts";
 import { type P2Principal, SERVER } from "../runtime/principals.ts";

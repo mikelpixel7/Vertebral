@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it, test } from "node:test";
-import { obj, str } from "@earendil-works/pi-schema";
+import { obj, str } from "@vertebral/pi-schema";
 import { BACKGROUND_CONTEXT, defineFacet, defineState, local, method, record, whenLive } from "@p2/app/v1";
 import { parseProjects } from "../../plugins/projects/config.ts";
 import { below, Projects, placeOn } from "../../plugins/projects/contract.ts";

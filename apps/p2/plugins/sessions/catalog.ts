@@ -1,7 +1,7 @@
 // The session catalog's rows (server): what the sidebar and the server need about each session while its worker is
 // off, as rows of the server's Chord store keyed by the session's address (decision "Documents and table rows can belong
 // to a host"), so a session's export, import and delete carry them. Durable owns transcripts.
-import { arr } from "@earendil-works/pi-schema";
+import { arr } from "@vertebral/pi-schema";
 import {
 	columnBool,
 	columnInt,

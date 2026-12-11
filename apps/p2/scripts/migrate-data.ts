@@ -17,11 +17,11 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { encodeJsonl, openStore, sqliteBackend } from "@earendil-works/chord";
-import { filesFacet } from "@earendil-works/chord/app/files";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { encodeJsonl, openStore, sqliteBackend } from "@vertebral/chord";
+import { filesFacet } from "@vertebral/chord/app/files";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
+import { openNodeSqliteStorage } from "@vertebral/pi-durable/storage/sqlite/node";
 import { type Ctx, createHost, type Ref } from "../src/runtime/chord.ts";
 import { hostFiles, hostStore, openHostStore, serverDirectory, sessionDirectory } from "../src/runtime/host-dirs.ts";
 import { HOST } from "../src/runtime/principals.ts";

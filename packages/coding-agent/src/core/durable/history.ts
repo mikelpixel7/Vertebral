@@ -1,6 +1,6 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Conversation, Cursor, EntryId, EntryRecord } from "@earendil-works/pi-durable";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { Conversation, Cursor, EntryId, EntryRecord } from "@vertebral/pi-durable";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import type { ContextEditableContent, SessionEntry, SessionManager, SessionTreeNode } from "../session-manager.ts";
 import { type CompactionMetadata, readCompactionSummary } from "./compaction.ts";
 import { projectEntryMessages } from "./events.ts";

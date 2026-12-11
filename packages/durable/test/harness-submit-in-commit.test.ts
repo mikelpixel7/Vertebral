@@ -1,14 +1,14 @@
 // Admission for hosts that must not start runs: `whenIdle: "reject"`, and `submit(tx, draft)` inside the caller's
 // commit (#11149).
 
-import { withTelemetry } from "@earendil-works/chord/context";
+import { withTelemetry } from "@vertebral/chord/context";
 import {
 	type AssistantMessage,
 	type FauxResponseStep,
 	fauxAssistantMessage,
 	fauxText,
 	fauxToolCall,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	type Conversation,
 	ConversationBusy,
@@ -25,9 +25,9 @@ import {
 	type SubmissionId,
 	type Tx,
 	UserEntry,
-} from "@earendil-works/pi-durable";
-import { obj } from "@earendil-works/pi-schema";
-import { InMemoryTelemetryContext } from "@earendil-works/pi-telemetry";
+} from "@vertebral/pi-durable";
+import { obj } from "@vertebral/pi-schema";
+import { InMemoryTelemetryContext } from "@vertebral/pi-telemetry";
 import { describe, expect, it } from "vitest";
 import { type ChatSetup, chatSetup, openChat, unanswered, waitFor } from "./chat-support.ts";
 import { addTask, addTool } from "./harness-support.ts";

@@ -21,8 +21,8 @@ import {
 	until,
 	type Writable,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import {
 	type ConversationView,
 	createModels,
@@ -34,7 +34,7 @@ import {
 	SessionHarness,
 	StoreStorage,
 	WorkerRuntime,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { assertGranted } from "../../../test/granted.ts";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { sessionRow, standIns } from "../../harness/test/stubs.ts";

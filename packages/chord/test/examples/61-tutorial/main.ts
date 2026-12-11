@@ -12,9 +12,9 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { StoredTrace } from "@earendil-works/pi-telemetry";
-import { renderTrace } from "@earendil-works/pi-telemetry/render";
 import { List } from "@todo/app/v1";
+import type { StoredTrace } from "@vertebral/pi-telemetry";
+import { renderTrace } from "@vertebral/pi-telemetry/render";
 import { WebSocket } from "ws";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import {

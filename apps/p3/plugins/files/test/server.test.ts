@@ -20,7 +20,7 @@ import {
 	type P3Principal,
 	type Reference,
 	until,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type BinaryReader,
 	FileError,
@@ -28,8 +28,8 @@ import {
 	type HttpRequest,
 	type HttpResponse,
 	ServerRuntime,
-} from "@earendil-works/p3/v1/server";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1/server";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { MachineHosts, type StagedFile } from "../../environments/contract.server.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";

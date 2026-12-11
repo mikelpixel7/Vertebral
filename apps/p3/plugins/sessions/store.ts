@@ -33,8 +33,8 @@ import {
 	str,
 	union,
 	until,
-} from "@earendil-works/p3/v1";
-import { ServerRuntime, WorkerRunners } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { ServerRuntime, WorkerRunners } from "@vertebral/p3/v1/server";
 import { checkMachine } from "../environments/contract.server.ts";
 import { MACHINE_KIND } from "../environments/contract.ts";
 import { OneThing, ThingsStore } from "../things/contract.server.ts";

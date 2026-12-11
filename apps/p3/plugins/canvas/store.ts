@@ -25,7 +25,7 @@ import {
 	str,
 	sub,
 	type Tx,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { Caller } from "../things/contract.ts";
 import { MAX_SHAPES, PlacedShape, Shape, sameCaller } from "./kind.ts";
 import { messages } from "./messages.ts";

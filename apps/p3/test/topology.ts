@@ -18,14 +18,14 @@ import {
 	memoryLinkPair,
 	openStore,
 	sqliteBackend,
-} from "@earendil-works/chord";
-import type { Context } from "@earendil-works/chord/context";
-import { createHttp, type HttpError } from "@earendil-works/chord/http";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { type P3Principal, Server, Session } from "@earendil-works/p3/v1";
-import { type ServerRuntime, ThingsStore } from "@earendil-works/p3/v1/server";
-import type { WorkerRuntime } from "@earendil-works/p3/v1/worker";
-import { InMemoryTelemetryContext } from "@earendil-works/pi-telemetry";
+} from "@vertebral/chord";
+import type { Context } from "@vertebral/chord/context";
+import { createHttp, type HttpError } from "@vertebral/chord/http";
+import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
+import { type P3Principal, Server, Session } from "@vertebral/p3/v1";
+import { type ServerRuntime, ThingsStore } from "@vertebral/p3/v1/server";
+import type { WorkerRuntime } from "@vertebral/p3/v1/worker";
+import { InMemoryTelemetryContext } from "@vertebral/pi-telemetry";
 import controlServer from "../plugins/control/server.ts";
 import environmentsServer from "../plugins/environments/server.ts";
 import environmentsWorker from "../plugins/environments/worker.ts";

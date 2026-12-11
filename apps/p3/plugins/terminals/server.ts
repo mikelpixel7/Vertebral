@@ -8,8 +8,8 @@
 // (decision 89). A Terminals thing that goes takes its terminals with it (its delete hook), and a workspace that goes
 // takes the terminals opened there (`workspaceGone`, ERNDL-1143).
 
-import { type Context, contribute, defineFacet, forbidden, invalid, withCancel } from "@earendil-works/p3/v1";
-import { Http } from "@earendil-works/p3/v1/server";
+import { type Context, contribute, defineFacet, forbidden, invalid, withCancel } from "@vertebral/p3/v1";
+import { Http } from "@vertebral/p3/v1/server";
 import { checkMachine, machineAvailable } from "../environments/contract.server.ts";
 import {
 	TERMINAL_BACKLOG,

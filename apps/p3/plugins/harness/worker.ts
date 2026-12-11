@@ -24,7 +24,7 @@ import {
 	type SessionState,
 	until,
 	withAbortSignal,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	type Conversation,
 	type ConversationId,
@@ -37,7 +37,7 @@ import {
 	StoreStorage,
 	WorkerBusy,
 	WorkerRuntime,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { type HarnessLocation, type Held, HeldThings, ThingHarnessParts } from "../things/contract.worker.ts";
 import { activityOf, serialized } from "./activity.ts";
 import { AgentParts, type ModelRef, type Parts } from "./agent-parts.ts";

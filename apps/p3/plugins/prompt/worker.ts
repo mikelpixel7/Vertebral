@@ -5,8 +5,8 @@
 // the closer set's, and the tool `skills_read({ name })`, which reads the text through the held reference of the set
 // that owns the name. A skill's files stay on the Pi for now: the tool names them.
 
-import { contribute, defineFacet, forbidden, invalid, obj, str } from "@earendil-works/p3/v1";
-import { defineTool, type PromptSection } from "@earendil-works/p3/v1/worker";
+import { contribute, defineFacet, forbidden, invalid, obj, str } from "@vertebral/p3/v1";
+import { defineTool, type PromptSection } from "@vertebral/p3/v1/worker";
 import { type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { type Instructions, InstructionsKind, type Language } from "./instructions-kind.ts";
 import { type Skill, type Skills, SkillsKind } from "./skills-kind.ts";

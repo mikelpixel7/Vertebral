@@ -15,8 +15,8 @@ import {
 	type ParamsOf,
 	type PluginFacet,
 	type Reference,
-} from "@earendil-works/p3/v1";
-import { type TestedPlugin, testPlugin } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { type TestedPlugin, testPlugin } from "@vertebral/p3/v1/testing";
 import { ThingsStore } from "../contract.server.ts";
 import type { Party, Source } from "../contract.ts";
 import {

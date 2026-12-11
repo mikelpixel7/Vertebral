@@ -18,8 +18,8 @@ import {
 	reportError,
 	type TableItem,
 	type Writable,
-} from "@earendil-works/p3/v1";
-import { WorkerRuntime } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { WorkerRuntime } from "@vertebral/p3/v1/worker";
 import {
 	type Held,
 	type HeldThing,

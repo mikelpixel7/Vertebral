@@ -30,7 +30,7 @@ worker loads.
 A plugin's own tests live in its `test/` folder (`plugins/<name>/test/<file>.test.ts`): no build reads that folder and
 no release ships it. Both of its tiers are there: the plugin tier (`testPlugin`, one file per source file) and its end
 to end cases (`testServer`: HTTP, `/chord` links, workers, an apply, a restart; the sign-in plugin's and the runner's).
-They import the API only, as a third party's do, both helpers from `@earendil-works/p3/v1/testing`, never p3's
+They import the API only, as a third party's do, both helpers from `@vertebral/p3/v1/testing`, never p3's
 `src/`; one exception, `WORKER` (`src/install.ts`) where the runner's own tests fork a real worker. `test/` holds the
 tests of the base and of the whole (the topology, the command, the release, the query plans).
 
@@ -44,7 +44,7 @@ close. Chord's HTTP component is not there: its registries (`Http`, `Authenticat
 `plugins/sessions/test/session.test.ts`.
 
 ```ts
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 const t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), {
 	kind: "server",                            // or { kind: "worker", session: "s1" }
 	stubs: [],                                 // small facets serving the contracts t.unserved() lists
@@ -83,7 +83,7 @@ plugin serving one value), `alive`, and for launched processes `launch` (a foreg
 Models: `test/skeleton.test.ts`, `plugins/sign-in/test/sign-ins.test.ts`.
 
 ```ts
-import { testServer } from "@earendil-works/p3/v1/testing";
+import { testServer } from "@vertebral/p3/v1/testing";
 const t = await testServer({ plugins: [fileURLToPath(new URL("../", import.meta.url))] }, context);
 try {
 	const client = await t.client(context);
@@ -113,7 +113,7 @@ loaded from the Pi's user root, called by a client of the compiled API). Run the
 ## What every package tests
 
 1. **Each case of the plan,** in its tier, named after the rule it pins.
-2. **Effects the test caused:** `until(member, done, ctx)` (`@earendil-works/p3/v1`, the one the base and the
+2. **Effects the test caused:** `until(member, done, ctx)` (`@vertebral/p3/v1`, the one the base and the
    plugins use) for changes made elsewhere; after a call on the same reference the value is already there;
    `eventually(probe, done)` (`test/until.ts`) only for what no watchable shows (a process's exit, a file). No sleeps
    for synchronization. `test/until.ts` imports nothing of p3: a built-in plugin's own tests use it too.
@@ -138,7 +138,7 @@ loaded from the Pi's user root, called by a client of the compiled API). Run the
 8. **Reviewers' reproductions** become regression tests.
 9. **Mutation check** before reporting: undo each rule and fix one at a time in a copy under `/tmp`; a test must fail
    for each. The copy needs its own package links: copy `apps/p3` to `/tmp/x/apps/p3` and make
-   `/tmp/x/node_modules/@earendil-works/` a directory of links, `p3` to the copy and every other entry to the
+   `/tmp/x/node_modules/@vertebral/` a directory of links, `p3` to the copy and every other entry to the
    repository's (linking the whole scope makes p3 resolve to the checkout, and mutations do nothing).
 10. **Serial and loaded:** the suite passes with `--test-concurrency=1` and with four `npm test` at once.
 11. **No leaks:** a failed case closes its sockets and processes (`t.after`, `finally`); one leak hangs the runner.

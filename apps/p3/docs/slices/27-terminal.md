@@ -145,7 +145,7 @@ server sends runs in it. Quitting the client leaves the background server runnin
   on the first request). A base that fails to build is reported `base_build` and makes the surface's routes answer
   503; the server runs on.
 - `KINDS` gains `terminal: { platform: "node" }` (decision 6), so the plugins component builds each plugin's
-  `terminal.ts` with `@earendil-works/p3/v1` and `/v1/terminal` as host packages; the surface publishes them as
+  `terminal.ts` with `@vertebral/p3/v1` and `/v1/terminal` as host packages; the surface publishes them as
   registered scripts and one combined file.
 - The server serves no `ThemeChoice` and no `LocaleChoice` yet (cut with the kit, slice 16): the client's theme is the
   fallback of its mode and its language the first catalog offered for the system's locales (English). Chord's
@@ -210,7 +210,7 @@ apps/p3/
   terminal.ts                      the terminal entry (the sandbox's base bundle): startTerminalRuntime, the core facet
                                    serving TerminalViews, the frame
   src/terminal.ts                  plain p3's terminal: whether it runs (a terminal, Node), the transport, startTerminal
-  src/api/v1/terminal.ts           @earendil-works/p3/v1/terminal: what terminal facets import
+  src/api/v1/terminal.ts           @vertebral/p3/v1/terminal: what terminal facets import
   src/commands.ts                  start: the server's record returned to its caller, the link printed by the caller
   bin.ts                           plain p3: the terminal or the link; the help text
   src/install.ts                   + TERMINAL: the terminal entry, source or dist/terminal.js
@@ -244,15 +244,15 @@ packages/chord/src/node/tui/launcher.ts   + transport (decision 3; a Chord chang
 - `tuiSurface(server, { kind, plugins, entry, conditions?, tsconfig? })` (`packages/chord/src/node/surfaces/tui.ts`):
   `facet`, `step(name)`, `build()`, `built`; `TuiStart`; `TUI_PREFIX` `/_chord/tui/`.
 - `TuiScripts` (`packages/chord/src/surfaces/scripts.ts`), `defineRegistry` (`src/registries/registry.ts`),
-  `defineMessages` (`src/surfaces/messages.ts`), all through `@earendil-works/p3/v1`'s re-export of Chord's root.
+  `defineMessages` (`src/surfaces/messages.ts`), all through `@vertebral/p3/v1`'s re-export of Chord's root.
 - `SessionsList`, `Sessions`, `SessionRow`, `CODING` (`plugins/sessions/contract.ts`), owner variant only.
 - `ask`, `proven` (`src/ask.ts`), `holder` (`src/kit/running.ts`), `IDENTITY_PATH` (`src/kit/identity.ts`).
 
 **PROPOSED:**
 
 ```ts
-// src/api/v1/terminal.ts: @earendil-works/p3/v1/terminal
-export { TuiScope, type BridgeTerminal, type TerminalTheme } from "@earendil-works/chord/tui";
+// src/api/v1/terminal.ts: @vertebral/p3/v1/terminal
+export { TuiScope, type BridgeTerminal, type TerminalTheme } from "@vertebral/chord/tui";
 
 /** A view of the terminal client: what one plugin shows in the frame's body. */
 export type TerminalView = {
@@ -491,7 +491,7 @@ plugin (shell PTYs) whose pane would be "a terminal" too: `plugins/terminals/ter
 plugin's terminal facet.
 
 **Options.**
-- **A.** Kind `terminal`, module `@earendil-works/p3/v1/terminal`, file `terminal.ts`; slice 19's plugin keeps
+- **A.** Kind `terminal`, module `@vertebral/p3/v1/terminal`, file `terminal.ts`; slice 19's plugin keeps
   `terminals` and its things are "shells" or "PTYs" in prose.
 - **B.** Kind `tui`, module `/v1/tui`, file `tui.ts`, as Chord and p2.
 - **C.** Kind `terminal`, and slice 19's plugin renamed (`shells`).

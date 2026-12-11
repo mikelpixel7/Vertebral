@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/p3/v1";
 import { kindServer, refused } from "../../things/test/kind-server.ts";
 import { ChecklistKind, MAX_ITEMS } from "../kind.ts";
 import checklistServer from "../server.ts";

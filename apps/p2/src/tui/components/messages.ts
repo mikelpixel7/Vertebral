@@ -1,8 +1,8 @@
 // Copied from coding-agent interactive/components/{user-message,assistant-message,compaction-summary-message}.ts with
 // the instance theme (section 5.4) and sanitized server text. p2 additions to the user message (section 1.3): author
 // label with the guest "unverified name" note, peer attribution, reply quote, plugin note, files and image count.
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { Box, Container, Markdown, MouseRegion, Spacer, Text } from "@earendil-works/pi-tui";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import { Box, Container, Markdown, MouseRegion, Spacer, Text } from "@vertebral/pi-tui";
 import { plainReferences } from "../../runtime/references.ts";
 import type { TuiSettings } from "../../runtime/tui-preferences.ts";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../runtime/tui-renderers.ts";

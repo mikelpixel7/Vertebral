@@ -1,4 +1,4 @@
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@earendil-works/pi-schema";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	evolve,

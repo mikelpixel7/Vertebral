@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Api, Model } from "@earendil-works/p3/v1";
+import type { Api, Model } from "@vertebral/p3/v1";
 import {
 	type CatalogRequest,
 	CHECK_EVERY_MS,

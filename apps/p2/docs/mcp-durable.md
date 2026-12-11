@@ -422,7 +422,7 @@ If skipped, WP6 copies `createMcpToolName` and `mcpNamespace` into p2 and notes 
 
 Not MCP work, done. Before WP6:
 
-1. p2 imports Chord v2 (`rg -l "@earendil-works/chord/old" apps/p2` finds nothing).
+1. p2 imports Chord v2 (`rg -l "@vertebral/chord/old" apps/p2` finds nothing).
 2. WP1-3 (and 4) are in the tree p2 builds against.
 3. Add `"@earendil-works/pi-mcp": "<current version>"` and `"@earendil-works/pi-env"` (if p2 does not have it yet) to
    `apps/p2/package.json`; refresh the lockfile with `npm install --package-lock-only --ignore-scripts`; commit lockfile

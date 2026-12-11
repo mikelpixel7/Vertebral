@@ -12,9 +12,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
-import { constant, query } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { arr, compile, obj, opt, str } from "@earendil-works/pi-schema";
+import { constant, query } from "@vertebral/chord";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { arr, compile, obj, opt, str } from "@vertebral/pi-schema";
 import { Shares } from "../plugins/sharing/contract.ts";
 import {
 	GrantRows,

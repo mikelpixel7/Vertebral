@@ -2,8 +2,8 @@
 // and the OAuth sign-ins) and its view per principal (`Mcp`: a session worker sets its locations and calls tools; the
 // owner sees and restarts instances and signs in and out of HTTP servers).
 
-import type { CallToolResult, ToolAnnotations } from "@earendil-works/pi-mcp";
-import { arr, int, nul, obj, oneOf, opt, type Static, str, union, unknown } from "@earendil-works/pi-schema";
+import type { CallToolResult, ToolAnnotations } from "@vertebral/pi-mcp";
+import { arr, int, nul, obj, oneOf, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	grantable,
 	LocationSchema,

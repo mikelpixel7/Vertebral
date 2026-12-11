@@ -3,7 +3,7 @@
 // reports its state (`SessionBackup`). The owner sees how many sessions are in each state (`Backups.counts`) and the
 // sessions in one state (`BackupsList`). Uploads and targets come in later steps.
 
-import { admitOwner, constant, defineFacet, forbidden } from "@earendil-works/p3/v1";
+import { admitOwner, constant, defineFacet, forbidden } from "@vertebral/p3/v1";
 import { Backups, BackupsList, SessionBackup } from "./contract.ts";
 import { BackupStore, serveStore } from "./store.ts";
 

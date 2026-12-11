@@ -12,7 +12,7 @@ import {
 	SelectList,
 	Spacer,
 	Text,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import { keyHint, lineText, type RenderContext } from "../render-context.ts";
 
 /** Key matching over pi's ids (the runtime's manager, installed with setKeybindings). */

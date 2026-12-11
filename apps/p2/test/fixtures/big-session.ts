@@ -1,7 +1,7 @@
 // A long synthetic conversation as Durable entry drafts (Node tests and scripts/measure-view.ts): turns of a person's
 // input, a thinking answer that calls tools, the tools' results (some large, as reads and builds produce) and a closing
 // answer. Deterministic, so sizes compare across runs.
-import type { EntryDraft } from "@earendil-works/pi-durable";
+import type { EntryDraft } from "@vertebral/pi-durable";
 
 const usage = (input: number) => ({
 	input,

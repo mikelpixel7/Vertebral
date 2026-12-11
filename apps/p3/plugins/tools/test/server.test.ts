@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@vertebral/p3/v1";
 import { collected, within } from "../../../test/until.ts";
 import { OneThing } from "../../things/contract.server.ts";
 import { ThingKinds } from "../../things/kind.ts";

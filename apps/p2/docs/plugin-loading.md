@@ -56,9 +56,9 @@ Non-goals (v1):
   **Project scope:** the base scope plus the approved project plugins of one directory.
 - **Scope key:** `(env id, canonical session cwd)`. **Revision:** the digest of an immutable project snapshot (6.2).
 - **Host packages:** packages the running p2 supplies to every plugin as single instances: p2's API
-  (`@p2/app/v1`, re-exporting the part of Chord v2 plugins use, with per-kind modules), `@earendil-works/pi-ai`, `pi-codemode`, `pi-durable`, `pi-env`, `pi-tui`, `pi-schema` (all `@earendil-works/`),
+  (`@p2/app/v1`, re-exporting the part of Chord v2 plugins use, with per-kind modules), `@earendil-works/pi-ai`, `pi-codemode`, `pi-durable`, `pi-env`, `pi-tui`, `pi-schema` (all `@vertebral/`),
   `react`, `react-dom` (with subpaths such as `react/jsx-runtime`, `react-dom/client`), and p2 itself
-  (`@earendil-works/p2/runtime/*`, `@earendil-works/p2/plugins/*`).
+  (`@vertebral/p2/runtime/*`, `@vertebral/p2/plugins/*`).
 - **Data directory:** `P2_DATA_DIR` (default `~/.pi/p2`), written `<data>` below.
 
 ## 3. Sources
@@ -116,7 +116,7 @@ A plugin refers to another plugin's modules in one of two ways:
 - **Relative imports** within its own root (`../chat/contract.ts`), as built-ins do.
 - **`p2:plugins/<name>/<path>`** across roots: a virtual specifier resolved **per scope** to wherever plugin `<name>`
   lives in that scope (built-in, global, package or snapshot), by the facet bundler's resolver (14.2).
-  `@earendil-works/p2/plugins/<name>/…` stays the name for built-in contracts (it resolves to the host's files).
+  `@vertebral/p2/plugins/<name>/…` stays the name for built-in contracts (it resolves to the host's files).
 
 Under D each facet is its own bundle, so another plugin's file is **copied into the importing facet** (14.4, B2).
 Cross-plugin imports are therefore limited to contracts and side-effect-free modules (`contract.ts`, `protocol.ts`, an
@@ -383,7 +383,7 @@ So everything under `apps/p2/src/**` is host code too (14.4, B3), although plugi
 ### 9.2 Mapping
 
 Under D (14.2) the base bundle contains every host package and `apps/p2/src/**` once. Each facet bundle marks them
-external (an esbuild `onResolve` plugin: bare host specifiers, `@earendil-works/p2/*`, and relative paths that leave
+external (an esbuild `onResolve` plugin: bare host specifiers, `@vertebral/p2/*`, and relative paths that leave
 the plugin into `apps/p2/src/`) and receives them as parameters when it is evaluated. A check fails the build if a
 facet bundle contains a host package or a `src/**` file (14.5).
 
@@ -409,7 +409,7 @@ a plugin compiled against v1 types would break at runtime.
 
 ### 9.3 Publishing
 
-When p2 becomes an npm package (`@earendil-works/p2`, compiled JavaScript with an `exports` map for `./runtime/*`,
+When p2 becomes an npm package (`@vertebral/p2`, compiled JavaScript with an `exports` map for `./runtime/*`,
 `./plugins/*` contracts and the CLI), built-ins live in `dist/plugins/`. Plugin authors list p2 as a
 `devDependency` and `peerDependency`; the loader checks the peer range (meaningless in repo mode, where the package
 is `p2@0.0.1`, so skipped there). Needed work: an installation-relative resolver (the source resolver reads the
@@ -491,7 +491,7 @@ Each step lands with its tests; later steps assume earlier ones.
 | # | Step | Acceptance (tests) |
 | --- | --- | --- |
 | 1 | **Roots and discovery:** multi-root `listPlugins`, module→plugin map, `plugins.disabled`, name rules, per-plugin loading. Under Vite, the hard-coded web list becomes a generated virtual module of the selected plugins, so disabling works on every surface. | a disabled plugin whose module top level records a side effect is never imported (server, worker, web, TUI); a plugin whose `setup` throws yields a notice and the others load; two plugins with one name, or a contract name without prefix, are refused with a notice; load order stays irrelevant |
-| 2 | **Host mapping and global plugins:** D bundles for server and worker facets (12.1, step 5), `p2:plugins/…`, `<data>/plugins`. External web facets are listed as "waiting for the web bundle" until step 4; TUI works now (esbuild). | a global plugin with its own `node_modules/@earendil-works/chord/old` gets the host instance (`isChordError` and `Ctx` checks pass across); its own npm dependency is bundled and runs; `import.meta.url` is its real file (injected); a global plugin named like a built-in is refused; reloading it 6× leaves no more generations alive than 3× |
+| 2 | **Host mapping and global plugins:** D bundles for server and worker facets (12.1, step 5), `p2:plugins/…`, `<data>/plugins`. External web facets are listed as "waiting for the web bundle" until step 4; TUI works now (esbuild). | a global plugin with its own `node_modules/@vertebral/chord/old` gets the host instance (`isChordError` and `Ctx` checks pass across); its own npm dependency is bundled and runs; `import.meta.url` is its real file (injected); a global plugin named like a built-in is refused; reloading it 6× leaves no more generations alive than 3× |
 | 3 | **Global packages:** install/remove/update/list, staged atomic installs, lockfiles, resources (skills, prompts, themes). | npm and https-git installs load; a package with a host peer gets no physical host copy at runtime; an interrupted update keeps the old revision working; a native addon is refused; an http git source is refused; a skill from a package appears in `/skill:` |
 | 4 | **D web bundles with push** (a base bundle plus one classic script and one CSS file per facet; the TUI likewise), then remove Vite (list below). | two owner tabs reload via `ClientBundle` after a web edit and Reload, without `visibilitychange`; a guest can fetch the base bundle's assets but no `/src/…` path; the terminal's wasm loads; the page has a CSP nonce and works with the existing CSP; bundles are cached immutable and manifests `no-store`; a failed web build keeps the old bundle and no backend change commits |
 | 5 | **Project scopes and trust:** snapshots, `trust.json`, catalog scope, bootstrap and `/__p2_web/scope`, TUI `?session=`, launcher partitioning, per-worker install (7.4), provenance and fallbacks, skills/prompts gate, slot restriction. | see below |

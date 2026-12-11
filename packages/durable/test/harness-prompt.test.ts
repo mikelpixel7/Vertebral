@@ -1,5 +1,5 @@
-import type { SystemMessage, Tool } from "@earendil-works/pi-ai";
-import { getCurrentTools, toToolDeclaration } from "@earendil-works/pi-ai/utils/transcript";
+import type { SystemMessage, Tool } from "@vertebral/pi-ai";
+import { getCurrentTools, toToolDeclaration } from "@vertebral/pi-ai/utils/transcript";
 import {
 	type Conversation,
 	createRegistry,
@@ -11,8 +11,8 @@ import {
 	SystemEntry,
 	type ToolRegistration,
 	wrapSection,
-} from "@earendil-works/pi-durable";
-import { obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { obj } from "@vertebral/pi-schema";
 import { describe, expect, it } from "vitest";
 import { resolveAgent, resolveSettings } from "../src/harness/agent.ts";
 import { planSystemEntries, renderSections, replaySections } from "../src/harness/prompt.ts";

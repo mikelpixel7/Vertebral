@@ -7,7 +7,7 @@ import {
 	type KeybindingsConfig,
 	type KeyId,
 	TUI_KEYBINDINGS,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 
 export type KeyPlatform = { platform: string; windowsKeys: boolean };
 export const DEFAULT_KEY_PLATFORM: KeyPlatform = { platform: "linux", windowsKeys: false };
@@ -82,7 +82,7 @@ export function appKeybindings({ platform, windowsKeys }: KeyPlatform) {
 }
 export type AppKeybinding = keyof ReturnType<typeof appKeybindings>;
 type AppBindings = { [K in AppKeybinding]: true };
-declare module "@earendil-works/pi-tui" {
+declare module "@vertebral/pi-tui" {
 	interface Keybindings extends AppBindings {}
 }
 

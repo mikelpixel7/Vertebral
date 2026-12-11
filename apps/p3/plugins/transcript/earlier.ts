@@ -2,8 +2,8 @@
 // Durable's window drops its oldest entries in one splice once it holds too many; when entries were loaded before it,
 // the ones it dropped are fetched too, so nothing a person loaded disappears from between them.
 
-import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/p3/v1";
-import type { ConversationView, EntryRecord } from "@earendil-works/p3/v1/web";
+import { BACKGROUND_CONTEXT, type Context } from "@vertebral/p3/v1";
+import type { ConversationView, EntryRecord } from "@vertebral/p3/v1/web";
 import { useEffect, useState } from "react";
 
 /** What `Transcript`'s `entries` answers: a page of entries, newest last, and whether more lie before it. */

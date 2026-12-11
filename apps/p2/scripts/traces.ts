@@ -8,8 +8,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { openTelemetryStore } from "@earendil-works/chord/telemetry-sqlite/node";
-import { renderTrace } from "@earendil-works/pi-telemetry/render";
+import { openTelemetryStore } from "@vertebral/chord/telemetry-sqlite/node";
+import { renderTrace } from "@vertebral/pi-telemetry/render";
 import { telemetryStore } from "../src/runtime/host-dirs.ts";
 
 const { values } = parseArgs({

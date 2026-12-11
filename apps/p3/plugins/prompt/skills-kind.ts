@@ -4,7 +4,7 @@
 // skills there are. Use, for agents, gives `read`: a skill's text and the names of its files. The folder is the set's
 // setting, changed with Configure where it is linked (decision 91); a set without one has no skills. No guests.
 
-import { arr, method, obj, type Static, str } from "@earendil-works/p3/v1";
+import { arr, method, obj, type Static, str } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";
 

@@ -1,7 +1,7 @@
 // The things plugin's texts on the page (decision 65: everything that reaches the UI is a message): the navigator, the
 // Settings view (who is here, what is here, who may), the add-thing picker and the invite dialog.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The page's messages of the things plugin, by key. */
 export const page = defineMessages("things.page", {

@@ -16,7 +16,7 @@ import {
 	str,
 	union,
 	unknown,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 
 /** A machine's type (a `MachineTypes` entry's name), its settings (that type's) and their revision. */
 export const MachineRow = obj({ machine: str(), type: str(), settings: unknown(), revision: int() });

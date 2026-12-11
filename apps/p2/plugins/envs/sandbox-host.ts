@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { type RemotePlatform, type SshTarget, sshArguments } from "@earendil-works/pi-env";
+import { type RemotePlatform, type SshTarget, sshArguments } from "@vertebral/pi-env";
 import { DEFAULT_DISK_GB, type GondolinEnvConfig } from "./config.ts";
 import type { SecretMeta } from "./secrets.ts";
 

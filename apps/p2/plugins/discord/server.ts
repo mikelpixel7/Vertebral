@@ -3,7 +3,7 @@
 // and the owner's `Discord` view. Linking moves the session into a sandbox and locks it to the picked resources;
 // unlinking lifts the lock.
 import { join } from "node:path";
-import { obj } from "@earendil-works/pi-schema";
+import { obj } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,

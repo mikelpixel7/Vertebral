@@ -9,7 +9,7 @@ import {
 	type EntryId,
 	type EntryRecord,
 	ROOT_CONVERSATION_ID,
-} from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat, type ModelMeta } from "../../plugins/chat/contract.ts";
 import chatTui, { ChatSurface } from "../../plugins/chat/tui.ts";
 import { SESSIONS_OWNER, type Session, Sessions } from "../../plugins/sessions/contract.ts";

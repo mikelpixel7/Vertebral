@@ -5,7 +5,7 @@
 // messages (which carry the generation they were sent in), the task that ends an older generation's work
 // (`Stopper`), and the move of version 1's per-conversation documents into the session's.
 
-import type { Context } from "@earendil-works/p3/v1";
+import type { Context } from "@vertebral/p3/v1";
 import {
 	type Agent,
 	type ConversationId,
@@ -18,7 +18,7 @@ import {
 	type Models,
 	type ModelThinkingLevel,
 	type TaskId,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import type { HarnessTool } from "../things/contract.worker.ts";
 import type { ModelRef } from "./agent-parts.ts";
 

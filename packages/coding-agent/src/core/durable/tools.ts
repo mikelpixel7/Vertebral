@@ -1,9 +1,9 @@
 // Adapts pi's existing tool definitions to Durable's execution and result channels.
-import { type Context, withAbortSignal } from "@earendil-works/chord/context";
-import { overlap } from "@earendil-works/chord/delta";
-import { copyJson, type JsonValue } from "@earendil-works/chord/json";
-import { contentText, type ImageContent, type TextContent } from "@earendil-works/pi-ai";
-import { defineTool, type JsonObject, type ToolExecutionApi, type ToolRegistration } from "@earendil-works/pi-durable";
+import { type Context, withAbortSignal } from "@vertebral/chord/context";
+import { overlap } from "@vertebral/chord/delta";
+import { copyJson, type JsonValue } from "@vertebral/chord/json";
+import { contentText, type ImageContent, type TextContent } from "@vertebral/pi-ai";
+import { defineTool, type JsonObject, type ToolExecutionApi, type ToolRegistration } from "@vertebral/pi-durable";
 import type { ExtensionContext, ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
 import { NestedCallRecorder } from "../nested-tool-calls.ts";
 import { allToolNames, createToolDefinition, type ToolsOptions } from "../tools/index.ts";

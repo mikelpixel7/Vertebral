@@ -4,7 +4,7 @@
 // `ThingKinds` (each kind's data), `ThingHooks` (each kind's hooks), `AccessHandles` (the store's index, R5); `MyAnswer`,
 // a caller's answer for admissions off the server; `Me` and `OwnerAccess` (who the caller is, the owners' admission).
 
-import { defineFacet, keyedEntries } from "@earendil-works/p3/v1";
+import { defineFacet, keyedEntries } from "@vertebral/p3/v1";
 import { serveGives } from "./admission.ts";
 import { serveMyAnswer } from "./answer.ts";
 import { AccessHandles, ThingHooks } from "./contract.server.ts";

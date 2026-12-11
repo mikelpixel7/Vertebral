@@ -1,8 +1,8 @@
 // Server-side TUI defaults (p2-tui-port.md section 4.2). Guest-local preferences from the launcher override them;
 // privileged-action bindings never come from the server. Browser/worker-safe: types and schemas only.
 
-import { method, remote } from "@earendil-works/chord";
-import { arr, bool, int, map, num, obj, opt, type Schema, type Static, str, union } from "@earendil-works/pi-schema";
+import { method, remote } from "@vertebral/chord";
+import { arr, bool, int, map, num, obj, opt, type Schema, type Static, str, union } from "@vertebral/pi-schema";
 import { keyedRegistry, serverHost } from "./chord.ts";
 import { literal, record } from "./schema.ts";
 

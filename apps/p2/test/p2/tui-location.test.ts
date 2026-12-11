@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { type ConversationView, ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
+import { type ConversationView, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat, type ModelMeta } from "../../plugins/chat/contract.ts";
 import chatTui from "../../plugins/chat/tui.ts";
 import { Envs } from "../../plugins/envs/contract.ts";

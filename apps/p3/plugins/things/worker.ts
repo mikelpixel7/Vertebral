@@ -1,7 +1,7 @@
 // The things plugin on a session's worker: the registries the harness reads, `ThingHarnessParts` (each kind's part, by
 // kind name) and `HeldThings` (what the worker holds as its agent, from its one contributor, the holding).
 
-import { defineFacet, keyedEntries } from "@earendil-works/p3/v1";
+import { defineFacet, keyedEntries } from "@vertebral/p3/v1";
 import { HeldThings, ThingHarnessParts } from "./contract.worker.ts";
 
 export default defineFacet((host) => {

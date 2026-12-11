@@ -22,8 +22,8 @@ import {
 	type Reference,
 	Session,
 	until,
-} from "@earendil-works/p3/v1";
-import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@vertebral/p3/v1/worker";
 import { collected, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Party, Source } from "../../things/contract.ts";

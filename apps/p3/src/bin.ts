@@ -8,8 +8,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { reportError } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
+import { reportError } from "@vertebral/p3/v1";
 import {
 	DEFAULT_PI,
 	DEFAULT_PORT,

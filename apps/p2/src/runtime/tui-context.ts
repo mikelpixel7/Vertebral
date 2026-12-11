@@ -8,7 +8,7 @@ import type {
 	KeybindingsManager,
 	KeyId,
 	OverlayOptions,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import type { PrivilegedResolution } from "../tui/keybindings.ts";
 import type { RenderContext } from "../tui/render-context.ts";
 import type { ThemeRef } from "../tui/theme/ref.ts";

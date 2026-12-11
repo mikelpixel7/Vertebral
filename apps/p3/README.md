@@ -46,7 +46,7 @@ fresh one each time.
 
 ## Plugins
 
-A plugin imports p3's API and nothing else: `@earendil-works/p3/v1` (every host kind), `/v1/server`, `/v1/worker`;
+A plugin imports p3's API and nothing else: `@vertebral/p3/v1` (every host kind), `/v1/server`, `/v1/worker`;
 its own tests also `/v1/testing` (`testPlugin`: one facet built as production builds it, on a host of its own;
 `testServer`: the real server with the built-in plugins and the plugins under test, workers as processes). The
 package ships the API's types and source, so a plugin outside this repository type-checks against an installed p3,

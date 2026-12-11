@@ -4,7 +4,7 @@
 // for workers, and a copy of a session (`/clone`, `/fork`) joining its source's project.
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import { bool, obj, str } from "@earendil-works/pi-schema";
+import { bool, obj, str } from "@vertebral/pi-schema";
 import {
 	type Context,
 	contribute,

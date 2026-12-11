@@ -16,7 +16,7 @@ import { type FSWatcher, watch } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
-import { compile, nul, obj, type Static, str, union } from "@earendil-works/pi-schema";
+import { compile, nul, obj, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,

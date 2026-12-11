@@ -1,8 +1,8 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { copyJson } from "@earendil-works/chord/json";
-import type { AssistantMessage, Message, ToolResultMessage, Usage } from "@earendil-works/pi-ai/compat";
-import { CompactionEntry, type EntryId, UsageDoc } from "@earendil-works/pi-durable";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { copyJson } from "@vertebral/chord/json";
+import type { AssistantMessage, Message, ToolResultMessage, Usage } from "@vertebral/pi-ai/compat";
+import { CompactionEntry, type EntryId, UsageDoc } from "@vertebral/pi-durable";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { describe, expect, it } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { CUSTOM_ENTRY_KIND } from "../src/core/durable/events.ts";

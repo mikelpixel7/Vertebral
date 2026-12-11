@@ -1,7 +1,7 @@
 // The Familiar: one long-running session above the others, made on first use, that keeps track of the other sessions
 // and starts, steers, stops and archives them through the conversations tool. Which session it is lives on the server.
 // The owner sees it as "Ask Pi": the app's home and its row in the sidebar open it.
-import { nul, obj, str, union } from "@earendil-works/pi-schema";
+import { nul, obj, str, union } from "@vertebral/pi-schema";
 import { local, method, remote, serverHost } from "@p2/app/v1";
 
 /** The Familiar's name for the owner: its session's title when made, its sidebar row's label. */

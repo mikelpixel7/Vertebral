@@ -29,8 +29,8 @@ import {
 	Transcript,
 	until,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { ownerClient, ownerCookie } from "@earendil-works/p3/v1/testing";
+} from "@vertebral/p3/v1";
+import { ownerClient, ownerCookie } from "@vertebral/p3/v1/testing";
 import { SessionWorker } from "../plugins/sessions/contract.ts";
 import { COMMAND } from "../src/install.ts";
 import { FauxRequests, type Step } from "../test/plugins/faux-login/contract.ts";
@@ -43,7 +43,7 @@ const { release } = parseArgs({ options: { release: { type: "string" } } }).valu
 const P3 =
 	release === undefined
 		? COMMAND
-		: [join(release, "install", "node_modules", "@earendil-works", "p3", "dist", "p3.js")];
+		: [join(release, "install", "node_modules", "@vertebral", "p3", "dist", "p3.js")];
 console.log(`p3 from ${release === undefined ? "source" : `the release in ${release}`}, Node ${process.versions.node}`);
 
 /** How many warm launches and sessions are measured (the cold first comes on top). */

@@ -5,8 +5,8 @@
 		"paths": {
 			"@vertebral/cli": ["./src/index.ts"],
 			"@vertebral/cli/hooks": ["./src/core/hooks/index.ts"],
-			"@earendil-works/pi-tui": ["../tui/src/index.ts"],
-			"@earendil-works/pi-ai": ["../ai/src/index.ts"],
+			"@vertebral/pi-tui": ["../tui/src/index.ts"],
+			"@vertebral/pi-ai": ["../ai/src/index.ts"],
 			"typebox": ["../../node_modules/typebox"]
 		},
 		"skipLibCheck": true

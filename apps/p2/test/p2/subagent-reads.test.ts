@@ -12,8 +12,8 @@ import type {
 	LiveState,
 	Observer,
 	TaskGraph,
-} from "@earendil-works/pi-durable";
-import { LiveDoc } from "@earendil-works/pi-durable";
+} from "@vertebral/pi-durable";
+import { LiveDoc } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Subagents } from "../../plugins/subagents/contract.ts";
 import { Subagents as Registry, type SubagentState } from "../../plugins/subagents/contract.worker.ts";

@@ -3,7 +3,7 @@
 // for everyone let in; the tick Add adds items, the tick Tick marks them done or not. A new link starts with both for
 // everyone there and Tick for the agents; a Read share's guests read. It has no settings.
 
-import { arr, bool, method, obj, type Static, str } from "@earendil-works/p3/v1";
+import { arr, bool, method, obj, type Static, str } from "@vertebral/p3/v1";
 import { defineThing } from "../things/kind.ts";
 import { messages } from "./messages.ts";
 

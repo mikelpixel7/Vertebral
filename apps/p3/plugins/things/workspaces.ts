@@ -4,7 +4,7 @@
 // The things plugin registers it like any kind (data in `ThingKinds`), made by people (an agent makes sessions and
 // content, never workspaces).
 
-import { contribute, type FacetHost, type P3Principal } from "@earendil-works/p3/v1";
+import { contribute, type FacetHost, type P3Principal } from "@vertebral/p3/v1";
 import { defineWorkspace, ThingKinds } from "./kind.ts";
 
 /** The things plugin's package name: the source of what it writes itself (Pi, a leaf's agent put in). */

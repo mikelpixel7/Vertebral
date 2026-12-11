@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, contribute, defineFacet, until } from "@earendil-works/p3/v1";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
+import { BACKGROUND_CONTEXT as context, contribute, defineFacet, until } from "@vertebral/p3/v1";
+import { testPlugin } from "@vertebral/p3/v1/testing";
 import {
 	AssistantEntry,
 	type ConversationId,
@@ -30,7 +30,7 @@ import {
 	SessionHarness,
 	StoreStorage,
 	WorkerRuntime,
-} from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1/worker";
 import { eventually, within } from "../../../test/until.ts";
 import { Anchor, adoptConversationRosters, MAX_NAME, requestOf, Stopper, Subagents } from "../roster.ts";
 import { login, says, sessionRow, standIns, subagents } from "./stubs.ts";

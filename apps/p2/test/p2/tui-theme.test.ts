@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Markdown, TuiAltScreen } from "@earendil-works/pi-tui";
+import { Markdown, TuiAltScreen } from "@vertebral/pi-tui";
 import { WebSocketServer } from "ws";
 import { VirtualTerminal } from "../../../../packages/tui/test/virtual-terminal.ts";
 import { startTuiClient } from "../../src/hosts/tui-client.ts";

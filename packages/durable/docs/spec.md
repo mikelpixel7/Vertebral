@@ -4,10 +4,10 @@
 It uses existing package types as follows:
 
 ```ts
-import type { Context } from "@earendil-works/chord/context";
-import type { Draft, Op } from "@earendil-works/chord/delta";
-import type { JsonRepresentation, JsonValue } from "@earendil-works/chord/json";
-import type { WatchCall, WatchEnd, WatchHandle } from "@earendil-works/chord/watch";
+import type { Context } from "@vertebral/chord/context";
+import type { Draft, Op } from "@vertebral/chord/delta";
+import type { JsonRepresentation, JsonValue } from "@vertebral/chord/json";
+import type { WatchCall, WatchEnd, WatchHandle } from "@vertebral/chord/watch";
 import type {
   AssistantMessage,
   CacheRetention,
@@ -6096,7 +6096,7 @@ aborted directly (section 8.3).
 ### 9.1 Watches
 
 Durable exposes committed state only through watches: Chord's `WatchHandle`
-and its end type `WatchEnd`, exported by `@earendil-works/chord/watch` (Durable
+and its end type `WatchEnd`, exported by `@vertebral/chord/watch` (Durable
 re-exports both):
 
 ```ts

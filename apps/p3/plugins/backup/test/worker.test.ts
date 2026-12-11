@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { bool, BACKGROUND_CONTEXT as context, defineFacet, local, method, remote, Server } from "@earendil-works/p3/v1";
-import { testPlugin } from "@earendil-works/p3/v1/testing";
-import { WorkerRuntime } from "@earendil-works/p3/v1/worker";
+import { bool, BACKGROUND_CONTEXT as context, defineFacet, local, method, remote, Server } from "@vertebral/p3/v1";
+import { testPlugin } from "@vertebral/p3/v1/testing";
+import { WorkerRuntime } from "@vertebral/p3/v1/worker";
 import { eventually } from "../../../test/until.ts";
 import { SessionBackup } from "../contract.ts";
 

@@ -1,6 +1,6 @@
 // Type-checks the example extensions against the modules extensions see at run time (core/extensions/virtual-modules.ts):
-// "@earendil-works/pi-ai" is the extension view, which adds TypeBox's Type, Static and TSchema to the compat entry (the
-// view imports "@earendil-works/pi-ai/compat", so that path stays the package's own).
+// "@vertebral/pi-ai" is the extension view, which adds TypeBox's Type, Static and TSchema to the compat entry (the
+// view imports "@vertebral/pi-ai/compat", so that path stays the package's own).
 // The other paths repeat the root tsconfig.json; keep them in sync.
 // Also the test that imports the subagent example: it type-checks only against the extension view.
 {
@@ -8,73 +8,73 @@
 	"compilerOptions": {
 		"lib": ["ES2024", "DOM"],
 		"paths": {
-			"@earendil-works/chord": [
+			"@vertebral/chord": [
 				"../../../packages/chord/src/index.ts"
 			],
-			"@earendil-works/chord/context": [
+			"@vertebral/chord/context": [
 				"../../../packages/chord/src/context/index.ts"
 			],
-			"@earendil-works/chord/delta": [
+			"@vertebral/chord/delta": [
 				"../../../packages/chord/src/delta/index.ts"
 			],
-			"@earendil-works/chord/json": [
+			"@vertebral/chord/json": [
 				"../../../packages/chord/src/json.ts"
 			],
-			"@earendil-works/chord/watch": [
+			"@vertebral/chord/watch": [
 				"../../../packages/chord/src/watch.ts"
 			],
-			"@earendil-works/chord/output": [
+			"@vertebral/chord/output": [
 				"../../../packages/chord/src/output.ts"
 			],
-			"@earendil-works/chord/sqlite": [
+			"@vertebral/chord/sqlite": [
 				"../../../packages/chord/src/sqlite/index.ts"
 			],
-			"@earendil-works/chord/sqlite/node": [
+			"@vertebral/chord/sqlite/node": [
 				"../../../packages/chord/src/sqlite/node.ts"
 			],
-			"@earendil-works/chord/sqlite/cloudflare": [
+			"@vertebral/chord/sqlite/cloudflare": [
 				"../../../packages/chord/src/sqlite/cloudflare.ts"
 			],
-			"@earendil-works/chord/telemetry-sqlite": [
+			"@vertebral/chord/telemetry-sqlite": [
 				"../../../packages/chord/src/telemetry-sqlite/index.ts"
 			],
-			"@earendil-works/chord/http": [
+			"@vertebral/chord/http": [
 				"../../../packages/chord/src/node/http/index.ts"
 			],
-			"@earendil-works/chord/workers": [
+			"@vertebral/chord/workers": [
 				"../../../packages/chord/src/node/workers/index.ts"
 			],
-			"@earendil-works/chord/workers/child": [
+			"@vertebral/chord/workers/child": [
 				"../../../packages/chord/src/node/workers/child.ts"
 			],
-			"@earendil-works/chord/plugins": [
+			"@vertebral/chord/plugins": [
 				"../../../packages/chord/src/node/plugins/index.ts"
 			],
-			"@earendil-works/chord/plugins/runtime": [
+			"@vertebral/chord/plugins/runtime": [
 				"../../../packages/chord/src/node/plugins/runtime.ts"
 			],
-			"@earendil-works/chord/app": [
+			"@vertebral/chord/app": [
 				"../../../packages/chord/src/node/app/index.ts"
 			],
-			"@earendil-works/chord/app/files": [
+			"@vertebral/chord/app/files": [
 				"../../../packages/chord/src/node/app/files-entry.ts"
 			],
-			"@earendil-works/chord/web": [
+			"@vertebral/chord/web": [
 				"../../../packages/chord/src/web/index.ts"
 			],
-			"@earendil-works/chord/surfaces": [
+			"@vertebral/chord/surfaces": [
 				"../../../packages/chord/src/node/surfaces/index.ts"
 			],
-			"@earendil-works/chord/react": [
+			"@vertebral/chord/react": [
 				"../../../packages/chord/src/react/index.ts"
 			],
-			"@earendil-works/chord/tui": [
+			"@vertebral/chord/tui": [
 				"../../../packages/chord/src/tui/index.ts"
 			],
-			"@earendil-works/chord/tui/launcher": [
+			"@vertebral/chord/tui/launcher": [
 				"../../../packages/chord/src/node/tui/index.ts"
 			],
-			"@earendil-works/chord/sync": [
+			"@vertebral/chord/sync": [
 				"../../../packages/chord/src/sync/index.ts"
 			],
 			"@test/contracts/*": [
@@ -95,76 +95,76 @@
 			"@example/shared/*": [
 				"../../chord/test/examples/38-watch-and-rollout/plugins/contracts/*.ts"
 			],
-			"@earendil-works/pi-telemetry": [
+			"@vertebral/pi-telemetry": [
 				"../../../packages/telemetry/src/index.ts"
 			],
-			"@earendil-works/pi-telemetry/testing": [
+			"@vertebral/pi-telemetry/testing": [
 				"../../../packages/telemetry/src/testing/index.ts"
 			],
-			"@earendil-works/pi-telemetry/render": [
+			"@vertebral/pi-telemetry/render": [
 				"../../../packages/telemetry/src/render.ts"
 			],
-			"@earendil-works/pi-codemode": [
+			"@vertebral/pi-codemode": [
 				"../../../packages/codemode/src/index.ts"
 			],
-			"@earendil-works/pi-codemode/cloudflare": [
+			"@vertebral/pi-codemode/cloudflare": [
 				"../../../packages/codemode/src/cloudflare.ts"
 			],
-			"@earendil-works/pi-codemode/declarations": [
+			"@vertebral/pi-codemode/declarations": [
 				"../../../packages/codemode/src/declarations.ts"
 			],
-			"@earendil-works/pi-codemode/portable": [
+			"@vertebral/pi-codemode/portable": [
 				"../../../packages/codemode/src/portable.ts"
 			],
-			"@earendil-works/pi-codemode/source": [
+			"@vertebral/pi-codemode/source": [
 				"../../../packages/codemode/src/source.ts"
 			],
-			"@earendil-works/pi-codemode/worker": [
+			"@vertebral/pi-codemode/worker": [
 				"../../../packages/codemode/src/runtime/worker.ts"
 			],
-			"@earendil-works/pi-schema": [
+			"@vertebral/pi-schema": [
 				"../../../packages/schema/src/index.ts"
 			],
-			"@earendil-works/pi-schema/formats": [
+			"@vertebral/pi-schema/formats": [
 				"../../../packages/schema/src/formats/index.ts"
 			],
-			"@earendil-works/pi-mcp": [
+			"@vertebral/pi-mcp": [
 				"../../../packages/mcp/src/index.ts"
 			],
-			"@earendil-works/pi-mcp/oauth": [
+			"@vertebral/pi-mcp/oauth": [
 				"../../../packages/mcp/src/oauth/index.ts"
 			],
-			"@earendil-works/pi-mcp/testing": [
+			"@vertebral/pi-mcp/testing": [
 				"../../../packages/mcp/src/testing/index.ts"
 			],
-			"@earendil-works/pi-ai": [
+			"@vertebral/pi-ai": [
 				"../../../packages/coding-agent/src/core/extensions/pi-ai-extension-view.ts"
 			],
-			"@earendil-works/pi-ai/oauth": [
+			"@vertebral/pi-ai/oauth": [
 				"../../../packages/ai/src/oauth.ts"
 			],
-			"@earendil-works/pi-ai/*": [
+			"@vertebral/pi-ai/*": [
 				"../../../packages/ai/src/*.ts",
 				"../../../packages/ai/src/providers/*.ts"
 			],
-			"@earendil-works/pi-ai/dist/*": [
+			"@vertebral/pi-ai/dist/*": [
 				"../../../packages/ai/src/*"
 			],
-			"@earendil-works/pi-durable": [
+			"@vertebral/pi-durable": [
 				"../../../packages/durable/src/index.ts"
 			],
-			"@earendil-works/pi-durable/testing": [
+			"@vertebral/pi-durable/testing": [
 				"../../../packages/durable/src/testing/index.ts"
 			],
-			"@earendil-works/pi-durable/*": [
+			"@vertebral/pi-durable/*": [
 				"../../../packages/durable/src/*.ts",
 				"../../../packages/durable/src/*/index.ts",
 				"../../../packages/durable/src/*"
 			],
-			"@earendil-works/pi-env": [
+			"@vertebral/pi-env": [
 				"../../../packages/env/src/index.ts"
 			],
-			"@earendil-works/pi-agent-core": [
+			"@vertebral/pi-agent-core": [
 				"../../../packages/agent/src/index.ts"
 			],
 			"@vertebral/cli": [
@@ -179,10 +179,10 @@
 			"typebox": [
 				"../../../node_modules/typebox"
 			],
-			"@earendil-works/pi-tui": [
+			"@vertebral/pi-tui": [
 				"../../../packages/tui/src/index.ts"
 			],
-			"@earendil-works/pi-tui/*": [
+			"@vertebral/pi-tui/*": [
 				"../../../packages/tui/src/*"
 			],
 			"@earendil-works/pi-agent-old": [

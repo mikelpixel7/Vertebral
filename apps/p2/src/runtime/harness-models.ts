@@ -5,12 +5,12 @@
 // configuration (bounded by the call's abort signal and `CONFIGURATION_WAIT_MS`) instead of failing the run; a lookup
 // (synchronous: `getModel`, `getModels`) reads the last configuration seen, whose catalogs stay in memory.
 
-import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "@earendil-works/pi-ai";
-import type { Models } from "@earendil-works/pi-ai/models";
+import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "@vertebral/pi-ai";
+import type { Models } from "@vertebral/pi-ai/models";
 import {
 	type AssistantMessageEventStream,
 	createAssistantMessageEventStream,
-} from "@earendil-works/pi-ai/utils/event-stream";
+} from "@vertebral/pi-ai/utils/event-stream";
 
 /** How long a model call waits for a withdrawn configuration before it fails: 2 minutes. */
 export const CONFIGURATION_WAIT_MS = 120_000;

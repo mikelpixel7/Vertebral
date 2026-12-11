@@ -4,7 +4,7 @@
 // conversation and another session's header that session, and Back returns. Fake provider, disposable data.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { ConversationView, EntryId, LiveState } from "@earendil-works/pi-durable";
+import type { ConversationView, EntryId, LiveState } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { Models } from "../../plugins/models/contract.ts";

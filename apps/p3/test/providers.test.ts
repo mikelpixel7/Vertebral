@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { builtinProviders } from "@earendil-works/p3/v1/server";
-import { loadProvider } from "@earendil-works/p3/v1/worker";
+import { builtinProviders } from "@vertebral/p3/v1/server";
+import { loadProvider } from "@vertebral/p3/v1/worker";
 
 describe("loadProvider", () => {
 	it("loads every built-in provider by its id, and nothing for an unknown one", async () => {

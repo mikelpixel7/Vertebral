@@ -4,8 +4,8 @@
 // listed skill, from its folder. One watcher per set, not one per holder; it closes with the set's last holder.
 
 import { mkdir } from "node:fs/promises";
-import { arr, type FacetHost, invalid, local, method, obj, type P3Principal, str } from "@earendil-works/p3/v1";
-import { ServerRuntime } from "@earendil-works/p3/v1/server";
+import { arr, type FacetHost, invalid, local, method, obj, type P3Principal, str } from "@vertebral/p3/v1";
+import { ServerRuntime } from "@vertebral/p3/v1/server";
 import { folderPath, readSkill, readSkills, skillsRoot } from "./folder.ts";
 import { Skill, SkillText } from "./skills-kind.ts";
 import { PromptStore } from "./store.ts";

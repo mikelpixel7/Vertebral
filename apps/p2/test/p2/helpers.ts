@@ -18,10 +18,10 @@ import {
 	type Registry,
 	type WebSocketLike,
 	webSocketLink,
-} from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { NativeWatchable, Watchable } from "@earendil-works/chord/watch";
-import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
+} from "@vertebral/chord";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import type { NativeWatchable, Watchable } from "@vertebral/chord/watch";
+import type { ImageProcessor } from "@vertebral/pi-durable/tools";
 import { WebSocket as NodeWebSocket } from "ws";
 import { type P2Server, type ServerOptions, startServer } from "../../src/hosts/server.ts";
 import {
@@ -62,8 +62,8 @@ import {
 
 // Chord's test-only parts, for the test files: they import Chord only through this module (and the plugin API), so the
 // switch to Chord v2 changes these helpers rather than every test.
-export { binaryCodec, ChordError, memoryLinkPair } from "@earendil-works/chord";
-export { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+export { binaryCodec, ChordError, memoryLinkPair } from "@vertebral/chord";
+export { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 
 /** Chord's reports of mistakes that would wait (a request nobody serves, a registry without provider): always a bug. */
 const MISTAKES = new Set(["registry_undeclared", "unbound_long", "transaction_cancelled"]);

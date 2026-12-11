@@ -22,7 +22,7 @@ import {
 	str,
 	union,
 	unknown,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { Party, Source } from "./contract.ts";
 import { TickFor } from "./kind.ts";
 

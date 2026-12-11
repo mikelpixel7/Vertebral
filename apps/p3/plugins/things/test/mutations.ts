@@ -1,6 +1,6 @@
 // The test of the things plugin's tests (testing.md, rule 9; the prototype's `mutations.ts`, ported): one deliberate
 // bug at a time goes into a copy of p3 under /tmp, and the plugin's tests must fail for each. The copy gets its own
-// package links: `/tmp/.../node_modules/@earendil-works/p3` is the copy, every other entry the repository's.
+// package links: `/tmp/.../node_modules/@vertebral/p3` is the copy, every other entry the repository's.
 // Run from apps/p3 with Node 26:
 //   node --conditions=source --disable-warning=ExperimentalWarning plugins/things/test/mutations.ts [word ...]
 // (only the mutations whose name contains a word given).
@@ -1089,13 +1089,13 @@ function copyWith(mutation: Mutation): string {
 	const p3 = join(root, "apps", "p3");
 	cpSync(P3, p3, { recursive: true, filter: (path) => !path.includes("/.git") });
 	const modules = join(root, "node_modules");
-	mkdirSync(join(modules, "@earendil-works"), { recursive: true });
+	mkdirSync(join(modules, "@vertebral"), { recursive: true });
 	for (const entry of readdirSync(join(REPOSITORY, "node_modules"))) {
-		if (entry !== "@earendil-works") symlinkSync(join(REPOSITORY, "node_modules", entry), join(modules, entry));
+		if (entry !== "@vertebral") symlinkSync(join(REPOSITORY, "node_modules", entry), join(modules, entry));
 	}
-	for (const entry of readdirSync(join(REPOSITORY, "node_modules", "@earendil-works"))) {
-		const target = entry === "p3" ? p3 : join(REPOSITORY, "node_modules", "@earendil-works", entry);
-		symlinkSync(target, join(modules, "@earendil-works", entry));
+	for (const entry of readdirSync(join(REPOSITORY, "node_modules", "@vertebral"))) {
+		const target = entry === "p3" ? p3 : join(REPOSITORY, "node_modules", "@vertebral", entry);
+		symlinkSync(target, join(modules, "@vertebral", entry));
 	}
 	const file = join(p3, "plugins", "things", mutation.file);
 	const original = readFileSync(file, "utf8");

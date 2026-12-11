@@ -2,8 +2,8 @@
 // everything else stays the same object, and clients show both references and inline parts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ImageContent } from "@earendil-works/pi-ai";
-import type { ConversationId, EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import type { ImageContent } from "@vertebral/pi-ai";
+import type { ConversationId, EntryId, EntryRecord } from "@vertebral/pi-durable";
 import { entryImageRefs, imageAt, shownImage } from "../../src/runtime/entry-images.ts";
 
 // A 1x1 PNG.

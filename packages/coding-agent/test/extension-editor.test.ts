@@ -1,4 +1,4 @@
-import { setKeybindings, stripTerminalSequences, TuiMainScreen } from "@earendil-works/pi-tui";
+import { setKeybindings, stripTerminalSequences, TuiMainScreen } from "@vertebral/pi-tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import { KeybindingsManager } from "../src/core/keybindings.ts";

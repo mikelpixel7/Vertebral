@@ -92,7 +92,7 @@ if (totalUpdates === 0) {
 }
 
 // pi-ai reports its version in the User-Agent without reading package.json, which browsers cannot do.
-const aiPackage = workspacePackages.find((pkg) => pkg.data.name === "@earendil-works/pi-ai");
+const aiPackage = workspacePackages.find((pkg) => pkg.data.name === "@vertebral/pi-ai");
 const aiVersionPath = aiPackage && join(dirname(aiPackage.path), "src", "utils", "version.ts");
 if (aiVersionPath && existsSync(aiVersionPath)) {
 	const content = `// The @earendil-works/pi-ai package version. scripts/sync-versions.js keeps it in sync with package.json.\nexport const PI_AI_VERSION = ${JSON.stringify(aiPackage.data.version)};\n`;

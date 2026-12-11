@@ -18,7 +18,7 @@ Section 17 lists conflicts between the documents found while writing this.
 - **[D] Chord v2 lives inside p3** until stable, then moves to `packages/chord` (pi first, CI) and p2 is deleted.
 - **[D] Durable boundary:** Durable keeps importing today's Chord (`delta`, `context`, `output`); p3 hands Durable only
   plain data and Durable's own types. Chord v2 takes `delta`/`output` over unchanged. `OutputBuffer`/`Progress` already
-  moved to `@earendil-works/chord/output` [B].
+  moved to `@vertebral/chord/output` [B].
 - **[D] No backward compatibility** anywhere unless asked.
 - **[D] Approach:** functionality first (`p3-functions/`: 22 domains), then objects per domain (owner, host,
   pure/native, relationships), then target design v2 written from the decision log, then reviewers judge it.
@@ -119,7 +119,7 @@ Section 17 lists conflicts between the documents found while writing this.
 - Storage error ends the store; host reports and restarts.
 - `DocumentStorage` interface (`commit`, `find`, `load`, `scan`, `byTag`, `mintId`); memory implementation in Chord;
   p2/p3 adapts Durable's SQLite `Storage` (`kind = <definition>.<objectHash>`); tag index in the adapter.
-- Conformance suite in `@earendil-works/chord/testing`.
+- Conformance suite in `@vertebral/chord/testing`.
 - Persistence split: app state in Chord documents; only transcript-bound data in Durable.
 - Kinds of state: document, derive, source readable, paged method, plugin database (as a native).
 

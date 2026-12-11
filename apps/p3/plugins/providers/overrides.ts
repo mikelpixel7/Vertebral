@@ -3,7 +3,7 @@
 // override that sets it, a hidden model left out. An override names its model's provider type, or none (every type's
 // model of that id).
 
-import type { Api, Model } from "@earendil-works/p3/v1";
+import type { Api, Model } from "@vertebral/p3/v1";
 import type { ModelOverride } from "./contract.ts";
 
 /** The overrides that reach a session, by model id, each list nearest first. */

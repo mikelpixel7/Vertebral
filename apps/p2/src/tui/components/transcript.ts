@@ -4,9 +4,9 @@
 // becomes its committed entry under the same key), and a gone one is disposed. It also keeps the reading position: when
 // not following the end, the item at the top of the viewport stays put while older history is prepended or items above
 // it change height (p2-tui-port.md P0c).
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { EntryRecord } from "@earendil-works/pi-durable";
-import { type Component, Container, type ScrollView, Spacer } from "@earendil-works/pi-tui";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import type { EntryRecord } from "@vertebral/pi-durable";
+import { type Component, Container, type ScrollView, Spacer } from "@vertebral/pi-tui";
 import type { EntryRenderContext, TuiEntryRenderer } from "../../runtime/tui-renderers.ts";
 import type { Item, ToolView, Transcript } from "../../web/transcript.ts";
 import type { ToolRenderers } from "../tools/types.ts";

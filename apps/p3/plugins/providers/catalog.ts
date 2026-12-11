@@ -10,8 +10,8 @@
 // type, as decided; pi.dev also serves the whole chat catalog in one answer (`/api/models`), an alternative with one
 // ETag for all. The loop that runs them is the type's (`builtin-catalogs.ts`).
 
-import type { Api, Model, Provider } from "@earendil-works/p3/v1";
-import { getBuiltinModelDataGeneratedAt } from "@earendil-works/p3/v1/server";
+import type { Api, Model, Provider } from "@vertebral/p3/v1";
+import { getBuiltinModelDataGeneratedAt } from "@vertebral/p3/v1/server";
 import type { CatalogEntry, CatalogStatus } from "./contract.server.ts";
 
 /** Where a type requests its catalog and as whom: pi.dev picks the catalog by the client version the agent names. */

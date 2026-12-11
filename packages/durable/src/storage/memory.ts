@@ -1,6 +1,6 @@
-import type { Context } from "@earendil-works/chord/context";
-import { applyImmutableBatches, type Op } from "@earendil-works/chord/delta";
-import type { JsonValue } from "@earendil-works/chord/json";
+import type { Context } from "@vertebral/chord/context";
+import { applyImmutableBatches, type Op } from "@vertebral/chord/delta";
+import type { JsonValue } from "@vertebral/chord/json";
 import { StorageRequestError } from "../errors.ts";
 import { idFromNumber, seqFromNumber } from "../ids.ts";
 import type {

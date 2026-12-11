@@ -1,4 +1,4 @@
-import type { Schema } from "@earendil-works/pi-schema";
+import type { Schema } from "@vertebral/pi-schema";
 
 /**
  * Creates a string enum schema compatible with Google's API and other providers

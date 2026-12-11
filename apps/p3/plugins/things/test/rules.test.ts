@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type Reference } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type Reference } from "@vertebral/p3/v1";
 import { Gives, ThingsStore } from "../contract.server.ts";
 import { OPEN, type Party, type Source } from "../contract.ts";
 import {

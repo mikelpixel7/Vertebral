@@ -19,7 +19,7 @@ import {
 	type P3Principal,
 	type Reference,
 	type Watchable,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import { INVITE_PATH } from "../sign-in/contract.ts";
 import { callerOf } from "./admission.ts";
 import { Gives, ThingsStore, type WorkspaceRow } from "./contract.server.ts";

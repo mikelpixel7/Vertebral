@@ -16,7 +16,7 @@ import type {
 	AgentToolUpdateCallback,
 	ThinkingLevel,
 	ToolExecutionMode,
-} from "@earendil-works/pi-agent-core";
+} from "@vertebral/pi-agent-core";
 import type {
 	AnyModel,
 	Api,
@@ -42,7 +42,7 @@ import type {
 	ToolResultMessage,
 	TranscriptContext,
 	Usage,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import type {
 	AutocompleteItem,
 	AutocompleteProvider,
@@ -55,7 +55,7 @@ import type {
 	OverlayOptions,
 	ProgramStatus,
 	TUI,
-} from "@earendil-works/pi-tui";
+} from "@vertebral/pi-tui";
 import type { Static, TSchema } from "typebox";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { BashResult } from "../bash-executor.ts";

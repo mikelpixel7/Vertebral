@@ -3,7 +3,7 @@
 // a name), the board view's texts and the refusals a person can cause. Imported by the kind, the store and every facet
 // that renders.
 
-import { defineMessages } from "@earendil-works/p3/v1";
+import { defineMessages } from "@vertebral/p3/v1";
 
 /** The canvas plugin's messages, by key. */
 export const messages = defineMessages("canvas", {

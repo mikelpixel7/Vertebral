@@ -5,7 +5,7 @@
 // workspace (`followSession`). The harness resumes Durable's run once the worker loaded; `SessionStart` only starts it.
 // The holding (`holding.ts`) holds the things the session's workspace gives the agent, for the harness.
 
-import { constant, defineFacet, forbidden } from "@earendil-works/p3/v1";
+import { constant, defineFacet, forbidden } from "@vertebral/p3/v1";
 import { SessionFacts, SessionStart, SessionWorker } from "./contract.ts";
 import { followSession } from "./follow.ts";
 import { serveHolding } from "./holding.ts";

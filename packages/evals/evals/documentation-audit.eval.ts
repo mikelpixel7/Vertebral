@@ -1,6 +1,6 @@
 import { globSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "@vertebral/pi-ai";
 import { defineTool } from "@vertebral/cli";
 import { expect } from "vitest";
 import { describeEval, toolCalls } from "vitest-evals";

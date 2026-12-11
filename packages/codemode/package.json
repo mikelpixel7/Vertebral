@@ -1,6 +1,6 @@
 {
-	"name": "@earendil-works/pi-codemode",
-	"version": "1.8.1",
+	"name": "@vertebral/pi-codemode",
+	"version": "0.1.0",
 	"description": "Sandboxed JavaScript execution where the only capability is calling injected tools",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -60,7 +60,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/mikelpixel7/Vertebral.git",
 		"directory": "packages/codemode"
 	},
 	"engines": {

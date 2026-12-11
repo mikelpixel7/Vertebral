@@ -4,14 +4,14 @@
 
 import { posix, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type Connection, nodePlatform, openProcess, RemoteError } from "@earendil-works/pi-env";
+import { type Connection, nodePlatform, openProcess, RemoteError } from "@vertebral/pi-env";
 import {
 	type AuthProvider,
 	type McpTransport,
 	PipeTransport,
 	StdioTransport,
 	StreamableHttpTransport,
-} from "@earendil-works/pi-mcp";
+} from "@vertebral/pi-mcp";
 import { expandHostVariables } from "./config.ts";
 import type { EnvConnections } from "./environments.ts";
 import type { Connect, RemoteConnect } from "./placement.ts";

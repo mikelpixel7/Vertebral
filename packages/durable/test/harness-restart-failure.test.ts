@@ -14,7 +14,7 @@ import {
 	type Message,
 	type Models,
 	type ToolResultMessage,
-} from "@earendil-works/pi-ai";
+} from "@vertebral/pi-ai";
 import {
 	defineTool,
 	type GenerationCheckpoint,
@@ -26,8 +26,8 @@ import {
 	type Storage,
 	type SubmissionId,
 	type TaskId,
-} from "@earendil-works/pi-durable";
-import { obj } from "@earendil-works/pi-schema";
+} from "@vertebral/pi-durable";
+import { obj } from "@vertebral/pi-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
 import { commitWrites } from "../src/testing/commit-writes.ts";

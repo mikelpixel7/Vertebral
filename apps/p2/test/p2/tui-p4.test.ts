@@ -3,10 +3,10 @@
 // /new-context, Alt+Up restore-own, and closing overlays cleanly across a reload.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConversationView, EntryRecord } from "@earendil-works/pi-durable";
-import { ROOT_CONVERSATION_ID } from "@earendil-works/pi-durable";
-import { num } from "@earendil-works/pi-schema";
-import { stripTerminalSequences, TuiAltScreen } from "@earendil-works/pi-tui";
+import type { ConversationView, EntryRecord } from "@vertebral/pi-durable";
+import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
+import { num } from "@vertebral/pi-schema";
+import { stripTerminalSequences, TuiAltScreen } from "@vertebral/pi-tui";
 import { forbidden, remote } from "@p2/app/v1";
 import { VirtualTerminal } from "../../../../packages/tui/test/virtual-terminal.ts";
 import { CHAT_PARTICIPANT, Chat, type ModelMeta } from "../../plugins/chat/contract.ts";

@@ -1,10 +1,10 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Api, Model } from "@earendil-works/pi-ai";
-import { getModel } from "@earendil-works/pi-ai/compat";
-import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import type { Api, Model } from "@vertebral/pi-ai";
+import { getModel } from "@vertebral/pi-ai/compat";
+import { getBuiltinModels, getBuiltinProviders } from "@vertebral/pi-ai/providers/all";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";

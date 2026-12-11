@@ -6,8 +6,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, isChordError, obj } from "@earendil-works/p3/v1";
-import { defineTool } from "@earendil-works/p3/v1/worker";
+import { BACKGROUND_CONTEXT as context, isChordError, obj } from "@vertebral/p3/v1";
+import { defineTool } from "@vertebral/p3/v1/worker";
 import { collected } from "../../../test/until.ts";
 import { type Held, type HeldThing, thingHarnessPart } from "../../things/contract.worker.ts";
 import { defineThing } from "../../things/kind.ts";

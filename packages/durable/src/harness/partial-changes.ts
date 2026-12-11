@@ -1,9 +1,9 @@
 // What a streamed answer changed in its partial message between two partial commits, so a commit costs the new text.
 
-import { appendText, type Draft } from "@earendil-works/chord/delta";
-import type { JsonRepresentation, JsonValue } from "@earendil-works/chord/json";
-import type { AssistantMessage, AssistantMessageEvent, ToolCall } from "@earendil-works/pi-ai";
-import { type JsonChange, StreamingJsonParser } from "@earendil-works/pi-ai/utils/streaming-json";
+import { appendText, type Draft } from "@vertebral/chord/delta";
+import type { JsonRepresentation, JsonValue } from "@vertebral/chord/json";
+import type { AssistantMessage, AssistantMessageEvent, ToolCall } from "@vertebral/pi-ai";
+import { type JsonChange, StreamingJsonParser } from "@vertebral/pi-ai/utils/streaming-json";
 import { type AssignPlan, assignJson } from "./json.ts";
 import type { LiveState } from "./live.ts";
 

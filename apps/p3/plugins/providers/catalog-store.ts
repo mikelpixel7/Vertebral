@@ -3,7 +3,7 @@
 // failed. The body is read live by the provider's logins, whose models it lays over the shipped ones (`catalog.ts`);
 // the timing is the type's alone, a column of its own, so a 304 or a failure moves no reader of the body.
 
-import { defineTable, eq, type FacetHost, int, json, type P3Principal, query, str } from "@earendil-works/p3/v1";
+import { defineTable, eq, type FacetHost, int, json, type P3Principal, query, str } from "@vertebral/p3/v1";
 import { CatalogEntry, CatalogStore } from "./contract.server.ts";
 
 /** Every provider's stored catalog, by provider id. */

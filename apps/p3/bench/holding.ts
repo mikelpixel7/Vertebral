@@ -9,7 +9,7 @@
 // Run from apps/p3 with Node 26:
 //   node --expose-gc --conditions=source --disable-warning=ExperimentalWarning bench/holding.ts
 
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT as context } from "@vertebral/chord/context";
 import {
 	type ChordStore,
 	createHost,
@@ -20,8 +20,8 @@ import {
 	type PluginFacet,
 	Session,
 	until,
-} from "@earendil-works/p3/v1";
-import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@earendil-works/p3/v1/worker";
+} from "@vertebral/p3/v1";
+import { type WorkerRuntime, WorkerRuntime as WorkerRuntimeRegistry } from "@vertebral/p3/v1/worker";
 import { serveAgentThings } from "../plugins/sessions/agent-things.ts";
 import { serveHolding } from "../plugins/sessions/holding.ts";
 import { ThingsStore } from "../plugins/things/contract.server.ts";

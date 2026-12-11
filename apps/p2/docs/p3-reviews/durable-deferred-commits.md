@@ -19,7 +19,7 @@ rejected (2-4x less disk only at >= 8 streams, no CPU gain, a few ms latency on 
 Only the two throttles (the generation's partial throttle in `harness/generation.ts`, the tool output throttle in
 `harness/tool.ts`) mark their commits **deferrable**. Such a commit is adopted in memory and published to watchers
 at once, as today, but not stored: its ops wait, folded, in a `PendingOps` per document (Chord's
-`@earendil-works/chord/delta`, upstream `d8d99950a`). They are stored by the first of:
+`@vertebral/chord/delta`, upstream `d8d99950a`). They are stored by the first of:
 
 1. the next **normal** commit that writes the **same document** (it stores the held ops first, in its own storage
    transaction);

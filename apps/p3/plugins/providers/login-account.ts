@@ -4,7 +4,7 @@
 // it; its two live reads, the login's row and its type's catalog, are the same for every holder. The definitions are
 // made plain JSON here, once, for every holder and wire after it.
 
-import type { Api, FacetHost, JsonValue, Model, P3Principal, Watchable } from "@earendil-works/p3/v1";
+import type { Api, FacetHost, JsonValue, Model, P3Principal, Watchable } from "@vertebral/p3/v1";
 import { typeModels } from "./catalog.ts";
 import { type AccountModels, CatalogStore, LoginAccount, LoginStore } from "./contract.server.ts";
 import type { ModelInfo } from "./contract.ts";

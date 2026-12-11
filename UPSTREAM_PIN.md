@@ -55,7 +55,7 @@ There is no automatic update. Their releases do not reach Vertebral by installin
 
 ## Dependency model
 
-We do **not** depend on their published npm packages. All `@earendil-works/*` code is consumed from this vendored tree. A breaking release upstream cannot break an installed Vertebral; it can only show up as a diff for us to evaluate.
+We do **not** depend on their published npm packages. All `@vertebral/*` code is consumed from this vendored tree. A breaking release upstream cannot break an installed Vertebral; it can only show up as a diff for us to evaluate.
 
 ## Guardrails
 

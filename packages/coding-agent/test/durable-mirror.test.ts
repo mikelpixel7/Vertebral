@@ -1,4 +1,4 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
 import {
 	AgentDoc,
 	type Conversation,
@@ -7,8 +7,8 @@ import {
 	defineTool,
 	Harness,
 	LiveDoc,
-} from "@earendil-works/pi-durable";
-import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+} from "@vertebral/pi-durable";
+import { MemoryStorage } from "@vertebral/pi-durable/storage/memory";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";

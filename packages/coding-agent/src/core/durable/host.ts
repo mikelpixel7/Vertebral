@@ -7,9 +7,9 @@
  * Kept deliberately small. Every capability here is durable's; this file only selects, adapts and owns lifecycle.
  */
 
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { copyJson } from "@earendil-works/chord/json";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { copyJson } from "@vertebral/chord/json";
+import type { AgentMessage } from "@vertebral/pi-agent-core";
 import {
 	type Api,
 	type AssistantMessage,
@@ -31,9 +31,9 @@ import {
 	type Tool,
 	type ToolReference,
 	toToolDeclaration,
-} from "@earendil-works/pi-ai";
-import { calculateContextTokens, estimateMessageTokens } from "@earendil-works/pi-ai/utils/estimate";
-import { CodemodeSandbox } from "@earendil-works/pi-codemode";
+} from "@vertebral/pi-ai";
+import { calculateContextTokens, estimateMessageTokens } from "@vertebral/pi-ai/utils/estimate";
+import { CodemodeSandbox } from "@vertebral/pi-codemode";
 import {
 	type Agent,
 	type AgentState,
@@ -65,10 +65,10 @@ import {
 	type ToolRegistration,
 	type TypedEntryDraft,
 	UserEntry,
-} from "@earendil-works/pi-durable";
-import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
+} from "@vertebral/pi-durable";
+import { createCodemodeExtension } from "@vertebral/pi-durable/codemode";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
+import { openNodeJsonlStorage } from "@vertebral/pi-durable/storage/jsonl/node";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { convertToLlm } from "../messages.ts";
 import type { ModelRuntime } from "../model-runtime.ts";

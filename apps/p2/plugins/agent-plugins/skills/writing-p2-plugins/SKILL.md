@@ -33,7 +33,7 @@ nothing; `reload_plugins` does.
 Imports: only `@p2/app/v1` (any facet), `@p2/app/v1/server` (server), `@p2/app/v1/worker` (worker),
 `@p2/app/v1/web` (web), `@earendil-works/pi-schema`, `@earendil-works/pi-durable` (worker, for
 `defineExtension`), `react` (web), and the plugin's own files by relative path. No other packages, no top-level
-await, no `import.meta`. `pluginFile(path)` from `@earendil-works/chord/plugins` gives a facet the absolute path of
+await, no `import.meta`. `pluginFile(path)` from `@vertebral/chord/plugins` gives a facet the absolute path of
 a file of its own plugin.
 
 ## The pieces

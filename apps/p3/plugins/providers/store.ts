@@ -41,8 +41,8 @@ import {
 	type Tx,
 	union,
 	unknown,
-} from "@earendil-works/p3/v1";
-import { createModels, ModelsError, ServerRuntime } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { createModels, ModelsError, ServerRuntime } from "@vertebral/p3/v1/server";
 import { typeModels } from "./catalog.ts";
 import { CatalogStore, type LoginChange, LoginStore } from "./contract.server.ts";
 import { SignInMethod } from "./contract.ts";

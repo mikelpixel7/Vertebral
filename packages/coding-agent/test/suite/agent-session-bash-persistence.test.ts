@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
+import type { AgentTool } from "@vertebral/pi-agent-core";
+import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@vertebral/pi-ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertToLlm } from "../../src/core/messages.ts";

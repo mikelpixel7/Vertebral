@@ -1,7 +1,7 @@
 // What other TUI facets use of the chat plugin's surface (slot "chat"): chat mode's replies and send_file's downloads.
 // They reach it through `chatSurface`, never the chat plugin's class: plugins share contracts, not code.
 
-import type { Component } from "@earendil-works/pi-tui";
+import type { Component } from "@vertebral/pi-tui";
 import type { ToolView } from "../web/transcript.ts";
 import type { TuiContext } from "./tui-context.ts";
 

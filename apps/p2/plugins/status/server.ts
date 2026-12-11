@@ -1,4 +1,4 @@
-import { num, obj } from "@earendil-works/pi-schema";
+import { num, obj } from "@vertebral/pi-schema";
 import {
 	canView,
 	defineFacet,

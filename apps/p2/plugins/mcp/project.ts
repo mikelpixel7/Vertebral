@@ -7,7 +7,7 @@ import {
 	type McpStdioServerConfig,
 	mcpNamespace,
 	validateMcpServerConfig,
-} from "@earendil-works/pi-mcp";
+} from "@vertebral/pi-mcp";
 import { isRecord, type OwnerConfig, serverEntries } from "./config.ts";
 
 /** One stdio server a project adds, validated; it runs where the project is. */

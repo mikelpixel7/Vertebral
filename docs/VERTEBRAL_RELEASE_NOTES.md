@@ -6,7 +6,7 @@ This file records the tree-agnostic release notes, known platform defects, and v
 
 - Durable-hosted coding-agent session with codemode enabled by default and coding-agent tools (`read`, `bash`, `edit`, `write`, `find`, `grep`, `ls`, and `powershell` on Windows).
 - Configuration, transcripts/history, built CLI bundle (`packages/coding-agent/dist/bundle/cli.js`), clean-clone build instructions (`docs/VERTEBRAL_BUILD_AND_RUN.md`), and upstream MIT license preserved intact (`LICENSE`).
-- Version: `1.8.0` (lockstep with vendored `@earendil-works/*` packages).
+- Version: `1.8.0` (lockstep with vendored `@vertebral/*` packages).
 
 ## Known limitations
 
@@ -45,7 +45,20 @@ packages/ai/test/baseten-models.test.ts(18,30): error TS2345: Argument of type '
 - `EBADENGINE` on `apps/p3` (`node >= 26.3.1` vs the documented `>= 22.19.0` floor).
 - `Unknown project config "min-release-age-exclude"` from `.npmrc` under npm 11.x.
 
+### 6. Legacy compaction is deprecated
+
+- The pre-durable compaction path (`AgentSession._checkCompaction` in `packages/coding-agent/src/core/agent-session.ts`) is **deprecated as of 1.8.3**, with removal targeted for **1.9**. It is retained in 1.8.x for the scheduled migration and is not called by durable runs.
+- The replacement is the durable path in `packages/coding-agent/src/core/durable/` (`compaction.ts`, `host.ts`, `hooks.ts`, `history.ts`, `events.ts`). Both paths funnel through the same low-level `compact()`, so behaviour is already shared; what changes is which path is supported.
+- No behaviour change accompanies this notice. Anything reaching into the legacy path directly should move to the durable surface before 1.9.
+
+## Corrections since 1.8.2
+
+- **Limitation 2 no longer applies.** The model catalogue is committed and checked by `npm run check:model-data-drift`, and the 41 fixture `TS2345` failures it describes were repaired in 1.8.2 behind a compiler-checked model-id constant. A clean-clone `npm run check` no longer fails on upstream catalogue drift.
+- **Limitation 3 changed shape.** `packages/ai`'s `build` is now an alias of `build:offline` and no longer regenerates the tracked catalogue, so a build cannot mutate committed files. Hydration is the explicit `generate-models` step.
+
 ## Release status
 
-- Not released, not published, and not accepted. Final acceptance requires Angel's verification against the chosen release tree (Gate A / Gate B).
+- **Released to GitHub, not published to npm, not yet accepted.** Tags `v1.8.1` (commit `6775a8544`), `v1.8.2` (`c7466da64`) and `v1.8.3` are pushed to `github.com/mikelpixel7/Vertebral` with `main` tracking the newest. No workflow performs an `npm publish`, and no npm credentials exist on the build machine, so the npm registry still serves the previous version until the owner publishes deliberately.
+- `v1.8.1` shipped with a red `npm run check`: pre-existing, unrelated to the 13 fix items. `v1.8.2` repaired both causes (41 fixture `TS2345` errors and the stale `coding-agent/install-lock`) and its gate is green (`npm run check` exit 0, 0 `tsc` errors).
+- **Acceptance is still outstanding and remains the owner's call** against the chosen release tree (Gate A / Gate B). Nothing in this file asserts acceptance.
 - P10 package-level bin/config rebranding (`packages/coding-agent/package.json` `bin.vertebral` + `piConfig` + `install-lock` regeneration + `U7-FLIP` / `U7-P10` tests) is tracked outside these docs and must land with its paired test and lockfile updates.

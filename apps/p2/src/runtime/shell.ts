@@ -3,7 +3,7 @@
 // (`!`) the entry also carries a user model message, pi's `bashExecutionToText`, so the agent sees it on its next run;
 // `!!` entries are display-only. The data never has a `text` field, so readers never take it for a person's message.
 
-import { bool, compile, num, obj, opt, type Static, str } from "@earendil-works/pi-schema";
+import { bool, compile, num, obj, opt, type Static, str } from "@vertebral/pi-schema";
 import { AuthorSchema } from "./input.ts";
 
 /** Entry kind of a finished user shell command. */

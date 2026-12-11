@@ -25,8 +25,8 @@ import {
 	type StoreSelf,
 	type TableItem,
 	type Tx,
-} from "@earendil-works/p3/v1";
-import { ServerRuntime } from "@earendil-works/p3/v1/server";
+} from "@vertebral/p3/v1";
+import { ServerRuntime } from "@vertebral/p3/v1/server";
 import { SignIns } from "../sign-in/contract.ts";
 import { AccessIndex, type Asks, type Touched } from "./access.ts";
 import { callerOfKey } from "./admission.ts";

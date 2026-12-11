@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@vertebral/p3/v1";
 import { BROWSER_SKIP, Browser, DESKTOP, PHONE } from "../../chrome/test/browser.ts";
 import { SignIns } from "../../sign-in/contract.ts";
 import { Me, OPEN, type Party } from "../../things/contract.ts";
