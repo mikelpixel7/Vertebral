@@ -8,6 +8,7 @@
   makeWrapper,
   nodejs_22,
   ripgrep,
+  runCommand,
   source,
   stdenv,
   wl-clipboard,
@@ -21,6 +22,17 @@ let
   # runtime dependency tree and is kept in sync with package-lock.json by
   # `npm run check`.
   installLock = source + "/packages/coding-agent/install-lock";
+  # import-npm-lock reads a hash for every entry it can fetch, and the installer's lock points the
+  # internal packages at registry releases that cannot be hashed before they are published. Every
+  # such entry is replaced below with a tarball built from this checkout, so its hash is never used;
+  # this copy supplies a placeholder to make evaluation possible and leaves the real lock, which the
+  # installer ships, exactly as it is.
+  installLockNix = runCommand "pi-install-lock" { nativeBuildInputs = [ nodejs ]; } ''
+    mkdir -p $out
+    cp -r ${installLock}/. $out/
+    chmod -R u+w $out
+    node ${./patch-install-lock.mjs} $out/package-lock.json
+  '';
   modelCatalogPin = lib.importJSON ./model-catalog.json;
   modelCatalog = fetchurl {
     name = "pi-model-catalog.json";
@@ -69,6 +81,8 @@ let
       pack_package packages/agent agent
       pack_package packages/codemode codemode
       pack_package packages/mcp mcp
+      pack_package packages/chord chord
+      pack_package packages/durable durable
       pack_package packages/coding-agent coding-agent
 
       runHook postInstall
@@ -76,14 +90,19 @@ let
   };
 
   npmDeps = importNpmLock {
-    npmRoot = installLock;
+    npmRoot = installLockNix;
     # The install lock points internal packages at registry releases. Replace
-    # them with the packages built from this checkout.
+    # them with the packages built from this checkout. Every internal entry in
+    # the lock needs an override here: one left out is fetched from the registry
+    # during the build, which either has no network or would take a published
+    # version in place of this checkout's.
     packageSourceOverrides = {
+      "node_modules/@vertebral/chord" = workspacePackages + "/chord.tgz";
       "node_modules/@vertebral/pi-agent-core" = workspacePackages + "/agent.tgz";
       "node_modules/@vertebral/pi-ai" = workspacePackages + "/ai.tgz";
       "node_modules/@vertebral/pi-codemode" = workspacePackages + "/codemode.tgz";
       "node_modules/@vertebral/cli" = workspacePackages + "/coding-agent.tgz";
+      "node_modules/@vertebral/pi-durable" = workspacePackages + "/durable.tgz";
       "node_modules/@vertebral/pi-mcp" = workspacePackages + "/mcp.tgz";
       "node_modules/@vertebral/pi-schema" = workspacePackages + "/schema.tgz";
       "node_modules/@vertebral/pi-telemetry" = workspacePackages + "/telemetry.tgz";
@@ -94,7 +113,7 @@ in
 stdenv.mkDerivation {
   pname = "pi";
   inherit (packageJson) version;
-  src = installLock;
+  src = installLockNix;
   inherit npmDeps;
 
   npmRebuildFlags = [ "--ignore-scripts" ];
