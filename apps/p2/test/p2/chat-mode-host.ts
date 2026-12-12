@@ -13,8 +13,8 @@ import { createP2Models } from "../../plugins/models/models.ts";
 import { StatusReport } from "../../plugins/status/contract.ts";
 import { type Facet, Session } from "../../src/runtime/chord.ts";
 import { durableContext } from "../../src/runtime/durable.ts";
-import type { HarnessParts } from "../../src/runtime/worker.ts";
-import { testHost, workerFacet } from "./helpers.ts";
+import type { HarnessParts, WorkerParts } from "../../src/runtime/worker.ts";
+import { APP, testHost, workerFacet } from "./helpers.ts";
 
 /** Upload IDs resolve to files named after them, in a temporary directory that is never read (no images). */
 const fakeUpload = (id: string) => ({ id, name: `${id}.txt`, path: `${tmpdir()}/${id}.txt`, size: 1 });
@@ -37,6 +37,26 @@ export async function chatModeHost(options: { facet?: Facet; directory?: string 
 			// Nothing here runs tools, so the execution environment is never used.
 			workerFacet({
 				harness: { durable, environments: {}, relocate: async () => {} } as unknown as HarnessParts,
+				// The conversation factory reads `init.values.session.id` (chat/worker.ts:220), as every plugin's does.
+				// Without them the hold fails activation with "Cannot read properties of undefined (reading 'session')".
+				worker: {
+					init: {
+						app: APP,
+						dataDir: directory,
+						fake: true,
+						telemetry: false,
+						generation: 1,
+						values: {
+							session: {
+								id: "s1",
+								cwd: tmpdir(),
+								env: null,
+								model: { provider: "faux", modelId: "faux-1" },
+								thinkingLevel: "off",
+							},
+						},
+					} as unknown as WorkerParts["init"],
+				},
 			}),
 			chatWorker,
 			options.facet ?? chatModeWorker,

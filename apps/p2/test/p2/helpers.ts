@@ -40,7 +40,7 @@ import {
 } from "../../src/runtime/chord.ts";
 import { localOwnerSignIn } from "../../src/runtime/local-owner.ts";
 import { HOST, type P2Principal, SERVER } from "../../src/runtime/principals.ts";
-import { expectGranted, follow, type HeldRef, type With, whenLive } from "../../src/runtime/refs.ts";
+import { expectGranted, follow, type HeldRef, type With } from "../../src/runtime/refs.ts";
 import {
 	ServerNatives,
 	type ServerParts,
@@ -207,24 +207,12 @@ export async function startFixture(
 
 /**
  * `type(params)` held on `host`, live, with `members` granted: rejects `forbidden` (releasing it) when the host's
- * principal is not granted one of them, and with the error when the reference ends or fails broken.
+ * principal is not granted one of them, and with the error when the reference ends, fails broken, or is left `failed`
+ * with any other cause (`activation_failed`, `contract_mismatch`) — that last case is why this binds through `bound`
+ * rather than `whenLive`: `whenLive` waits through a transient failure by design, so it never settles on a reference
+ * whose dependency has already broken, and the test hangs instead of naming the state.
  */
 export async function holdWith<C extends Contract, const M extends keyof Ref<C>>(
-	host: Pick<Host, "hold">,
-	type: C,
-	params: ParamsOf<C>,
-	...members: M[]
-): Promise<With<Ref<C>, M>> {
-	const ref = host.hold(type, params, TEST);
-	await whenLive(ref);
-	return granting(ref, members);
-}
-
-/**
- * `holdWith` for an older contract version: fails, naming the state, when the reference does not bind (a version the
- * provider does not accept is left `failed { waiting }` with `contract_mismatch`, where `holdWith` would wait).
- */
-export async function boundWith<C extends Contract, const M extends keyof Ref<C>>(
 	host: Pick<Host, "hold">,
 	type: C,
 	params: ParamsOf<C>,
