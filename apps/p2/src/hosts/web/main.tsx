@@ -116,7 +116,9 @@ export function startP2Page(): void {
 				() => {
 					guest = access.granted.has("grant");
 				},
-				() => {},
+				// The page stays usable (its own release dated here, a contract the server refuses): what it cannot be is
+				// silent about it, so this reports on the same channel as the other client errors rather than swallowing it.
+				(error: unknown) => reportClientError(error, "access"),
 			);
 			createRoot(element).render(
 				<AppBoundary>

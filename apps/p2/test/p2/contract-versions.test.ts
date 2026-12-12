@@ -17,6 +17,7 @@ import {
 	remote,
 	serverHost,
 	ThinkingLevelSchema,
+	whenLive,
 } from "@p2/app/v1";
 import { arr, bool, int, nul, num, obj, opt, str, union } from "@vertebral/pi-schema";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
@@ -205,6 +206,23 @@ describe("older contract versions against the current server (fake provider)", (
 		assert.equal(error.code, "contract_mismatch");
 		assert.equal(ref.state.value.kind === "failed" && ref.state.value.cause.kind, "waiting");
 		ref.release();
+	});
+
+	// The state above is reachable from a page, a TUI or a worker loaded before a deploy — the ecosystem case: a user
+	// installs an older plugin and the provider does not accept its contract version. `contract_mismatch` cannot heal
+	// on its own, yet it arrives as `cause.kind: "waiting"`, which is the branch `whenLive` returns on: a UI awaiting it
+	// waits forever, with no error and nothing to show. This is that wait, bounded.
+	it("does not leave a whenLive caller waiting on a refusal that cannot heal", async () => {
+		const ref = owner.hold(SessionsV7, {}, BACKGROUND_CONTEXT);
+		const outcome = await Promise.race([
+			whenLive(ref).then(
+				() => "resolved",
+				(error: { code?: string }) => `rejected:${error?.code}`,
+			),
+			new Promise((settle) => setTimeout(() => settle("waited forever"), 2_000)),
+		]);
+		ref.release();
+		assert.equal(outcome, "rejected:contract_mismatch");
 	});
 
 	it("binds Catalog v2 and v3 on the server", async () => {

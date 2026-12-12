@@ -155,20 +155,32 @@ export function keptWith<R extends GrantedRef, const M extends keyof R>(
 export const statusOf = (ref: HeldRef): RefState["kind"] => ref.state.value.kind;
 
 /**
- * Resolves once `ref` is live; rejects with the error when it ends or fails broken (asking again cannot help). A
- * transient failure keeps waiting: the reference retries.
+ * Resolves once `ref` is live; rejects with the error when it ends, when it fails broken (asking again cannot help), or
+ * when it is refused for good: a provider that does not accept the contract version — an older plugin, a page loaded
+ * before a deploy — stays `failed { waiting }` with `contract_mismatch` until the page reloads or the plugin is updated,
+ * and no event in this process heals it (a caller awaiting it used to wait forever).
+ *
+ * Every other failure keeps waiting, as it should: the reference retries (`transient`), a dependency still under way
+ * wakes it with an event (`waiting`), and an admission's decision wakes it (`denied`). The cause's kind cannot settle
+ * this — `data/failure.ts` states that it comes from the failing stage, never from the error code — so the unhealable
+ * case is named by its code.
  */
 export function whenLive(ref: HeldRef): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const stop = follow(ref.state, (state) => {
 			if (state.kind === "live") resolve();
 			else if (state.kind === "ended") reject(state.error);
-			else if (state.kind === "failed" && state.cause.kind === "broken") reject(state.cause.error);
+			else if (state.kind === "failed" && unhealable(state.cause)) reject(state.cause.error);
 			else return;
 			// Called during `follow` when the state is known at once: `stop` exists only afterwards.
 			queueMicrotask(() => stop());
 		});
 	});
+}
+
+/** A failure no later event in this process fixes: broken configuration, or a contract version the provider refuses. */
+function unhealable(cause: Extract<RefState, { kind: "failed" }>["cause"]): boolean {
+	return cause.kind === "broken" || (cause.kind === "waiting" && cause.error.code === "contract_mismatch");
 }
 
 /**
