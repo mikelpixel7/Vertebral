@@ -120,6 +120,10 @@ const runFile = (file) =>
 				"--test-concurrency=1",
 				`--test-timeout=${testTimeout}`,
 				"--test-force-exit",
+				// Pinned, never inherited. The default reporter depends on the Node version and on whether stdout is a TTY,
+				// and in CI it is TAP — whose summary lines these counts cannot read, so every file reported zero passes and
+				// the identity check had nothing to compare. Measured: with --test-reporter=tap, `ℹ pass` appears 0 times.
+				"--test-reporter=spec",
 				file,
 			],
 			{
@@ -217,8 +221,12 @@ const improved = rows.filter((row) => {
 	return row.fail < recorded.fail;
 });
 const known = rows.filter((row) => failed(row) && baseline.has(row.file) && !regressions.includes(row));
+// An instrument that cannot tell "no tests" from "could not read the output" reports the first when the second is true.
+// If not one file yielded a count, the parse is broken and every count-based judgement below is disabled and said so,
+// rather than naming 241 innocent files as empty.
+const countsParsed = rows.some((row) => row.status !== "SKIP" && (row.pass > 0 || row.fail > 0));
 // A file that ran no tests at all is not evidence of anything, and it must never pass for a green file in silence.
-const empty = rows.filter((row) => row.status === "OK" && row.pass === 0 && row.fail === 0);
+const empty = countsParsed ? rows.filter((row) => row.status === "OK" && row.pass === 0 && row.fail === 0) : [];
 if (FLAGS.tsv) {
 	const tsv = rows
 		.map(
@@ -229,6 +237,12 @@ if (FLAGS.tsv) {
 	writeFileSync(FLAGS.tsv, `${tsv}\n`, "utf8");
 }
 
+if (!countsParsed) {
+	process.stderr.write(
+		`\nCOUNTS WERE NOT PARSED: not one file yielded a pass or fail count, so this run certifies statuses only.\n` +
+			`The empty-test report and the failing-test-name identity check are OFF for this run, not passed.\n`,
+	);
+}
 const skipped = rows.filter((row) => row.status === "SKIP");
 if (skipped.length) {
 	process.stderr.write(`\nExcluded, with reasons:\n`);
