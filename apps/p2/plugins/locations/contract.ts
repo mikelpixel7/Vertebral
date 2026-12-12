@@ -1,8 +1,8 @@
 // The location tools' server side (worker principals only): the environments an agent may move to, their directories,
 // and moving the main agent (its session) once its turn has ended.
 
-import { arr, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { DirectoryListingSchema, literal, method, remote, serverHost } from "@p2/app/v1";
+import { arr, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 /** One environment as an agent sees it: never keys or identity files. */
 export const EnvInfoSchema = obj({

@@ -3,7 +3,6 @@
 // and the owner's `Discord` view. Linking moves the session into a sandbox and locks it to the picked resources;
 // unlinking lifts the lock.
 import { join } from "node:path";
-import { obj } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,
@@ -20,6 +19,7 @@ import {
 } from "@p2/app/v1";
 import { optionalText, stripJsonComments } from "@p2/app/v1/node";
 import { Routes, Server, serverOf } from "@p2/app/v1/server";
+import { obj } from "@vertebral/pi-schema";
 import { EnvService } from "../envs/contract.ts";
 import { isSandbox } from "../envs/schema.ts";
 import { Catalog, SessionLocks, SessionMoves } from "../sessions/contract.ts";

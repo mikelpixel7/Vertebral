@@ -2,9 +2,9 @@
 // `tool_search` installed once while code mode is off and deferred tools need it.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, local, method, whenLive } from "@p2/app/v1";
 import { defineExtension, defineTool, section } from "@vertebral/pi-durable";
 import { bool, obj } from "@vertebral/pi-schema";
-import { BACKGROUND_CONTEXT, local, method, whenLive } from "@p2/app/v1";
 import { defineFacet, type Facet, Session } from "../../src/runtime/chord.ts";
 import { durableRegistry, ExtensionSwitches } from "../../src/runtime/durable.ts";
 import { Extensions } from "../../src/runtime/worker.ts";

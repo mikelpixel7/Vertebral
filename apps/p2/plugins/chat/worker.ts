@@ -1,23 +1,4 @@
 import { readFile } from "node:fs/promises";
-import type { ImageContent, TextContent } from "@vertebral/pi-ai";
-import type { Models } from "@vertebral/pi-ai/models";
-import { getSupportedThinkingLevels } from "@vertebral/pi-ai/models";
-import {
-	type AgentState,
-	type ConversationId,
-	type ConversationView,
-	type Conversation as DurableConversation,
-	type Harness as DurableHarness,
-	type EntryId,
-	type EntryRecord,
-	InboxDoc,
-	type InboxItem,
-	type SubmissionId,
-	type TaskId,
-} from "@vertebral/pi-durable";
-import { fitImage } from "@vertebral/pi-durable/images/fit";
-import { type ImageProcessor, imageLimits } from "@vertebral/pi-durable/tools";
-import { obj } from "@vertebral/pi-schema";
 import {
 	type Author,
 	authorIdOf,
@@ -59,6 +40,25 @@ import {
 	responseCosts,
 	workerOf,
 } from "@p2/app/v1/worker";
+import type { ImageContent, TextContent } from "@vertebral/pi-ai";
+import type { Models } from "@vertebral/pi-ai/models";
+import { getSupportedThinkingLevels } from "@vertebral/pi-ai/models";
+import {
+	type AgentState,
+	type ConversationId,
+	type ConversationView,
+	type Conversation as DurableConversation,
+	type Harness as DurableHarness,
+	type EntryId,
+	type EntryRecord,
+	InboxDoc,
+	type InboxItem,
+	type SubmissionId,
+	type TaskId,
+} from "@vertebral/pi-durable";
+import { fitImage } from "@vertebral/pi-durable/images/fit";
+import { type ImageProcessor, imageLimits } from "@vertebral/pi-durable/tools";
+import { obj } from "@vertebral/pi-schema";
 import { DraftStore } from "../drafts/contract.ts";
 import { type Attachment, Attachments } from "../files/contract.ts";
 import { WorkerModels } from "../models/contract.ts";

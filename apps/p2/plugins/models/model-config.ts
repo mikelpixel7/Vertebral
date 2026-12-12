@@ -2,6 +2,8 @@
 /** Immutable, credential-blind models.json snapshot. */
 
 import { readFile } from "node:fs/promises";
+import { literal, record } from "@p2/app/v1";
+import { normalizePath, stripBom, stripJsonComments } from "@p2/app/v1/node";
 import {
 	arr,
 	bool,
@@ -17,8 +19,6 @@ import {
 	unknown,
 	type ValidationError,
 } from "@vertebral/pi-schema";
-import { literal, record } from "@p2/app/v1";
-import { normalizePath, stripBom, stripJsonComments } from "@p2/app/v1/node";
 
 const PercentileCutoffsSchema = obj(
 	{

@@ -7,7 +7,6 @@
 // for the model. No MCP process or credential is ever in a worker.
 
 import { setTimeout as sleep } from "node:timers/promises";
-import { type ConversationId, type Extension, type Harness, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import {
 	type Context,
 	type Ctx,
@@ -36,6 +35,7 @@ import {
 	type WorkerParts,
 	workerOf,
 } from "@p2/app/v1/worker";
+import { type ConversationId, type Extension, type Harness, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { Subagents } from "../subagents/contract.worker.ts";
 import { MCP_WORKER, Mcp, PROJECT_FILE_MAX_CHARS, type ProjectFile } from "./contract.ts";
 import {

@@ -1,6 +1,6 @@
 // Each session's subagents as rows of the server's Chord store (`ChildStore`'s table), one row per session keyed by its
 // address (decision "Documents and table rows can belong to a host"): a session's export, import and delete carry them.
-import { arr } from "@vertebral/pi-schema";
+
 import {
 	defineTable,
 	evolveTable,
@@ -11,6 +11,7 @@ import {
 	type Table,
 	type TableOf,
 } from "@p2/app/v1";
+import { arr } from "@vertebral/pi-schema";
 import { type Child, ChildSchema, ChildSchemaV2 } from "./contract.ts";
 
 const ChildRowsV1 = defineTable("children", {

@@ -3,6 +3,7 @@
 // connection (a crashed server, or an environment's connection whose daemon killed it) reconnects with backoff,
 // keeping its tools listed; a server's tool-list change refreshes its tools.
 
+import { PluginError } from "@p2/app/v1";
 import {
 	type CallToolResult,
 	McpAuthRequiredError,
@@ -13,7 +14,6 @@ import {
 	type Tool,
 } from "@vertebral/pi-mcp";
 import { McpOAuthAuthorizationRequiredError } from "@vertebral/pi-mcp/oauth";
-import { PluginError } from "@p2/app/v1";
 import { type Instance, type McpTool, signInLink } from "./contract.ts";
 import { type ConnectEnv, EnvConnections } from "./environments.ts";
 import type { InstanceSpec, Placement } from "./placement.ts";

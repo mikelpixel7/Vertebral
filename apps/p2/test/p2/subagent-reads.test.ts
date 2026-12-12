@@ -3,6 +3,7 @@
 // it can have changed (first report, new entries, its work ended), so an idle subagent costs one entries read.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import type {
 	CommitObserver,
 	CommitPublication,
@@ -14,7 +15,6 @@ import type {
 	TaskGraph,
 } from "@vertebral/pi-durable";
 import { LiveDoc } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Subagents } from "../../plugins/subagents/contract.ts";
 import { Subagents as Registry, type SubagentState } from "../../plugins/subagents/contract.worker.ts";
 import subagentsWorker, { failureSource } from "../../plugins/subagents/worker.ts";

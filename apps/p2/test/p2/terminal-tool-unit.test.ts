@@ -3,8 +3,8 @@
 // the same window; the host does keyed calls once).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ToolExecutionApi, ToolExecutionResult, ToolPark } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, type JsonValue } from "@p2/app/v1";
+import type { ToolExecutionApi, ToolExecutionResult, ToolPark } from "@vertebral/pi-durable";
 import { createTerminalExtension, type TerminalBackend } from "../../plugins/terminals/tool.ts";
 
 type Info = Awaited<ReturnType<TerminalBackend["open"]>>;

@@ -1,5 +1,5 @@
-import { arr, bool, int, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, record } from "@p2/app/v1";
+import { arr, bool, int, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 /** Browser-safe configuration shape. No credentials are kept in envs.json. */
 export const ENV_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;

@@ -2,6 +2,18 @@
 // its prompt section, and compaction once its prompt cache has gone cold and its context is large (`./cold.ts`): while
 // idle when the cache expires, else before the next input is admitted. While the cache is warm only the regular
 // compaction cutoff applies.
+
+import { BACKGROUND_CONTEXT, type Context, defineFacet, local } from "@p2/app/v1";
+import { processLogs } from "@p2/app/v1/node";
+import {
+	Extensions,
+	HarnessConfig,
+	harnessOf,
+	InputGates,
+	isTopLevel,
+	mainConversation,
+	workerOf,
+} from "@p2/app/v1/worker";
 import {
 	type Api,
 	type AssistantMessage,
@@ -22,17 +34,6 @@ import {
 	section,
 	type TaskId,
 } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT, type Context, defineFacet, local } from "@p2/app/v1";
-import { processLogs } from "@p2/app/v1/node";
-import {
-	Extensions,
-	HarnessConfig,
-	harnessOf,
-	InputGates,
-	isTopLevel,
-	mainConversation,
-	workerOf,
-} from "@p2/app/v1/worker";
 import { WorkerModels } from "../models/contract.ts";
 import { ROLLUPS_TOOL } from "../rollups/contract.ts";
 import { coldAt, coldThreshold, lastAnswer } from "./cold.ts";

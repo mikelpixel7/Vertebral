@@ -4,7 +4,6 @@
 // for workers, and a copy of a session (`/clone`, `/fork`) joining its source's project.
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import { bool, obj, str } from "@vertebral/pi-schema";
 import {
 	type Context,
 	contribute,
@@ -21,6 +20,7 @@ import {
 	type Tx,
 } from "@p2/app/v1";
 import { Hosts, Server, WorkerInitValues } from "@p2/app/v1/server";
+import { bool, obj, str } from "@vertebral/pi-schema";
 import { Catalog, SessionCopied, SessionOperations } from "../sessions/contract.ts";
 import { loadProjects, parsePlaces } from "./config.ts";
 import {

@@ -1,13 +1,6 @@
-import type {
-	ExecutionEnv,
-	FileError,
-	FileInfo,
-	FileWatcher,
-	Result,
-	WatchTarget,
-} from "@vertebral/pi-durable/env";
 import type { Context } from "@p2/app/v1";
 import { withCancel } from "@p2/app/v1";
+import type { ExecutionEnv, FileError, FileInfo, FileWatcher, Result, WatchTarget } from "@vertebral/pi-durable/env";
 import {
 	WORKSPACE_READ_CHUNK,
 	WORKSPACE_TEXT_LIMIT,

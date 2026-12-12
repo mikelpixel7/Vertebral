@@ -1,8 +1,9 @@
 // The scope prompt's one call to a session: staging the scope block of a message about to be sent to one of its
 // conversations, so the views' send router carries it with that message (`MessageContexts`) and the transcript shows
 // only the person's text with a note.
-import { obj, str } from "@vertebral/pi-schema";
+
 import { method, param, remote, sessionHost } from "@p2/app/v1";
+import { obj, str } from "@vertebral/pi-schema";
 
 /** A scope block for the message with `requestId`: the text the model reads, and the note the transcript shows. */
 export const StageSchema = obj({

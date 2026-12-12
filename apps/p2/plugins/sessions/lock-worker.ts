@@ -1,6 +1,6 @@
 // The session's lock on its worker: followed from the server's `SessionLock` and mirrored into the session's Durable
 // state (`SessionLockDoc`), where the tool guard and the prompt read it at each use.
-import type { Harness } from "@vertebral/pi-durable";
+
 import {
 	type Context,
 	type Ctx,
@@ -12,6 +12,7 @@ import {
 } from "@p2/app/v1";
 import { durableContext } from "@p2/app/v1/node";
 import { harnessOf, SessionLockDoc } from "@p2/app/v1/worker";
+import type { Harness } from "@vertebral/pi-durable";
 import { SessionLock } from "./contract.ts";
 
 /** The mirror (worker, host lifetime): no members, a routine. */

@@ -2,10 +2,10 @@
 // session's worker, at the calling conversation's location. It follows the code mode switch as MCP tools do: for
 // scripts while code mode is on, loaded with `tool_search` while it is off.
 
-import type { Extension } from "@vertebral/pi-durable";
 import { type Context, type Ctx, contribute, defineFacet } from "@p2/app/v1";
 import { ExtensionSwitches } from "@p2/app/v1/node";
 import { Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
+import type { Extension } from "@vertebral/pi-durable";
 import { AgentTerminals } from "./contract.ts";
 import {
 	createTerminalExtension,

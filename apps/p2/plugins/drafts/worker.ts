@@ -1,5 +1,5 @@
-import { num, obj } from "@vertebral/pi-schema";
 import { authorIdOf, canSend, defineFacet, defineState, forbidden, isGuest, isOwner } from "@p2/app/v1";
+import { num, obj } from "@vertebral/pi-schema";
 import { DraftStore, Drafts, DraftsByKeySchema, draftKey } from "./contract.ts";
 
 /** Restored drafts by `<conversation>:<author id>`, and the next draft's ID (in memory, for the worker's lifetime). */

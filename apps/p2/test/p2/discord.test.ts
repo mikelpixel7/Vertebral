@@ -8,9 +8,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, type SessionLock } from "@p2/app/v1";
 import type { UserMessage } from "@vertebral/pi-ai";
 import type { ConversationView } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT, type SessionLock } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, ChatCosts } from "../../plugins/chat/contract.ts";
 import { type Binding, DISCORD_BATCH, Discord, DiscordIngress } from "../../plugins/discord/contract.ts";
 import {

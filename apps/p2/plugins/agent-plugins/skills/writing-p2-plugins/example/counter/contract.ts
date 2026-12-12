@@ -1,6 +1,7 @@
 // A session's shared counter: its count (state), who looks at it now (state), waves (an event).
-import { arr, int, obj, str } from "@vertebral/pi-schema";
+
 import { method, param, remote, serverHost } from "@p2/app/v1";
+import { arr, int, obj, str } from "@vertebral/pi-schema";
 
 export const Counter = remote("counter.board", {
 	version: 2,

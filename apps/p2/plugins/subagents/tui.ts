@@ -2,7 +2,6 @@
 // and the reply (an answer as Markdown). A running spawn says where the subagent works (DTUI `apply`). Also the
 // session selector's subagent conversations (threaded sort, p2-tui-port.md section 1.17).
 
-import { Container, Markdown, Spacer, Text } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT, contribute, defineFacet, live, liveWith, locationText } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import {
@@ -23,6 +22,7 @@ import {
 	TuiSessionSources,
 	TuiToolRenderers,
 } from "@p2/app/v1/tui";
+import { Container, Markdown, Spacer, Text } from "@vertebral/pi-tui";
 import { type Child, SubagentControl, Subagents } from "./contract.ts";
 
 const PREVIEW_LINES = 10;

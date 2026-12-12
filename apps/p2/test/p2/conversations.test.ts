@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, type RefWith, whenLive } from "@p2/app/v1";
 import type { ToolResultMessage } from "@vertebral/pi-ai";
 import type { ConversationView } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT, type RefWith, whenLive } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import {
 	ConversationBroker,

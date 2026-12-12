@@ -2,6 +2,9 @@
 // test/examples/23-subagent-background.ts (MIT; see third-party/pi.LICENSE).
 // Adds per-subagent model, thinking level and tool selection, and an optional own location (environment and cwd).
 
+import type { Context, JsonValue } from "@p2/app/v1";
+import { type Location, type LocationInput, literal, locationText, senderText } from "@p2/app/v1";
+import { defineP2Tool, mainConversation, type P2Tool } from "@p2/app/v1/worker";
 import type { AssistantMessage, ModelThinkingLevel } from "@vertebral/pi-ai";
 import type { Models } from "@vertebral/pi-ai/models";
 import {
@@ -25,9 +28,6 @@ import {
 	type Tx,
 } from "@vertebral/pi-durable";
 import { arr, bool, compile, nul, obj, opt, str, union } from "@vertebral/pi-schema";
-import type { Context, JsonValue } from "@p2/app/v1";
-import { type Location, type LocationInput, literal, locationText, senderText } from "@p2/app/v1";
-import { defineP2Tool, mainConversation, type P2Tool } from "@p2/app/v1/worker";
 import { AGENT_MESSAGE_ENTRY, type AgentMessage, SUBAGENT_TASK_ENTRY, SubagentLocationsSchema } from "./contract.ts";
 import {
 	CODEMODE_TOOL,

@@ -1,7 +1,7 @@
 // Views (worker): the session's views and annotations as browsers hold them (`Views`), the agent's view tools, and the
 // send router that adds what the person selected and annotated (and what other plugins add, `MessageContexts`) to
 // their next message.
-import type { Tx } from "@vertebral/pi-durable";
+
 import {
 	type Author,
 	authorOf,
@@ -22,6 +22,7 @@ import {
 	serveKeyed,
 } from "@p2/app/v1";
 import { Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
+import type { Tx } from "@vertebral/pi-durable";
 import { Conversation, SendRouters } from "../chat/contract.ts";
 import { Attachments, MAX_ATTACHMENTS } from "../files/contract.ts";
 import { WorkerModels } from "../models/contract.ts";

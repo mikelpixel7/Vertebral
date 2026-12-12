@@ -1,6 +1,19 @@
 // The discord plugin's worker facet: what the server hands a session's worker. A batch becomes one input of the main
 // conversation (or a thread's subagent), its attachments downloaded into the session's uploads first; a turn's answer is
 // read from Durable when the server asks; a thread gets a subagent forked from the main conversation.
+
+import {
+	type Context,
+	type Ctx,
+	contribute,
+	defineFacet,
+	forbidden,
+	type MessageData,
+	type Ref,
+	safeFileName,
+} from "@p2/app/v1";
+import { DOWNLOADS, displayName, durableContext, FILE_CHUNK, Files, findDownload, UPLOADS } from "@p2/app/v1/node";
+import { Extensions, harnessOf, isTopLevel, mainConversation } from "@p2/app/v1/worker";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import {
 	AgentDoc,
@@ -17,18 +30,6 @@ import {
 	type SubmissionId,
 	section,
 } from "@vertebral/pi-durable";
-import {
-	type Context,
-	type Ctx,
-	contribute,
-	defineFacet,
-	forbidden,
-	type MessageData,
-	type Ref,
-	safeFileName,
-} from "@p2/app/v1";
-import { DOWNLOADS, displayName, durableContext, FILE_CHUNK, Files, findDownload, UPLOADS } from "@p2/app/v1/node";
-import { Extensions, harnessOf, isTopLevel, mainConversation } from "@p2/app/v1/worker";
 import { Conversation } from "../chat/contract.ts";
 import { Attachments } from "../files/contract.ts";
 import { offeredBy } from "../send-file/contract.ts";

@@ -3,16 +3,6 @@
 // holds.
 
 import {
-	type ConversationId,
-	type Harness as DurableHarness,
-	defineDoc,
-	type EntryId,
-	type EntryRecord,
-	InboxDoc,
-	type InboxState,
-} from "@vertebral/pi-durable";
-import { num, obj } from "@vertebral/pi-schema";
-import {
 	type Context,
 	type Ctx,
 	canView,
@@ -26,6 +16,16 @@ import {
 	isOwner,
 } from "@p2/app/v1";
 import { agentConversation, harnessOf } from "@p2/app/v1/worker";
+import {
+	type ConversationId,
+	type Harness as DurableHarness,
+	defineDoc,
+	type EntryId,
+	type EntryRecord,
+	InboxDoc,
+	type InboxState,
+} from "@vertebral/pi-durable";
+import { num, obj } from "@vertebral/pi-schema";
 import { Conversation, SendRouters } from "../chat/contract.ts";
 import { Attachments, MAX_ATTACHMENTS } from "../files/contract.ts";
 import {

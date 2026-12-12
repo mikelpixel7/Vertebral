@@ -1,11 +1,12 @@
 // The agent's plugins (worker, docs/agent-plugins.md): the skill on writing p2 plugins, for conversations on the
 // server's own machine (`PluginSkills`), and for conversations on other environments a hint instead: the skill's
 // files stay on the server, so writing a plugin starts a subagent there.
-import { pluginFile } from "@vertebral/chord/plugins";
-import { defineExtension, section } from "@vertebral/pi-durable";
+
 import { contribute, defineFacet } from "@p2/app/v1";
 import { userPluginsDirectory } from "@p2/app/v1/node";
 import { Extensions, harnessOf, PluginSkills, workerOf } from "@p2/app/v1/worker";
+import { pluginFile } from "@vertebral/chord/plugins";
+import { defineExtension, section } from "@vertebral/pi-durable";
 
 /** The hint a conversation on another environment gets, for the user plugin root `root`. */
 export const remoteHint = (root: string): string =>

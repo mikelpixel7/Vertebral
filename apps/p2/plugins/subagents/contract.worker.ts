@@ -2,6 +2,8 @@
 // plugins read: one-shot agents, search, PowerShell), the tool choices subagents and one-shot agents resolve alike
 // from their caller's tools, and giving a subagent its own location (a granted `location_move`).
 
+import type { Context, Location } from "@p2/app/v1";
+import type { P2Tool } from "@p2/app/v1/worker";
 import type { ModelThinkingLevel } from "@vertebral/pi-ai";
 import { clampThinkingLevel, type Models } from "@vertebral/pi-ai/models";
 import {
@@ -17,8 +19,6 @@ import {
 	type ToolRegistration,
 	type Tx,
 } from "@vertebral/pi-durable";
-import type { Context, Location } from "@p2/app/v1";
-import type { P2Tool } from "@p2/app/v1/worker";
 import { modelRefOf } from "./contract.ts";
 import { closeModels } from "./model-list.ts";
 

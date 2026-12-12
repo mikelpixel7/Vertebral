@@ -1,7 +1,8 @@
 // Reloading plugins (docs/agent-plugins.md): a session's worker asks the server to build and roll out plugins, and
 // gets per plugin what happened.
-import { arr, obj, oneOf, opt, type Static, str } from "@vertebral/pi-schema";
+
 import { method, remote, serverHost } from "@p2/app/v1";
+import { arr, obj, oneOf, opt, type Static, str } from "@vertebral/pi-schema";
 
 /** What a reload did to one plugin. */
 const PluginOutcomeSchema = obj({

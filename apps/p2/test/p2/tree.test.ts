@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import type { ToolResultMessage } from "@vertebral/pi-ai";
 import { type ConversationView, createSession, defineDoc, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Artifacts } from "../../plugins/artifacts/contract.ts";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, type Session, Sessions } from "../../plugins/sessions/contract.ts";

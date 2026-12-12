@@ -1,5 +1,3 @@
-import type { ConversationView } from "@vertebral/pi-durable";
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	AttachmentSchema,
 	type Author,
@@ -22,6 +20,8 @@ import {
 	unsafe,
 } from "@p2/app/v1";
 import type { ActiveStats } from "@p2/app/v1/worker";
+import type { ConversationView } from "@vertebral/pi-durable";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 
 /**
  * Durable's conversation view as clients hold it: a window over the transcript (the newest 50 to 100 entries, `before`

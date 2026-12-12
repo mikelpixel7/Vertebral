@@ -2,7 +2,6 @@
 // environments to choose from (`Envs`, owner) and directory completion from `Envs.listDirectory`, as the web's
 // DirectoryPicker lists folders. Used by `/cd` (relocate), `/new` and the "+ New session" prompt.
 
-import { type AutocompleteItem, type Component, type Focusable, Input, truncateToWidth } from "@vertebral/pi-tui";
 import type { Ref } from "@p2/app/v1";
 import {
 	BACKGROUND_CONTEXT,
@@ -16,6 +15,7 @@ import {
 } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import { lineText } from "@p2/app/v1/tui";
+import { type AutocompleteItem, type Component, type Focusable, Input, truncateToWidth } from "@vertebral/pi-tui";
 import { Envs } from "../envs/contract.ts";
 
 export { isRooted, joinPath, LOCAL, parseLocation } from "@p2/app/v1";

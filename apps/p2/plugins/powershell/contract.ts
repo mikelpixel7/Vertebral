@@ -1,5 +1,5 @@
-import { bool } from "@vertebral/pi-schema";
 import { local, record } from "@p2/app/v1";
+import { bool } from "@vertebral/pi-schema";
 
 /**
  * Which of this worker's conversations are offered PowerShell (host-internal), by conversation ID: those working on

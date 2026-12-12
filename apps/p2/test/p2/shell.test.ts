@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, follow } from "@p2/app/v1";
 import {
 	type ConversationId,
 	type ConversationView,
@@ -14,7 +15,6 @@ import {
 } from "@vertebral/pi-durable";
 import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@vertebral/pi-durable/storage/sqlite/node";
-import { BACKGROUND_CONTEXT, follow } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, SHELL_BUSY } from "../../plugins/chat/contract.ts";
 import chatWorker from "../../plugins/chat/worker.ts";
 import { WorkerModels } from "../../plugins/models/contract.ts";

@@ -2,16 +2,6 @@
 // server index with per-conversation acknowledged catch-up.
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-	AssistantEntry,
-	type Conversation,
-	type ConversationRecord,
-	type Cursor,
-	type EntryId,
-	type EntryRecord,
-	ROOT_CONVERSATION_ID,
-} from "@vertebral/pi-durable";
-import { bool } from "@vertebral/pi-schema";
-import {
 	agentMessage,
 	type Ctx,
 	defineFacet,
@@ -26,6 +16,16 @@ import {
 	until,
 } from "@p2/app/v1";
 import { CommitSignal, harnessOf, topLevelConversations } from "@p2/app/v1/worker";
+import {
+	AssistantEntry,
+	type Conversation,
+	type ConversationRecord,
+	type Cursor,
+	type EntryId,
+	type EntryRecord,
+	ROOT_CONVERSATION_ID,
+} from "@vertebral/pi-durable";
+import { bool } from "@vertebral/pi-schema";
 import { Subagents } from "../subagents/contract.worker.ts";
 import { type IndexedMessage, IndexScan, SearchFeed } from "./contract.ts";
 

@@ -2,6 +2,7 @@
 // pi-mcp, p2's own fields (`shared`, `runOn`) checked here, and the file followed while the server runs.
 
 import { join } from "node:path";
+import { Observer, optionalText, stripBom, stripJsonComments } from "@p2/app/v1/node";
 import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import {
 	type McpHttpServerConfig,
@@ -9,7 +10,6 @@ import {
 	mcpNamespace,
 	validateMcpServerConfig,
 } from "@vertebral/pi-mcp";
-import { Observer, optionalText, stripBom, stripJsonComments } from "@p2/app/v1/node";
 
 /** Where a stdio server runs: where the conversation works, on the p2 host, or on an environment of `envs.json`. */
 type RunOn = "location" | "host" | { readonly env: string };

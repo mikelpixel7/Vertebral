@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { buildFacet, discoverPlugins } from "@vertebral/chord/plugins";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import { buildFacet, discoverPlugins } from "@vertebral/chord/plugins";
 import { WORKER_PACKAGES } from "../../src/hosts/host-packages.ts";
 import { SERVER_PACKAGES } from "../../src/hosts/plugins.ts";
 import { APP } from "./helpers.ts";
@@ -110,8 +110,7 @@ test("p2's tsconfig maps every workspace package the repository's maps, and the 
 		);
 	const own = absolute(APP, paths(APP));
 	for (const [pattern, targets] of Object.entries(absolute(repository, paths(repository)))) {
-		if (pattern.startsWith("@vertebral/") || pattern === "typebox")
-			assert.deepEqual(own[pattern], targets, pattern);
+		if (pattern.startsWith("@vertebral/") || pattern === "typebox") assert.deepEqual(own[pattern], targets, pattern);
 	}
 	assert.deepEqual(own["@p2/app/v1"], [join(APP, "src/api/v1/index.ts")]);
 });

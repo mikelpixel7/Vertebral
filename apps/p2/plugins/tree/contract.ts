@@ -1,7 +1,8 @@
 // `/tree` (`docs/tree.md`): the session's branches as one tree of messages, switching the branch the session continues
 // in, and the branches' labels. Each branch is a top-level Durable conversation forked from another at an entry.
-import { arr, int, nul, obj, type Static, str, union } from "@vertebral/pi-schema";
+
 import { literal, method, param, remote, sessionHost } from "@p2/app/v1";
+import { arr, int, nul, obj, type Static, str, union } from "@vertebral/pi-schema";
 
 /** How much of a message a node previews, and the longest branch label. */
 export const PREVIEW_LENGTH = 200;

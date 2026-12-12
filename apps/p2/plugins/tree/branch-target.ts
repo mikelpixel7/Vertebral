@@ -1,7 +1,8 @@
 // A `/tree` branch as the command menu's target (docs/tree.md, Labels): the tree panel's branch labels are targets,
 // "Rename branch…" (the sessions plugin's sheet) acts on them. Host packages only, so either plugin's web facet copies it.
-import { compile, int, str, tuple } from "@vertebral/pi-schema";
+
 import type { CommandTarget } from "@p2/app/v1/web";
+import { compile, int, str, tuple } from "@vertebral/pi-schema";
 
 /** A branch of a session, as its command target and the rename sheet's locator name it. */
 export type BranchRef = { readonly session: string; readonly conversation: number };

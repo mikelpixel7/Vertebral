@@ -16,14 +16,6 @@
 // The grouped list shows every session; Tab's scope (current folder / all) applies to the flat lists. `/move` moves the
 // viewed session within its project (tui-move.ts).
 
-import {
-	type Component,
-	type Focusable,
-	fuzzyFilter,
-	Input,
-	truncateToWidth,
-	visibleWidth,
-} from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT, contribute, defineFacet, followRegistry, live, liveWith, type Ref } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import {
@@ -44,6 +36,7 @@ import {
 	TuiSlots,
 	type TuiSurface,
 } from "@p2/app/v1/tui";
+import { type Component, type Focusable, fuzzyFilter, Input, truncateToWidth, visibleWidth } from "@vertebral/pi-tui";
 import { type Project, type ProjectPlace, Projects, placeLabel } from "../projects/contract.ts";
 import { SessionReads } from "../search/contract.ts";
 import { SessionStatus, type Status } from "../status/contract.ts";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConversationHandle, SettledSubmissionRecord, Submission } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, type Context } from "@p2/app/v1";
+import type { ConversationHandle, SettledSubmissionRecord, Submission } from "@vertebral/pi-durable";
 import { settledOrWithdrawn } from "../../plugins/subagents/tools.ts";
 
 type Status = "queued" | "placed";

@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, type RefWith, statusOf } from "@p2/app/v1";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import type { ConversationView, LiveState } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT, type RefWith, statusOf } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import { Models } from "../../plugins/models/contract.ts";
 import { SESSIONS_OWNER, Sessions, type SessionsOwner } from "../../plugins/sessions/contract.ts";

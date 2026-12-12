@@ -1,6 +1,8 @@
 // Prompt cache warming for the session's conversations, as pi-coding-agent does it for its one session: before the
 // cache entry a conversation's last request wrote expires, send that request again with a one-token output cap, for as
 // long as that is expected to pay off. The policy is pi-ai's; this file schedules it per conversation.
+
+import type { ModelRequest } from "@p2/app/v1/worker";
 import {
 	type AssistantMessage,
 	CACHE_WARMING_MAX_AGE_MS,
@@ -14,7 +16,6 @@ import {
 	type Models,
 } from "@vertebral/pi-ai";
 import type { ConversationId } from "@vertebral/pi-durable";
-import type { ModelRequest } from "@p2/app/v1/worker";
 
 /** The `cacheWarming` setting: "idle" also warms after a run settled, "streaming" only while it runs. */
 export type CacheWarmingMode = "off" | "streaming" | "idle";

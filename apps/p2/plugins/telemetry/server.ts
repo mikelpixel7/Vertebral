@@ -1,9 +1,10 @@
 // The owner's telemetry (server): `Traces` over the server's telemetry store (`ServerParts.telemetry`), bounded. The
 // owner reads everything; a session's worker (its agent's tools) reads it only while the session is neither shared nor
 // locked, checked at each call: sharing the session later cuts its agent off at once.
-import type { AttributeValue, StoredSpan, StoredTrace, TelemetryStore } from "@vertebral/pi-telemetry";
+
 import { ChordError, type Ctx, defineFacet, forbidden, invalid, isOwner, isWorker } from "@p2/app/v1";
 import { serverOf } from "@p2/app/v1/server";
+import type { AttributeValue, StoredSpan, StoredTrace, TelemetryStore } from "@vertebral/pi-telemetry";
 import { SessionLocks } from "../sessions/contract.ts";
 import { Shares } from "../sharing/contract.ts";
 import {

@@ -1,11 +1,11 @@
 // Durable code mode: the `codemode` tool runs model-written JavaScript that calls the conversation's other tools as
 // nested durable calls (`await tools.read({ path })`), and survives worker restarts by replaying its journal.
 
-import { CodemodeSandbox } from "@vertebral/pi-codemode";
-import { createCodemodeExtension } from "@vertebral/pi-durable/codemode";
 import { defineFacet } from "@p2/app/v1";
 import { ExtensionSwitches } from "@p2/app/v1/node";
 import { Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
+import { CodemodeSandbox } from "@vertebral/pi-codemode";
+import { createCodemodeExtension } from "@vertebral/pi-durable/codemode";
 import { WorkerModels } from "../models/contract.ts";
 import { RunningCalls } from "./calls.ts";
 import { CODEMODE_MEMORY_LIMIT_BYTES, CodemodeRuntime } from "./contract.ts";

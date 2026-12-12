@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import { remotePaths, value } from "@p2/app/v1/node";
 import type { FileInfo } from "@vertebral/pi-durable/env";
 import {
 	acceptHostKey,
@@ -18,8 +20,6 @@ import {
 	scanHostKey,
 } from "@vertebral/pi-env";
 import { compile } from "@vertebral/pi-schema";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
-import { remotePaths, value } from "@p2/app/v1/node";
 import {
 	ENV_NAME,
 	type EnvConfig,

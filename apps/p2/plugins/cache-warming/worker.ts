@@ -1,10 +1,11 @@
 // Cache warming in the session worker: a Durable extension whose `afterResponse` hook starts warming each
 // conversation's last request (`./warmer.ts`), bound to the Harness, the settings and the worker's liveness.
-import type { Message, Usage } from "@vertebral/pi-ai";
-import { defineExtension, GenerationTask, hook, LiveDoc, UsageDoc, type UsageState } from "@vertebral/pi-durable";
+
 import { BACKGROUND_CONTEXT, defineFacet, local } from "@p2/app/v1";
 import { ExtensionSwitches } from "@p2/app/v1/node";
 import { Extensions, harnessOf, isTopLevel, workerOf } from "@p2/app/v1/worker";
+import type { Message, Usage } from "@vertebral/pi-ai";
+import { defineExtension, GenerationTask, hook, LiveDoc, UsageDoc, type UsageState } from "@vertebral/pi-durable";
 import { WorkerModels } from "../models/contract.ts";
 import { ConversationWarmers } from "./warmer.ts";
 

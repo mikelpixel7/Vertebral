@@ -4,11 +4,11 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import type { AssistantMessage, ToolResultMessage } from "@vertebral/pi-ai";
 import { fauxAssistantMessage } from "@vertebral/pi-ai/providers/faux";
 import type { ConversationView, EntryId, ToolExecutionApi } from "@vertebral/pi-durable";
 import { stripTerminalSequences } from "@vertebral/pi-tui";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { transcriptComponent } from "../../src/tui/messages.ts";
 import { buildTranscript } from "../../src/web/transcript.ts";
 import { type WordCountDetails, wordCountExtension } from "../fixtures/plugins/word-count/tool.ts";

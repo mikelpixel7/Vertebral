@@ -3,7 +3,7 @@
 // session (`keyed: Session`): its artifacts (kind, title, newest version, times) and its html pages' states; each
 // version's content a row of a table with a `host(Session)` column, written once. Every write is one transaction of the
 // server's `ArtifactStoreHost`; the reads before a write run inside it.
-import { int, map, num, obj, oneOf, str, unknown } from "@vertebral/pi-schema";
+
 import {
 	type Address,
 	type Context,
@@ -19,6 +19,7 @@ import {
 	type Tx,
 	unsafe,
 } from "@p2/app/v1";
+import { int, map, num, obj, oneOf, str, unknown } from "@vertebral/pi-schema";
 import {
 	ARTIFACT_ID,
 	type ArtifactKind,

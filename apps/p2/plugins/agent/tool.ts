@@ -2,6 +2,9 @@
 // resolves to its final answer, parsed as JSON and validated against `schema`. Nothing is reported to the main
 // conversation: only the script's return value reaches it.
 
+import type { JsonValue } from "@p2/app/v1";
+import { record, SUBAGENT_TASK_ENTRY } from "@p2/app/v1";
+import { defineP2Tool, isTopLevel, type P2Tool } from "@p2/app/v1/worker";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import type { Models } from "@vertebral/pi-ai/models";
 import {
@@ -15,9 +18,6 @@ import {
 } from "@vertebral/pi-durable";
 import { arr, compile, obj, opt, str, unknown, type Validator } from "@vertebral/pi-schema";
 import { formats } from "@vertebral/pi-schema/formats";
-import type { JsonValue } from "@p2/app/v1";
-import { record, SUBAGENT_TASK_ENTRY } from "@p2/app/v1";
-import { defineP2Tool, isTopLevel, type P2Tool } from "@p2/app/v1/worker";
 import { InheritedLocation, resolveChoice, Subagents } from "../subagents/contract.worker.ts";
 import { ownLocation } from "../subagents/tools.ts";
 

@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BACKGROUND_CONTEXT as context, query } from "@p2/app/v1";
 import { constant, openStore, sqliteBackend } from "@vertebral/chord";
 import { openNodeSqliteDatabase } from "@vertebral/chord/sqlite/node";
-import { BACKGROUND_CONTEXT as context, query } from "@p2/app/v1";
 import { Shares } from "../../plugins/sharing/contract.ts";
 import { normalizeEmail } from "../../plugins/sharing/server.ts";
 import {

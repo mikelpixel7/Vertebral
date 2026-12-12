@@ -2,8 +2,6 @@
 // output while it runs; the run places the command's `p2.shell` entry before it ends, so the live block gives way to
 // the entry without a gap. One command at a time per conversation; the session neither moves nor clones while one runs.
 
-import type { ConversationId, Harness as DurableHarness } from "@vertebral/pi-durable";
-import { bool, int, map, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	authorSender,
 	defineJob,
@@ -28,6 +26,8 @@ import {
 	withoutAbortSignal,
 } from "@p2/app/v1";
 import { conversationEnvironment, type ExecutionEnvironments, harnessOf, workerOf } from "@p2/app/v1/worker";
+import type { ConversationId, Harness as DurableHarness } from "@vertebral/pi-durable";
+import { bool, int, map, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { type LiveShell, LiveShellSchema, SHELL_BUSY } from "./contract.ts";
 
 const CommandSchema = obj({

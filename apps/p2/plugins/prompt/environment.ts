@@ -1,9 +1,9 @@
 import { join, type PlatformPath } from "node:path";
-import type { ExecutionEnv } from "@vertebral/pi-durable/env";
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Observer } from "@p2/app/v1/node";
 import { isLocalEnvironment } from "@p2/app/v1/worker";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { agentsCandidates, type LoadedPrompt, loadPromptResources, type PromptFiles } from "./context-files.ts";
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));

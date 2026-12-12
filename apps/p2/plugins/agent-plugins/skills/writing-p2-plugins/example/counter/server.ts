@@ -1,7 +1,7 @@
 // The counter's server side: one store keeps every session's count (persisted) and emits waves; each person's (and
 // the session's agent's) Counter object shows the session's count and who is there, and adds and waves for those who
 // may send.
-import { int, obj, str } from "@vertebral/pi-schema";
+
 import {
 	canSend,
 	canView,
@@ -15,6 +15,7 @@ import {
 	method,
 	untilAborted,
 } from "@p2/app/v1";
+import { int, obj, str } from "@vertebral/pi-schema";
 import { Counter } from "./contract.ts";
 
 const Counts = defineState("counter.counts", {

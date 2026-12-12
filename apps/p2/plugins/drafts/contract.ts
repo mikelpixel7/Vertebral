@@ -1,5 +1,5 @@
-import { arr, num, obj, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, local, method, param, record, remote, sessionHost } from "@p2/app/v1";
+import { arr, num, obj, type Static, str, union } from "@vertebral/pi-schema";
 
 export const AuthorSchema = obj({
 	kind: union([literal("owner"), literal("guest")]),

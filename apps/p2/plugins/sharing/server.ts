@@ -2,7 +2,6 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { domainToASCII } from "node:url";
-import { arr, nul, obj, str, union } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	contribute,
@@ -30,6 +29,7 @@ import {
 	ShareUrls,
 	sendJson,
 } from "@p2/app/v1/server";
+import { arr, nul, obj, str, union } from "@vertebral/pi-schema";
 import { Catalog } from "../sessions/contract.ts";
 import { ChildStore, remoteEnvironments } from "../subagents/contract.ts";
 import {

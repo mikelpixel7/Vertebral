@@ -1,5 +1,5 @@
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, local, method, param, propertiesOf, record, remote, serverHost, sessionHost } from "@p2/app/v1";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 /** One committed user or assistant message of a session conversation, as indexed. */
 export const IndexedMessageSchema = obj({

@@ -1,4 +1,3 @@
-import { arr, bool, num, obj, opt, type Static, str } from "@vertebral/pi-schema";
 import {
 	grantable,
 	type Location,
@@ -12,6 +11,7 @@ import {
 	serverHost,
 	sessionHost,
 } from "@p2/app/v1";
+import { arr, bool, num, obj, opt, type Static, str } from "@vertebral/pi-schema";
 
 /** A child as 6e11a00a0 released it, before its time and failure (`Subagents` 2, `ChildRows` 1). */
 const ChildSchemaV2 = obj({

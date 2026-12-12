@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { deflateSync } from "node:zlib";
-import type { EntryDraft } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { EntryDraft } from "@vertebral/pi-durable";
 import { SESSIONS_OWNER, Sessions, SessionTransfer } from "../../plugins/sessions/contract.ts";
 import { bigSessionEntries } from "../fixtures/big-session.ts";
 import { Browser, browserTests } from "./browser.ts";

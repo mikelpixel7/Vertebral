@@ -1,8 +1,8 @@
-import { defineExtension, section } from "@vertebral/pi-durable";
-import { bool, int, obj, opt, str, union } from "@vertebral/pi-schema";
 import type { Context } from "@p2/app/v1";
 import { literal } from "@p2/app/v1";
 import { defineP2Tool, isTopLevel, type P2Tool } from "@p2/app/v1/worker";
+import { defineExtension, section } from "@vertebral/pi-durable";
+import { bool, int, obj, opt, str, union } from "@vertebral/pi-schema";
 import { type ForwardView, MAX_FORWARD_NAME, type PortsReply, type PortsRequest } from "./protocol.ts";
 
 /** What the agent learns: every forward, its addresses, who opened it, and the public endpoints spelled out. */

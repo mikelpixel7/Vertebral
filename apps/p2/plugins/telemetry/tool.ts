@@ -2,10 +2,11 @@
 // spans), find metrics, in the owner's telemetry store on the server (`Traces`, as the session's worker). Never in a locked
 // session (`locked: "never"`); the server refuses them while the session is shared or locked, at every call. Deferred:
 // the code-mode section lists the namespace only, `describeNamespace("telemetry")` gives the declarations.
-import { defineExtension, type ToolNamespace } from "@vertebral/pi-durable";
-import { bool, obj, opt, str } from "@vertebral/pi-schema";
+
 import type { Context, JsonValue } from "@p2/app/v1";
 import { defineP2Tool, type P2Tool, renderTrace } from "@p2/app/v1/worker";
+import { defineExtension, type ToolNamespace } from "@vertebral/pi-durable";
+import { bool, obj, opt, str } from "@vertebral/pi-schema";
 import {
 	type FoundMetrics,
 	FoundMetricsSchema,

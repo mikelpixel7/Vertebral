@@ -7,7 +7,6 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { arr, bool, int, nul, num, obj, opt, str, union } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	evolve,
@@ -19,6 +18,7 @@ import {
 	serverHost,
 	ThinkingLevelSchema,
 } from "@p2/app/v1";
+import { arr, bool, int, nul, num, obj, opt, str, union } from "@vertebral/pi-schema";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, type Session, SessionSchema, Sessions } from "../../plugins/sessions/contract.ts";
 import { SessionStatus } from "../../plugins/status/contract.ts";

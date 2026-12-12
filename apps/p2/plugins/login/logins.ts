@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { AuthPrompt, AuthType } from "@vertebral/pi-ai";
 import { LockedFile, processLogs } from "@p2/app/v1/node";
+import type { AuthPrompt, AuthType } from "@vertebral/pi-ai";
 import type { Resources } from "../models/contract.ts";
 import type { LoginEvent, LoginPrompt, LoginState } from "./contract.ts";
 

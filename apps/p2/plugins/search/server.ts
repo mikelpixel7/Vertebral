@@ -1,8 +1,8 @@
 // The message index, the workers' feed into it, and owner search over sessions and messages.
 
-import { arr, num, obj, str } from "@vertebral/pi-schema";
 import { defineFacet, defineJob, defineState, deriveTyped, forbidden, isOwner, isWorker, record } from "@p2/app/v1";
 import { Server, serverOf } from "@p2/app/v1/server";
+import { arr, num, obj, str } from "@vertebral/pi-schema";
 import { ArchivedStarts, Catalog, type Session } from "../sessions/contract.ts";
 import { IndexScan, type Rebuild, RebuildSchema, Search, SearchFeed, SearchIndex, SessionReads } from "./contract.ts";
 import { SearchDb } from "./db.ts";

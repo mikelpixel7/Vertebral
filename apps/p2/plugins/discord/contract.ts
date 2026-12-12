@@ -1,7 +1,7 @@
 // Pi on Discord (browser-safe contracts): the owner's bots run on the p2 server; a session linked to a channel through
 // one of them gets, at a mention by someone allowed to wake Pi, the messages since the link's cursor as one input, and
 // its answer goes back as a reply. A thread of a linked channel gets a subagent forked from the main conversation.
-import { arr, bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
+
 import {
 	literal,
 	local,
@@ -14,6 +14,7 @@ import {
 	serverHost,
 	sessionHost,
 } from "@p2/app/v1";
+import { arr, bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 /** Entry kind of a delivered batch: a person's message (its data is message data) with the Discord details. */
 export const DISCORD_BATCH = "discord.batch";

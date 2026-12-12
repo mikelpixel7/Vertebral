@@ -2,9 +2,9 @@
 // `{ "<name>": [{ "env"?: "<environment>", "path": "<directory>" }, ...] }`, object order the display order, array
 // order preference, a place without `env` this device. The store imports it once (server.ts); nothing writes it.
 import { join } from "node:path";
-import { compile, obj, opt, str } from "@vertebral/pi-schema";
 import { isRooted } from "@p2/app/v1";
 import { optionalText, stripBom, stripJsonComments } from "@p2/app/v1/node";
+import { compile, obj, opt, str } from "@vertebral/pi-schema";
 import type { Project } from "./contract.ts";
 
 /** envs' `ENV_NAME`: the names an environment may have (copied: plugins share only contracts). */

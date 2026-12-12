@@ -2,9 +2,9 @@
 // workers' start data saying whether a session is it, and the owner's view.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { nul, obj, str, union } from "@vertebral/pi-schema";
 import { type Ctx, defineFacet, defineState, forbidden, isOwner } from "@p2/app/v1";
 import { WorkerInitValues } from "@p2/app/v1/server";
+import { nul, obj, str, union } from "@vertebral/pi-schema";
 import { Catalog, SessionOperations } from "../sessions/contract.ts";
 import { FAMILIAR_INIT, FAMILIAR_TITLE, Familiar, FamiliarStore } from "./contract.ts";
 

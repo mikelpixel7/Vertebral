@@ -2,6 +2,8 @@
 // compaction or handoff, and hands off deliberately. Everything is scoped to the calling conversation
 // (`api.conversationId`); no tool takes a session or conversation id. Interface after pi-history, not its code.
 
+import type { Context, JsonValue } from "@p2/app/v1";
+import { agentMessage, literal, messageData, peerMessage, SHELL_ENTRY, shellData } from "@p2/app/v1";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import {
 	type Cursor,
@@ -15,8 +17,6 @@ import {
 	type Tx,
 } from "@vertebral/pi-durable";
 import { arr, int, obj, opt, str, union } from "@vertebral/pi-schema";
-import type { Context, JsonValue } from "@p2/app/v1";
-import { agentMessage, literal, messageData, peerMessage, SHELL_ENTRY, shellData } from "@p2/app/v1";
 import type { HistoryHits } from "../search/contract.ts";
 
 export const HISTORY_SEARCH = "history_search";

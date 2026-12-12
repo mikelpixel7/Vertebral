@@ -6,7 +6,6 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { arr, int, obj, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	contribute,
@@ -39,6 +38,7 @@ import {
 	type WorkerPrincipal,
 } from "@p2/app/v1";
 import { Hosts, Server, type WorkerState } from "@p2/app/v1/server";
+import { arr, int, obj, str, union, unknown } from "@vertebral/pi-schema";
 import type { EnvConfig } from "../envs/config.ts";
 import { EnvManagers, EnvService } from "../envs/contract.ts";
 import { Catalog, type Session, SessionLocks } from "../sessions/contract.ts";

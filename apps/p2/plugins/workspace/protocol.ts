@@ -1,5 +1,5 @@
-import type { Static } from "@vertebral/pi-schema";
 import type { Location } from "@p2/app/v1";
+import type { Static } from "@vertebral/pi-schema";
 import type { QuerySchema, WriteSchema } from "./contract.ts";
 
 // Workspace panel protocol: read-only views of a conversation's working directory,

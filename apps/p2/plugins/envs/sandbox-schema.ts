@@ -1,8 +1,8 @@
 // What the sandbox launcher on a host prints (p2-sandbox.sh check, p2-sandbox.mjs status/start/stop): wire input that
 // the manager checks before use.
 
-import { bool, num, obj, str, union } from "@vertebral/pi-schema";
 import { literal } from "@p2/app/v1";
+import { bool, num, obj, str, union } from "@vertebral/pi-schema";
 
 /** `p2-sandbox.sh check`: how Gondolin can run on the host and what it found. */
 export const LauncherCheckSchema = obj(

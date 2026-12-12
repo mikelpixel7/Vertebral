@@ -1,7 +1,8 @@
 // The TUI facet: the tool's card in the terminal transcript.
-import { Text } from "@vertebral/pi-tui";
+
 import { contribute, defineFacet } from "@p2/app/v1";
 import { getTextOutput, lineText, record, str, type ToolRenderers, TuiToolRenderers } from "@p2/app/v1/tui";
+import { Text } from "@vertebral/pi-tui";
 
 export const wordCountRenderers: ToolRenderers = {
 	renderCall: (args, theme) =>

@@ -1,9 +1,5 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { CredentialInfo, CredentialStore } from "@vertebral/pi-ai";
-import { getSupportedThinkingLevels, type Models, type MutableModels } from "@vertebral/pi-ai/models";
-import type { HarnessSettings } from "@vertebral/pi-durable";
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import {
 	type MobileSettings,
 	normalizePath,
@@ -13,6 +9,10 @@ import {
 	saveSettings,
 } from "@p2/app/v1/node";
 import type { ServerResourceOptions } from "@p2/app/v1/server";
+import type { CredentialInfo, CredentialStore } from "@vertebral/pi-ai";
+import { getSupportedThinkingLevels, type Models, type MutableModels } from "@vertebral/pi-ai/models";
+import type { HarnessSettings } from "@vertebral/pi-durable";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { FileCredentials } from "./credentials.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore } from "./model-store.ts";

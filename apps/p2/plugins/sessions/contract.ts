@@ -1,4 +1,3 @@
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	evolve,
@@ -18,6 +17,7 @@ import {
 	sessionHost,
 	ThinkingLevelSchema,
 } from "@p2/app/v1";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 
 export {
 	isThinkingLevel,

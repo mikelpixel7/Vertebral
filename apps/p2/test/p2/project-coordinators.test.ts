@@ -9,10 +9,10 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, local, method, record, whenLive } from "@p2/app/v1";
 import type { ToolResultMessage } from "@vertebral/pi-ai";
 import type { AgentState, ConversationView } from "@vertebral/pi-durable";
 import { arr, nul, num, obj, str, union } from "@vertebral/pi-schema";
-import { BACKGROUND_CONTEXT, local, method, record, whenLive } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { ConversationBroker, type Query } from "../../plugins/conversations/contract.ts";
 import {

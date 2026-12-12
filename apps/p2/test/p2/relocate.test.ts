@@ -4,8 +4,6 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import type { ToolResultMessage } from "@vertebral/pi-ai";
-import type { ConversationView } from "@vertebral/pi-durable";
 import {
 	BACKGROUND_CONTEXT,
 	expectGranted,
@@ -16,6 +14,8 @@ import {
 	whenLive,
 	withAbortSignal,
 } from "@p2/app/v1";
+import type { ToolResultMessage } from "@vertebral/pi-ai";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { PromptResources } from "../../plugins/prompt/contract.ts";
 import { Catalog, SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";

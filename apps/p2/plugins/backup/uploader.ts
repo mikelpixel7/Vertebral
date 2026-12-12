@@ -4,7 +4,6 @@
 // for a target with accounts (Radius), the account the store's backup belongs to (the first one it was uploaded as).
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT, type Context } from "@p2/app/v1";
 import {
 	type BackupTarget,
@@ -16,6 +15,7 @@ import {
 	type UploadResult,
 	uploadSession,
 } from "@p2/app/v1/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import type { BackupStatus } from "./contract.ts";
 
 /**

@@ -1,7 +1,8 @@
 // The owner's settings.json editor: the settings as the server holds them, and a change of some of them.
-import { arr, nul, obj, str, union, unknown } from "@vertebral/pi-schema";
+
 import { method, remote, serverHost, unsafe } from "@p2/app/v1";
 import type { MobileSettings } from "@p2/app/v1/node";
+import { arr, nul, obj, str, union, unknown } from "@vertebral/pi-schema";
 
 export type { MobileSettings } from "@p2/app/v1/node";
 

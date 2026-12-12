@@ -21,10 +21,10 @@
 //
 // What happens is also logged to the server (POST /voice/log, batched): a phone's console is out of reach.
 
-import type { AssistantMessage } from "@vertebral/pi-ai";
-import type { ConversationView } from "@vertebral/pi-durable";
 import { follow, type Watchable } from "@p2/app/v1";
 import { pointerKind, pressVerb } from "@p2/app/v1/web";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { BargeInDetector, type BargeInPhase, Pcm16kResampler } from "./barge-in.ts";
 import { Interruption } from "./interruption.ts";
 import { SpeechPlayback } from "./playback.ts";

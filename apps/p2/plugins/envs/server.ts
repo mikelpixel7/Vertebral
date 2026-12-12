@@ -1,5 +1,3 @@
-import { pluginFile } from "@vertebral/chord/plugins";
-import { nul, num, obj, str, union } from "@vertebral/pi-schema";
 import {
 	contribute,
 	defineFacet,
@@ -14,6 +12,8 @@ import {
 } from "@p2/app/v1";
 import { listLocalDirectory } from "@p2/app/v1/node";
 import { Hosts, Server } from "@p2/app/v1/server";
+import { pluginFile } from "@vertebral/chord/plugins";
+import { nul, num, obj, str, union } from "@vertebral/pi-schema";
 import { Catalog, type Session } from "../sessions/contract.ts";
 import { StatusStore } from "../status/contract.ts";
 import { type Child, ChildStore } from "../subagents/contract.ts";

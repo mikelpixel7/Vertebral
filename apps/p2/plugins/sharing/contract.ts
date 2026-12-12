@@ -1,5 +1,5 @@
-import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { keyedRegistry, literal, local, method, param, record, remote, serverHost } from "@p2/app/v1";
+import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { MAX_INVITE_SECONDS } from "./durations.ts";
 
 export const ModeSchema = union([literal("view"), literal("full")]);

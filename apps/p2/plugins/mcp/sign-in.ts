@@ -5,6 +5,7 @@
 // forgets them, the stored tokens stay.
 
 import { randomUUID } from "node:crypto";
+import { PluginError } from "@p2/app/v1";
 import type { McpOAuthConfig } from "@vertebral/pi-mcp";
 import {
 	completeMcpSignIn,
@@ -22,7 +23,6 @@ import {
 	responseFromRedirectUrl,
 	startMcpSignIn,
 } from "@vertebral/pi-mcp/oauth";
-import { PluginError } from "@p2/app/v1";
 import { expandHostVariables } from "./config.ts";
 import type { McpCredentials } from "./credentials.ts";
 import { resultPage } from "./pages.ts";

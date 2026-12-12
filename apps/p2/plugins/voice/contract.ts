@@ -3,8 +3,8 @@
 // engine, voice and speed everyone hears. A read/write guest switches only its own microphone (its transcripts are its
 // messages) and sees the owner's choice; it never changes what the owner set.
 
-import { bool, nul, num, obj, opt, str, union } from "@vertebral/pi-schema";
 import { grantable, local, method, param, remote, serverHost, sessionHost } from "@p2/app/v1";
+import { bool, nul, num, obj, opt, str, union } from "@vertebral/pi-schema";
 import { LanguageSchema, VoicesSchema } from "./protocol.ts";
 
 const Id = str({ pattern: "^[A-Za-z0-9_-]{1,64}$" });

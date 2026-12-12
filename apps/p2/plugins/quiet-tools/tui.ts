@@ -2,7 +2,6 @@
 // call, an expanded transcript (Ctrl+O) or a clicked line shows the tool's full content, drawn by the renderers this
 // resolver wraps, without the card's box.
 
-import { Box, type Component, Container, Text, truncateToWidth } from "@vertebral/pi-tui";
 import { contribute, defineFacet } from "@p2/app/v1";
 import {
 	formatToolCallWithArgs,
@@ -19,6 +18,7 @@ import {
 	TuiSettingFields,
 	TuiToolRendererResolvers,
 } from "@p2/app/v1/tui";
+import { Box, type Component, Container, Text, truncateToWidth } from "@vertebral/pi-tui";
 
 /** The `/settings` row: quiet (one line per call) or the tools' own cards. */
 export const TOOL_CALLS: TuiSettingField = {

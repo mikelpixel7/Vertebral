@@ -10,6 +10,8 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 import { test } from "node:test";
+import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
+import type { P2Tool } from "@p2/app/v1/worker";
 import type {
 	Agent,
 	ConversationId,
@@ -20,8 +22,6 @@ import type {
 } from "@vertebral/pi-durable";
 import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { type CallToolResult, createMcpResultSchema, MCP_OUTPUT_MAX_BYTES } from "@vertebral/pi-mcp";
-import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
-import type { P2Tool } from "@p2/app/v1/worker";
 import type { Instance, McpTool, SessionLease } from "../../plugins/mcp/contract.ts";
 import {
 	createMcpExtension,

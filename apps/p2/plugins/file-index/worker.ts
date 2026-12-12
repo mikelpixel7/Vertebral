@@ -1,7 +1,7 @@
-import type { ConversationId } from "@vertebral/pi-durable";
-import type { ExecutionEnv } from "@vertebral/pi-durable/env";
 import { type Ctx, canSend, defineFacet, FileIndex, FileIndexCache, type FileItem, forbidden } from "@p2/app/v1";
 import { conversationEnvironment, harnessOf, workerOf } from "@p2/app/v1/worker";
+import type { ConversationId } from "@vertebral/pi-durable";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
 import { WorkspaceBackend, workspacePath } from "../workspace/contract.ts";
 import { listIndex } from "./listing.ts";
 import { rankFiles, withDirectories } from "./rank.ts";

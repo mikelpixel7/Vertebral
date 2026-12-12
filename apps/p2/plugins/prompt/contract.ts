@@ -1,7 +1,7 @@
 // The session's prompt templates and skills for participants (p2-tui-port.md 10.8), served by the session worker.
 
-import { arr, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, method, param, remote, sessionHost } from "@p2/app/v1";
+import { arr, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 export const TemplateInfoSchema = obj({
 	name: str(),

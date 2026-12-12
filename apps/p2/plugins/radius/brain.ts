@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { SERVER_PART_LIMITS } from "@p2/app/v1";
 import type { OAuthCredential } from "@vertebral/pi-ai";
 import { radiusProvider } from "@vertebral/pi-ai/providers/radius";
 import { DEFAULT_RADIUS_GATEWAY, normalizeRadiusGatewayUrl } from "@vertebral/pi-ai/providers/radius-config";
-import { SERVER_PART_LIMITS } from "@p2/app/v1";
 import { WebSocket } from "ws";
 import type { Forwards } from "../ports/contract.ts";
 import {

@@ -1,5 +1,5 @@
-import { bool, obj, str } from "@vertebral/pi-schema";
 import { defineRegistry, local, method, remote, serverHost } from "@p2/app/v1";
+import { bool, obj, str } from "@vertebral/pi-schema";
 import type { OwnerAccess } from "./owner-access.ts";
 
 /**

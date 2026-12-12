@@ -4,11 +4,11 @@
 // each confirmed in the launcher's own screen; secret prompts are masked and never echoed, kept in history, the reload
 // snapshot or status lines.
 
-import type { AuthEvent } from "@vertebral/pi-ai";
-import { type Component, type Focusable, Input, SelectList, truncateToWidth } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT, contribute, defineFacet, follow, live, type Ref, statusOf, whenLive } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import { ListOverlay, lineText, SecretInput, type TuiCommand, TuiCommands } from "@p2/app/v1/tui";
+import type { AuthEvent } from "@vertebral/pi-ai";
+import { type Component, type Focusable, Input, SelectList, truncateToWidth } from "@vertebral/pi-tui";
 import { type LoginState, ProviderLogin } from "./contract.ts";
 
 type Provider = {

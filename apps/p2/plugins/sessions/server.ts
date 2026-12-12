@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
-import { arr, bool, nul, obj, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type AcceptsTable,
 	type Context,
@@ -37,6 +36,7 @@ import {
 	withAbortSignal,
 } from "@p2/app/v1";
 import { Server, serverOf, WorkerInitValues } from "@p2/app/v1/server";
+import { arr, bool, nul, obj, str, union, unknown } from "@vertebral/pi-schema";
 import { EnvManagers, EnvService } from "../envs/contract.ts";
 import { ModelConfig, ModelResources } from "../models/contract.ts";
 import { ChildStore } from "../subagents/contract.ts";

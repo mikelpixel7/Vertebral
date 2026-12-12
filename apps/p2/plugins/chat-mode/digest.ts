@@ -1,9 +1,10 @@
 // What the agent receives when someone mentions it in chat mode, and what a reply quotes (pure functions, worker and
 // tests). Everything here reads entry data; nothing parses text written for the model.
-import type { EntryRecord, InboxState } from "@vertebral/pi-durable";
-import { compile } from "@vertebral/pi-schema";
+
 import type { Author } from "@p2/app/v1";
 import { messageData } from "@p2/app/v1";
+import type { EntryRecord, InboxState } from "@vertebral/pi-durable";
+import { compile } from "@vertebral/pi-schema";
 import type { Submit } from "../chat/contract.ts";
 import type { Attachment } from "../files/contract.ts";
 import {

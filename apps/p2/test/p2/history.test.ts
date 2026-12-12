@@ -3,8 +3,8 @@
 // transcript kept on the device, and what is kept of it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConversationView, EntryId, EntryRecord, TranscriptView } from "@vertebral/pi-durable";
 import type { Watchable } from "@p2/app/v1";
+import type { ConversationView, EntryId, EntryRecord, TranscriptView } from "@vertebral/pi-durable";
 import type { EntriesPage } from "../../plugins/chat/contract.ts";
 import { type EntriesSource, type Gap, keptWindow, TranscriptStore } from "../../src/web/history.ts";
 import { Browser, browserTests } from "./browser.ts";

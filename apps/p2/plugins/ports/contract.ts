@@ -1,4 +1,3 @@
-import { arr, bool, int, nul, obj, opt, str, union } from "@vertebral/pi-schema";
 import {
 	defineRegistry,
 	grantable,
@@ -10,6 +9,7 @@ import {
 	remote,
 	serverHost,
 } from "@p2/app/v1";
+import { arr, bool, int, nul, obj, opt, str, union } from "@vertebral/pi-schema";
 import type { Forwards } from "./store.ts";
 
 export type { Forwards } from "./store.ts";

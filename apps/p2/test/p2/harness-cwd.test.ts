@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { BACKGROUND_CONTEXT, whenLive } from "@p2/app/v1";
 import {
 	type ConversationId,
 	configure,
@@ -14,7 +15,6 @@ import {
 	defineDoc,
 	ROOT_CONVERSATION_ID,
 } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT, whenLive } from "@p2/app/v1";
 import { createP2Models } from "../../plugins/models/models.ts";
 import { Subagents as Registry } from "../../plugins/subagents/contract.worker.ts";
 import { ownLocation, placeSubagents, spawnEnvironments } from "../../plugins/subagents/tools.ts";

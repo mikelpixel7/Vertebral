@@ -1,4 +1,3 @@
-import { num, obj } from "@vertebral/pi-schema";
 import {
 	canView,
 	defineFacet,
@@ -14,6 +13,7 @@ import {
 	record,
 } from "@p2/app/v1";
 import { Hosts, serverOf } from "@p2/app/v1/server";
+import { num, obj } from "@vertebral/pi-schema";
 import { ReportFields, SessionMetrics, SessionStatus, type Status, StatusStore, WorkerControl } from "./contract.ts";
 
 /** The latest report of each session's worker, with the generation that sent it. 2: `work`. 3: `failure`. */

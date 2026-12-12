@@ -1,5 +1,3 @@
-import { AgentDoc, type ConversationId, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
-import type { ExecutionEnv } from "@vertebral/pi-durable/env";
 import {
 	canSend,
 	defineFacet,
@@ -12,6 +10,8 @@ import {
 } from "@p2/app/v1";
 import { durableContext } from "@p2/app/v1/node";
 import { conversationEnvironment, harnessOf, workerOf } from "@p2/app/v1/worker";
+import { AgentDoc, type ConversationId, ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
 import { LocationMoveDoc } from "../locations/contract.worker.ts";
 import { Workspace, WorkspaceBackend, WorkspaceTransfer, WorkspaceWrites } from "./contract.ts";
 import { Workspace as EnvironmentWorkspace } from "./environment.ts";

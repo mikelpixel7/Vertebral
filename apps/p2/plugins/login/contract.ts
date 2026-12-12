@@ -9,8 +9,8 @@ export type LoginEvent =
 	| { type: "notice"; attemptId: string; event: AuthEvent }
 	| { type: "finished"; attemptId: string; status: "success" | "cancelled" | "error"; message?: string };
 
-import { arr, bool, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import { literal, local, method, propertiesOf, remote, serverHost, unsafe } from "@p2/app/v1";
+import { arr, bool, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 
 const AuthTypeSchema = union([literal("api_key"), literal("oauth")]);
 

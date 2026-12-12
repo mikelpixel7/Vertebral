@@ -1,6 +1,6 @@
+import { grantable, literal, local, method, param, record, remote, serverHost, unsafe } from "@p2/app/v1";
 import type { Usage } from "@vertebral/pi-ai";
 import { arr, bool, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
-import { grantable, literal, local, method, param, record, remote, serverHost, unsafe } from "@p2/app/v1";
 
 /**
  * What a busy conversation does now: the model answers (`thinking`), tools of its current round run (their names, in

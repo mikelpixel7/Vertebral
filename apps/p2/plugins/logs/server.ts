@@ -1,10 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
-import { arr, compile, obj, str } from "@vertebral/pi-schema";
 import { contribute, defineFacet, deriveTyped, followNative, forbidden, isGuest, isOwner } from "@p2/app/v1";
 import { captureProcessLogs, type LogSnapshot, processLogs } from "@p2/app/v1/node";
 import { fromOrigin, Routes, Server } from "@p2/app/v1/server";
+import { arr, compile, obj, str } from "@vertebral/pi-schema";
 import { LogLineSchema, LogNotices, Logs } from "./contract.ts";
 
 /** A page's report of its own failure (src/web/app-boundary.tsx), as the route takes it: wire input. */

@@ -1,5 +1,5 @@
-import { arr, bool, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal } from "@p2/app/v1";
+import { arr, bool, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 // Voice mode's wire shapes, shared by the server routes and the browser.
 
 /** The longest text one speech request synthesizes: the browser sends a sentence or two at a time. */

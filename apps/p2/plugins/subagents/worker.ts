@@ -1,15 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Models } from "@vertebral/pi-ai/models";
-import {
-	type Conversation,
-	type ConversationId,
-	type EntryId,
-	type Harness,
-	LiveDoc,
-	type LiveState,
-	ROOT_CONVERSATION_ID,
-	type TaskGraph,
-} from "@vertebral/pi-durable";
 import {
 	type Ctx,
 	canSend,
@@ -36,6 +25,17 @@ import {
 	toolsByName,
 	workerOf,
 } from "@p2/app/v1/worker";
+import type { Models } from "@vertebral/pi-ai/models";
+import {
+	type Conversation,
+	type ConversationId,
+	type EntryId,
+	type Harness,
+	LiveDoc,
+	type LiveState,
+	ROOT_CONVERSATION_ID,
+	type TaskGraph,
+} from "@vertebral/pi-durable";
 import { type Child, SubagentControl, Subagents } from "./contract.ts";
 import { calledByModel, choosableTools, Subagents as Registry } from "./contract.worker.ts";
 import {

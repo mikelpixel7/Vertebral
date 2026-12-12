@@ -1,6 +1,7 @@
 // The fake provider of demo and test mode (P2_FAKE, `startServer({ fake: true })`): prompts that make the faux model
 // call a tool (SCRIPTED and the `<tool> <json>` forms), one-shot agents' sample answers, and echoes otherwise.
 import { appendFileSync } from "node:fs";
+import { SENDER_PREFIX } from "@p2/app/v1";
 import type { Message } from "@vertebral/pi-ai";
 import { type CreateModelsOptions, createModels } from "@vertebral/pi-ai/models";
 import {
@@ -10,7 +11,6 @@ import {
 	fauxThinking,
 	fauxToolCall,
 } from "@vertebral/pi-ai/providers/faux";
-import { SENDER_PREFIX } from "@p2/app/v1";
 
 // Fake-mode prompts that make the faux model call one tool; anything else is echoed.
 const SCRIPTED: Record<string, () => ReturnType<typeof fauxToolCall>> = {

@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT, follow, UI_LINGER, whenLive } from "@p2/app/v1";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import { estimateContextTokens } from "@vertebral/pi-ai/utils/estimate";
-import { BACKGROUND_CONTEXT, follow, UI_LINGER, whenLive } from "@p2/app/v1";
 import { CHAT_PARTICIPANT, Chat, ChatCosts } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions, SessionTransfer } from "../../plugins/sessions/contract.ts";
 import type { Host } from "../../src/runtime/chord.ts";

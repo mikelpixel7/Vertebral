@@ -3,16 +3,6 @@
 import * as nodePath from "node:path";
 import { join } from "node:path";
 import {
-	type ConversationId,
-	type DocumentReader,
-	defineExtension,
-	type PromptInput,
-	section,
-} from "@vertebral/pi-durable";
-import type { ExecutionEnv } from "@vertebral/pi-durable/env";
-import { RemoteExecutionEnv } from "@vertebral/pi-env";
-import { num, obj, opt, str } from "@vertebral/pi-schema";
-import {
 	BACKGROUND_CONTEXT,
 	type Context,
 	canSend,
@@ -41,6 +31,16 @@ import {
 	sessionLock,
 	workerOf,
 } from "@p2/app/v1/worker";
+import {
+	type ConversationId,
+	type DocumentReader,
+	defineExtension,
+	type PromptInput,
+	section,
+} from "@vertebral/pi-durable";
+import type { ExecutionEnv } from "@vertebral/pi-durable/env";
+import { RemoteExecutionEnv } from "@vertebral/pi-env";
+import { num, obj, opt, str } from "@vertebral/pi-schema";
 import type { LoadedPrompt } from "./context-files.ts";
 import { PromptResources, type SkillInfo, type TemplateInfo } from "./contract.ts";
 import { envFiles, promptObserver } from "./environment.ts";

@@ -1,5 +1,5 @@
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { Observer } from "@p2/app/v1/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { type EnvsConfig, envsPath, loadEnvs } from "./config.ts";
 
 export type EnvSnapshot = { configs: EnvsConfig; error: string | null };

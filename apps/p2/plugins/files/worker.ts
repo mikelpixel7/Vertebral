@@ -2,8 +2,6 @@
 // server's `POST /upload` (`SessionFiles`), a message's attachments are materialized where its conversation works
 // (`Attachments`), and snapshots are found and read for `GET /download`.
 import { join, posix } from "node:path";
-import type { ConversationId } from "@vertebral/pi-durable";
-import { RemoteExecutionEnv } from "@vertebral/pi-env";
 import { defineFacet, forbidden } from "@p2/app/v1";
 import {
 	DOWNLOADS,
@@ -17,6 +15,8 @@ import {
 	value,
 } from "@p2/app/v1/node";
 import { conversationEnvironment, harnessOf, isLocalEnvironment, workerOf } from "@p2/app/v1/worker";
+import type { ConversationId } from "@vertebral/pi-durable";
+import { RemoteExecutionEnv } from "@vertebral/pi-env";
 import { type Attachment, Attachments, SessionFiles } from "./contract.ts";
 import { imageType, MAX_UPLOAD_BYTES, materializeLocally, uploadPath } from "./uploads.ts";
 

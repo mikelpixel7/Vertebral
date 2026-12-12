@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { ConversationView } from "@vertebral/pi-durable";
 import type { Host } from "@p2/app/v1";
 import { BACKGROUND_CONTEXT, follow } from "@p2/app/v1";
+import type { ConversationView } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { Models } from "../../plugins/models/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";

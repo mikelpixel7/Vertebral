@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { Workspace } from "../../plugins/workspace/environment.ts";
 
 const context = BACKGROUND_CONTEXT;

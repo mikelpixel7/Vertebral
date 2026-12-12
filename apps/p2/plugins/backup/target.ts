@@ -2,9 +2,9 @@
 // with this instance's device for a folder's slots.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import type { Context, NativeWatchable } from "@p2/app/v1";
 import { type BackupTarget, FileSystemSyncRemote, LockedFile, type SessionSyncStore } from "@p2/app/v1/node";
+import { NodeExecutionEnv } from "@vertebral/pi-durable/env/node";
 import { type OpenBackupTarget, SERVER_STORE } from "./contract.ts";
 
 /** How long a named target may take to be offered (its plugin's object activating after this one) before the open fails. */

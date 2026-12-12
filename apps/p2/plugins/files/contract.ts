@@ -1,5 +1,5 @@
-import { arr, bytes, int, lit, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { AttachmentSchema, local, MAX_ATTACHMENTS, method, param, remote, sessionHost } from "@p2/app/v1";
+import { arr, bytes, int, lit, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 export { type Attachment, AttachmentSchema, MAX_ATTACHMENTS } from "@p2/app/v1";
 

@@ -1,4 +1,3 @@
-import { arr, bool, int, nul, obj, opt, str, union } from "@vertebral/pi-schema";
 import {
 	defineRegistry,
 	LocationSchema,
@@ -10,6 +9,7 @@ import {
 	remote,
 	serverHost,
 } from "@p2/app/v1";
+import { arr, bool, int, nul, obj, opt, str, union } from "@vertebral/pi-schema";
 import type { TerminalService } from "./service.ts";
 
 const Empty = obj({});

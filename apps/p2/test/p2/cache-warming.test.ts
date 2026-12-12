@@ -7,6 +7,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { ModelRequest } from "@p2/app/v1/worker";
 import type {
 	CacheWarmingPhase,
 	Context,
@@ -18,8 +20,6 @@ import type {
 } from "@vertebral/pi-ai";
 import { fauxAssistantMessage } from "@vertebral/pi-ai/providers/faux";
 import type { ConversationId, ConversationView, LiveState, UsageState } from "@vertebral/pi-durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
-import type { ModelRequest } from "@p2/app/v1/worker";
 import { type CacheWarmingMode, ConversationWarmers } from "../../plugins/cache-warming/warmer.ts";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";

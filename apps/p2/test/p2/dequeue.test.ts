@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConversationView, LiveState } from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT, follow } from "@p2/app/v1";
+import type { ConversationView, LiveState } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { Drafts } from "../../plugins/drafts/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";

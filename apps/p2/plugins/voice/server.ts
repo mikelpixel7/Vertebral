@@ -16,7 +16,6 @@ import { type FSWatcher, watch } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
-import { compile, nul, obj, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,
@@ -45,6 +44,7 @@ import {
 	serverOf,
 	Upgrades,
 } from "@p2/app/v1/server";
+import { compile, nul, obj, type Static, str, union } from "@vertebral/pi-schema";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
 import { ModelConfig } from "../models/contract.ts";
 import { VoiceService, VoiceServiceStore } from "./contract.ts";

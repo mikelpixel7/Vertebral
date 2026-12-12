@@ -1,11 +1,3 @@
-import {
-	type ConversationId,
-	defineExtension,
-	type EntryDraft,
-	type EntryId,
-	ROOT_CONVERSATION_ID,
-} from "@vertebral/pi-durable";
-import { obj, str } from "@vertebral/pi-schema";
 import { defineFacet, expectGranted, forbidden, local } from "@p2/app/v1";
 import {
 	defineP2Tool,
@@ -16,6 +8,14 @@ import {
 	type WorkerParts,
 	workerOf,
 } from "@p2/app/v1/worker";
+import {
+	type ConversationId,
+	defineExtension,
+	type EntryDraft,
+	type EntryId,
+	ROOT_CONVERSATION_ID,
+} from "@vertebral/pi-durable";
+import { obj, str } from "@vertebral/pi-schema";
 import { MAX_TITLE, Sessions, SessionTransfer } from "./contract.ts";
 import { serveLockMirror } from "./lock-worker.ts";
 

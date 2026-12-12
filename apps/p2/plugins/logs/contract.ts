@@ -1,5 +1,5 @@
-import { arr, num, obj, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, param, remote, serverHost } from "@p2/app/v1";
+import { arr, num, obj, type Static, str, union } from "@vertebral/pi-schema";
 
 export const LogLineSchema = obj({
 	id: num(),

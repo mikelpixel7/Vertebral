@@ -1,5 +1,5 @@
-import { bool, nul, num, obj, str, union } from "@vertebral/pi-schema";
 import { method, param, remote, sessionHost } from "@p2/app/v1";
+import { bool, nul, num, obj, str, union } from "@vertebral/pi-schema";
 
 /** A text preview reads at most this many bytes of a sent file (the rest is a download). */
 export const MAX_SENT_PREVIEW = 256 * 1024;

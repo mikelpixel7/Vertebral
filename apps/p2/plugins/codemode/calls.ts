@@ -1,5 +1,6 @@
 // The codemode tool calls running in this worker, so that removing the plugin can end them.
 
+import type { Context } from "@p2/app/v1";
 import {
 	type Harness as DurableHarness,
 	LiveDoc,
@@ -7,7 +8,6 @@ import {
 	type TaskId,
 	type ToolExecutionApi,
 } from "@vertebral/pi-durable";
-import type { Context } from "@p2/app/v1";
 
 /** What a call removed mid-script reports, as its output, before Durable settles it aborted. */
 export const REMOVED_MESSAGE = "Code mode was removed while this script ran.";

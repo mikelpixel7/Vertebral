@@ -1,6 +1,6 @@
 // Session locks (server): every locked session's picked resources, persisted, and the remote view the owner sets them
 // through and each session's worker follows its own lock with.
-import { obj } from "@vertebral/pi-schema";
+
 import {
 	defineState,
 	deriveTyped,
@@ -13,6 +13,7 @@ import {
 	record,
 	SessionLockSchema,
 } from "@p2/app/v1";
+import { obj } from "@vertebral/pi-schema";
 import { SessionLock, SessionLocks } from "./contract.ts";
 
 const Locks = defineState("p2.session-locks", {

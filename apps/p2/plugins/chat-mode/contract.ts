@@ -1,7 +1,6 @@
 // Chat mode: the people viewing a conversation talk to each other in its transcript. The agent reads along only
 // when someone mentions it. Served by each session worker.
 
-import { arr, bool, compile, int, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import {
 	grantable,
 	literal,
@@ -13,6 +12,7 @@ import {
 	remote,
 	sessionHost,
 } from "@p2/app/v1";
+import { arr, bool, compile, int, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 
 /** Entry kind of a chat message: display-only, it carries no model message. */
 export const CHAT_ENTRY = "chat.message";

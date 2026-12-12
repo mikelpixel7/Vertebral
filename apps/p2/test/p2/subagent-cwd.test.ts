@@ -5,15 +5,9 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createModels } from "@vertebral/pi-ai/models";
-import {
-	type ConversationId,
-	type ConversationView,
-	configure,
-	createRegistry,
-	Harness,
-} from "@vertebral/pi-durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import { createModels } from "@vertebral/pi-ai/models";
+import { type ConversationId, type ConversationView, configure, createRegistry, Harness } from "@vertebral/pi-durable";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
 import { SessionStatus } from "../../plugins/status/contract.ts";

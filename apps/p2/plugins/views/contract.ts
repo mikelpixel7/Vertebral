@@ -3,7 +3,6 @@
 // item it shows, and the person's selection in it; annotations (comments, removals, drawings) mark up any view or the
 // transcript. The session's worker owns all of it; the layout of the panes is each device's own (web.tsx).
 
-import { arr, nul, nullable, num, obj, oneOf, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	grantable,
@@ -17,6 +16,7 @@ import {
 	sessionHost,
 	unsafe,
 } from "@p2/app/v1";
+import { arr, nul, nullable, num, obj, oneOf, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import type { RoutedSend } from "../chat/contract.ts";
 
 /** A view's ID: a lowercase slug, unique in its session. */

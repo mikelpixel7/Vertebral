@@ -1,5 +1,5 @@
-import { bool, int, num, obj, opt, str, union, unknown } from "@vertebral/pi-schema";
 import { LocationSchema, literal, local, method, param, remote, sessionHost, unsafe } from "@p2/app/v1";
+import { bool, int, num, obj, opt, str, union, unknown } from "@vertebral/pi-schema";
 import type { WorkspaceBytes, WorkspaceResult } from "./protocol.ts";
 
 const Path = str({ maxLength: 4096 });

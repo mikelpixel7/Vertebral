@@ -2,8 +2,9 @@
 // `/move` goes to another machine's), in the owner's order; which project each session belongs to; each project's
 // coordinator session; and the helpers that find a project's place on a machine and a directory's subpath below a place.
 // Browser-safe: the sessions TUI uses them.
-import { arr, nul, num, obj, type Static, str, union } from "@vertebral/pi-schema";
+
 import { evolve, LOCAL, local, method, record, remote, serverHost } from "@p2/app/v1";
+import { arr, nul, num, obj, type Static, str, union } from "@vertebral/pi-schema";
 
 /** Where a project lives on one machine: `env` null is this device; `path` may start with `~` (that machine's home). */
 export const ProjectPlaceSchema = obj({ env: union([str(), nul()]), path: str() });

@@ -1,6 +1,3 @@
-import type { AssistantMessage } from "@vertebral/pi-ai";
-import { AssistantEntry, type Cursor, defineExtension, LiveDoc, section } from "@vertebral/pi-durable";
-import { bool, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { defineFacet, forbidden, literal, local, PEER_MESSAGE_ENTRY, type PeerMessage, senderText } from "@p2/app/v1";
 import {
 	defineP2Tool,
@@ -13,6 +10,9 @@ import {
 	type WorkerParts,
 	workerOf,
 } from "@p2/app/v1/worker";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import { AssistantEntry, type Cursor, defineExtension, LiveDoc, section } from "@vertebral/pi-durable";
+import { bool, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { Conversation } from "../chat/contract.ts";
 import { DraftStore } from "../drafts/contract.ts";
 import { StatusReport } from "../status/contract.ts";

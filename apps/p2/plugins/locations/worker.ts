@@ -4,10 +4,10 @@
 // meanwhile is retried after the next commit; a destination that became invalid is recorded as the move's failure.
 // The record is Durable: a worker that stops first applies it after its next start.
 import { setTimeout as sleep } from "node:timers/promises";
-import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { type Ctx, contribute, defineFacet, sameLocation, signalOf } from "@p2/app/v1";
 import { durableContext } from "@p2/app/v1/node";
 import { CommitSignal, Extensions, HarnessNative, harnessOf, locateConversation, workerOf } from "@p2/app/v1/worker";
+import { ROOT_CONVERSATION_ID } from "@vertebral/pi-durable";
 import { AgentLocations } from "./contract.ts";
 import { LocationMoveDoc } from "./contract.worker.ts";
 import { createLocationExtension } from "./tool.ts";

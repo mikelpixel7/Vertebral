@@ -21,6 +21,7 @@ import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
 import type {
 	ConversationId,
 	ConversationView,
@@ -31,7 +32,6 @@ import type {
 } from "@vertebral/pi-durable";
 import { Connection, localDaemon, RemoteExecutionEnv } from "@vertebral/pi-env";
 import { compile } from "@vertebral/pi-schema";
-import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
 import { WebSocket } from "ws";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import {

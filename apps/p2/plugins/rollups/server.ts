@@ -3,8 +3,6 @@
 // changed; `every`: on its interval, when that changed; by hand always), and serving them to the owner's sidebar and to
 // the Familiar's tool.
 import { randomUUID } from "node:crypto";
-import { CodemodeSandbox, type CodemodeTool } from "@vertebral/pi-codemode";
-import { obj } from "@vertebral/pi-schema";
 import {
 	type Ctx,
 	defineFacet,
@@ -19,6 +17,8 @@ import {
 	sleep,
 } from "@p2/app/v1";
 import { Hosts } from "@p2/app/v1/server";
+import { CodemodeSandbox, type CodemodeTool } from "@vertebral/pi-codemode";
+import { obj } from "@vertebral/pi-schema";
 import { FamiliarStore } from "../familiar/contract.ts";
 import { ProjectService } from "../projects/contract.ts";
 import { SearchIndex } from "../search/contract.ts";

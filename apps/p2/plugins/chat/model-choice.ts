@@ -1,8 +1,9 @@
 // What the chat's screens and its command menu pages share about models: the new-session screen's model, and thinking
 // levels as stored.
-import type { ModelThinkingLevel } from "@vertebral/pi-ai";
+
 import { isThinkingLevel } from "@p2/app/v1";
 import type { ModelChoice } from "@p2/app/v1/web";
+import type { ModelThinkingLevel } from "@vertebral/pi-ai";
 import type { ResourceSnapshot } from "../models/contract.ts";
 import type { Session } from "../sessions/contract.ts";
 

@@ -3,7 +3,6 @@
 // Ctrl+S saves it through the launcher's `download` (bounded, never overwriting) and Ctrl+B opens the download in the
 // browser (launcher `openUrl`; the browser needs its own sign-in). The worker never fetches `/download` itself.
 
-import { Text } from "@vertebral/pi-tui";
 import { BACKGROUND_CONTEXT, contribute, defineFacet, statusOf, whenLive } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import {
@@ -23,6 +22,7 @@ import {
 	TuiCommands,
 	TuiToolRenderers,
 } from "@p2/app/v1/tui";
+import { Text } from "@vertebral/pi-tui";
 import { SentFiles } from "./contract.ts";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

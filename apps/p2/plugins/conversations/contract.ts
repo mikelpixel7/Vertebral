@@ -1,5 +1,5 @@
-import { arr, bool, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { literal, local, method, param, propertiesOf, remote, serverHost, sessionHost } from "@p2/app/v1";
+import { arr, bool, nul, num, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
 import { ProjectSchema } from "../projects/contract.ts";
 
 /** A session ID as the tool takes it (`to`). */

@@ -1,6 +1,6 @@
-import { arr, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import { defineRegistry, local, method, remote, serverHost, unsafe } from "@p2/app/v1";
 import type { MobileSettings } from "@p2/app/v1/node";
+import { arr, nul, num, obj, opt, type Static, str, union, unknown } from "@vertebral/pi-schema";
 import type { ResourceSnapshot, Resources } from "./resources.ts";
 
 export type { ResourceSnapshot, Resources } from "./resources.ts";

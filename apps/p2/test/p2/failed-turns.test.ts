@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import type { AssistantMessage } from "@vertebral/pi-ai";
 import { createModels } from "@vertebral/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText } from "@vertebral/pi-ai/providers/faux";
@@ -17,7 +18,6 @@ import {
 } from "@vertebral/pi-durable";
 import { openNodeSqliteStorage } from "@vertebral/pi-durable/storage/sqlite/node";
 import { stripTerminalSequences } from "@vertebral/pi-tui";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { transcriptComponent } from "../../src/tui/messages.ts";
 import { buildTranscript } from "../../src/web/transcript.ts";
 import { wholeView } from "../fixtures/whole-view.ts";

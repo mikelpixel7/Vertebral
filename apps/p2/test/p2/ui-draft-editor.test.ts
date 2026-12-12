@@ -4,8 +4,8 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import type { UserMessage } from "@vertebral/pi-ai";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { UserMessage } from "@vertebral/pi-ai";
 import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
 import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
 import { fileReferences } from "../../src/runtime/references.ts";

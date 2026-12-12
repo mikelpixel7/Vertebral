@@ -3,6 +3,7 @@
 // loads it, as MCP tools. Replay-safe: the host does a call with the tool call's key once, and reads start where the
 // first attempt's did (memoized), so a call a restart interrupted runs again without typing or opening twice.
 
+import { type Context, isRooted, joinPath, type Location, literal } from "@p2/app/v1";
 import {
 	defineExtension,
 	defineTool,
@@ -11,7 +12,6 @@ import {
 	type ToolExecutionResult,
 } from "@vertebral/pi-durable";
 import { arr, bool, int, obj, opt, type Static, str, union } from "@vertebral/pi-schema";
-import { type Context, isRooted, joinPath, type Location, literal } from "@p2/app/v1";
 import {
 	COMMANDS,
 	CommandError,

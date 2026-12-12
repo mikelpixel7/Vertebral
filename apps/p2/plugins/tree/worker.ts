@@ -2,18 +2,7 @@
 // current main conversation (forking a new branch where none ends at the chosen point), and the rules that come with
 // it: older branches are read-only, branches carry stored labels, and the session catalog follows `p2.main`, pushed by
 // the worker inside the method that changed it.
-import type { AssistantMessage } from "@vertebral/pi-ai";
-import {
-	AgentDoc,
-	type ConversationId,
-	type ConversationRecord,
-	type Cursor,
-	type EntryId,
-	type EntryRecord,
-	type Harness,
-	type JsonObject,
-	ROOT_CONVERSATION_ID,
-} from "@vertebral/pi-durable";
+
 import {
 	agentMessage,
 	type Context,
@@ -36,6 +25,18 @@ import {
 	topLevelRecords,
 	workerOf,
 } from "@p2/app/v1/worker";
+import type { AssistantMessage } from "@vertebral/pi-ai";
+import {
+	AgentDoc,
+	type ConversationId,
+	type ConversationRecord,
+	type Cursor,
+	type EntryId,
+	type EntryRecord,
+	type Harness,
+	type JsonObject,
+	ROOT_CONVERSATION_ID,
+} from "@vertebral/pi-durable";
 import { type Branch, Sessions } from "../sessions/contract.ts";
 import { PREVIEW_LENGTH, SessionTree, type Tree, type TreeNode } from "./contract.ts";
 

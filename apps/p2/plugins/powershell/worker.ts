@@ -3,6 +3,8 @@
 // Windows host, a remote environment once it reports Windows) and that has the shell tool `bash`. The main agent and
 // each subagent are decided independently, from where each works now, and again after every move.
 import { setTimeout as sleep } from "node:timers/promises";
+import { defineFacet, type Location, signalOf } from "@p2/app/v1";
+import { CommitSignal, Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
 import {
 	AgentDoc,
 	type AgentState,
@@ -11,8 +13,6 @@ import {
 	ROOT_CONVERSATION_ID,
 } from "@vertebral/pi-durable";
 import { createPowerShellTool } from "@vertebral/pi-durable/tools";
-import { defineFacet, type Location, signalOf } from "@p2/app/v1";
-import { CommitSignal, Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
 import { Subagents } from "../subagents/contract.worker.ts";
 import { POWERSHELL_EXTENSION, POWERSHELL_TOOL, PowerShell } from "./contract.ts";
 

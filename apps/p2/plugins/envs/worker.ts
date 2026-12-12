@@ -1,6 +1,6 @@
-import { pluginFile } from "@vertebral/chord/plugins";
 import { contribute, defineFacet } from "@p2/app/v1";
 import { HarnessEnvironments, workerOf } from "@p2/app/v1/worker";
+import { pluginFile } from "@vertebral/chord/plugins";
 import { isSandbox, loadEnvs } from "./config.ts";
 import { remoteSession } from "./remote-env.ts";
 import { EnvStore } from "./store.ts";

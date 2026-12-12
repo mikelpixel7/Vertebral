@@ -1,7 +1,7 @@
-import { defineExtension, section } from "@vertebral/pi-durable";
-import { createCodingTools } from "@vertebral/pi-durable/tools";
 import { contribute, defineFacet } from "@p2/app/v1";
 import { Extensions, HarnessEnvironments, HarnessNative, locateConversation, workerOf } from "@p2/app/v1/worker";
+import { defineExtension, section } from "@vertebral/pi-durable";
+import { createCodingTools } from "@vertebral/pi-durable/tools";
 
 /**
  * Durable's read/write/edit/bash tools (`read` fits images with the worker's processor), and the prompt sections of a

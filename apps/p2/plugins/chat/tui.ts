@@ -4,16 +4,6 @@
 // per viewed conversation, (session, conversation): references, drafts, pending send IDs and the reading position (P0c).
 
 import { randomUUID } from "node:crypto";
-import type { ConversationView, LiveState } from "@vertebral/pi-durable";
-import {
-	type Component,
-	Container,
-	ScrollView,
-	Text,
-	TruncatedText,
-	truncateToWidth,
-	VStack,
-} from "@vertebral/pi-tui";
 import {
 	BACKGROUND_CONTEXT,
 	FileIndex,
@@ -70,6 +60,8 @@ import {
 	UserMessageSelectorComponent,
 	WorkingStatusIndicator,
 } from "@p2/app/v1/tui";
+import type { ConversationView, LiveState } from "@vertebral/pi-durable";
+import { type Component, Container, ScrollView, Text, TruncatedText, truncateToWidth, VStack } from "@vertebral/pi-tui";
 import { Drafts } from "../drafts/contract.ts";
 import { MAX_ATTACHMENTS } from "../files/contract.ts";
 import { SESSIONS_OWNER, type Session, Sessions } from "../sessions/contract.ts";

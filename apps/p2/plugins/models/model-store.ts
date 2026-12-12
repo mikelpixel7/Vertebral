@@ -1,8 +1,8 @@
 // Small locked catalog store, adapted from Pi's models-store.ts (MIT).
 // See third-party/pi.LICENSE. Provider code owns catalog refresh/publication.
 import { statSync } from "node:fs";
-import type { ModelsStore, ModelsStoreEntry, ModelsStoreOperationOptions } from "@vertebral/pi-ai";
 import { LockedFile, normalizePath, stripBom } from "@p2/app/v1/node";
+import type { ModelsStore, ModelsStoreEntry, ModelsStoreOperationOptions } from "@vertebral/pi-ai";
 
 type Catalogs = Record<string, ModelsStoreEntry>;
 function parseCatalogs(content: string | undefined): Catalogs {

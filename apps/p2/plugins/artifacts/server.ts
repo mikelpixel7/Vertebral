@@ -2,7 +2,7 @@
 // `Artifacts` (people list, read and remove them; the session's worker does its agent's tools), each html artifact as
 // the pages showing it hold it (`ArtifactPage`: its state, its side of the agent's requests, what it reports; the open
 // pages kept by `pages.ts`), and `/artifact-frame`, which serves an html version into its sandboxed frame (`frame.ts`).
-import { int, obj, str, unknown } from "@vertebral/pi-schema";
+
 import {
 	type Ctx,
 	canSend,
@@ -30,6 +30,7 @@ import {
 	untilAborted,
 } from "@p2/app/v1";
 import { type RouteHandler, Routes, serverOf } from "@p2/app/v1/server";
+import { int, obj, str, unknown } from "@vertebral/pi-schema";
 import { Catalog, SessionCopied } from "../sessions/contract.ts";
 import {
 	ARTIFACT_ID,

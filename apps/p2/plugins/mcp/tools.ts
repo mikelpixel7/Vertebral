@@ -17,6 +17,8 @@
 // `mcp_servers` section; the full instructions come from `describeNamespace()`.
 
 import { createHash } from "node:crypto";
+import { type Context, type Location, locationText, sameLocation } from "@p2/app/v1";
+import type { P2Tool } from "@p2/app/v1/worker";
 import type { JsonValue } from "@vertebral/chord/json";
 import {
 	type Agent,
@@ -45,8 +47,6 @@ import {
 	normalizeMcpInputSchema,
 	toMcpModelContent,
 } from "@vertebral/pi-mcp";
-import { type Context, type Location, locationText, sameLocation } from "@p2/app/v1";
-import type { P2Tool } from "@p2/app/v1/worker";
 import { type Instance, type McpTool, type SessionLease, signInLink } from "./contract.ts";
 
 /**
