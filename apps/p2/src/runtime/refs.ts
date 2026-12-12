@@ -162,7 +162,7 @@ export const statusOf = (ref: HeldRef): RefState["kind"] => ref.state.value.kind
  *
  * Every other failure keeps waiting, as it should: the reference retries (`transient`), a dependency still under way
  * wakes it with an event (`waiting`), and an admission's decision wakes it (`denied`). The cause's kind cannot settle
- * this — `data/failure.ts` states that it comes from the failing stage, never from the error code — so the unhealable
+ * this — `packages/chord/src/data/failure.ts` states that it comes from the failing stage, never from the error code — so the unhealable
  * case is named by its code.
  */
 export function whenLive(ref: HeldRef): Promise<void> {
