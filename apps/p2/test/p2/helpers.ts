@@ -40,7 +40,7 @@ import {
 } from "../../src/runtime/chord.ts";
 import { localOwnerSignIn } from "../../src/runtime/local-owner.ts";
 import { HOST, type P2Principal, SERVER } from "../../src/runtime/principals.ts";
-import { expectGranted, follow, type HeldRef, type With } from "../../src/runtime/refs.ts";
+import { expectGranted, follow, type HeldRef, type With, whenLive } from "../../src/runtime/refs.ts";
 import {
 	ServerNatives,
 	type ServerParts,
@@ -221,10 +221,24 @@ export async function holdWith<C extends Contract, const M extends keyof Ref<C>>
 	return granting(await bound(host.hold(type, params, TEST)), members);
 }
 
-/** `ref` once live; fails, naming the state, when it fails instead (`contract_mismatch`, say). */
+/** `ref` once live; fails with the reference's own error, or bounded and naming the state, when it does not get there. */
 export async function bound<R extends HeldRef>(ref: R): Promise<R> {
-	const state = await until(ref.state, (value) => value.kind === "live" || value.kind === "failed", 10_000);
-	assert.equal(state.kind, "live", `not bound: ${JSON.stringify(state)}`);
+	// `whenLive` is the semantics a test wants — it rejects with the reference's own error (`forbidden` stays something a
+	// test can assert on) and waits through anything that can still heal. What it does not have is an end: a reference
+	// left failed by a fixture defect used to wait forever and eat a test's whole budget. This adds that end and names
+	// the state it gave up on, without changing which outcomes count as failure.
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const expiry = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new Error(`not bound after 10s; last state: ${JSON.stringify(ref.state.value)}`)),
+			10_000,
+		);
+	});
+	try {
+		await Promise.race([whenLive(ref), expiry]);
+	} finally {
+		clearTimeout(timer);
+	}
 	return ref;
 }
 
