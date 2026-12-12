@@ -37,6 +37,34 @@ subset floor is never accepted alone (it is paired with a full-suite name diff a
    bonus** — and a defect found by reading while the suite stayed silent (the `switchSession` teardown-before-create path,
    zero coverage) is the strongest evidence of that.
 
+## Instances 6-8, recorded 2026-12-12
+
+6. **`apps/p3` has never run a test in CI, on any version.** `grep apps/p3 .github/workflows/*.yml` returns exactly one
+   line: `(cd apps/p3 && npx --no-install tsc --noEmit)`. `tsc` does not execute the code. The app's own
+   `src/minimum-node.ts` guards a floor of `26.3.1` at startup, and every CI job pins node 22, so p3 could not have run
+   there even if a job had asked it to — measured on a node 24 host: `p3: needs Node 26.3.1 or newer; this is Node
+   24.17.0`, exit 1. **A test script in a `package.json` is not a test lane.** The floor is correct and intentional;
+   the coverage is a hole.
+
+7. **`apps/p2`'s "251 test files" contains 63 files that assert nothing.** Measured with browser tests forced off, 63 of
+   251 files report `n=p=0 f=0`: 59 need Chromium (`test/p2/browser.ts`), 3 need a terminal daemon, 1 skips below node
+   26. Their `OK` was a skip, and every "251 files green" quoted before 2026-12-12 counted them. The runner now prints
+   each one under **"Ran no tests at all"**, and `apps/p2/test/COVERAGE.md` records the split. **A file that ran nothing
+   is not a passing file**, and a suite total that includes them is not a coverage number.
+
+8. **A known-failing list that matches by name or by count can still hide a swap.** The baseline first compared names
+   (a listed file that grew a new failing test read as known), then counts (a file that swapped one failure for another
+   of the same size read as known). It now records the failing test **names** per file. The lesson is general: an
+   allowlist is only as strong as the identity it compares, and every step of widening it was found by trying to break
+   it rather than by watching it pass.
+
+9. **A gate that is cancelled is a gate that never reported.** `ci.yml` carried workflow-level
+   `concurrency: group: ci-${{ github.ref }}, cancel-in-progress: true`, so any push to `main` killed the run in
+   flight. The pooled p2 lane needs about 17 minutes. Three consecutive Linux runs were therefore cancelled at 2m17s and
+   **no per-file Linux measurement of the suite exists**. The instrument was fine; it was never allowed to finish, and the
+   iteration cadence of the person watching it became the effective scope limit. Fix: concurrency moved to job level, with
+   the slow lane marked `cancel-in-progress: false` — a stale result that exists beats a fresh run that never does.
+
 ## Standing countermeasures
 
 - **Mutation first.** No instrument counts until it has been shown to FAIL on the defect it exists to catch.
@@ -46,3 +74,4 @@ subset floor is never accepted alone (it is paired with a full-suite name diff a
 - **A green that cannot fail is not evidence.** Vacuous passes are registered by name as *not fixed*.
 - **Author never accepts their own instrument.** A tool shipped by the party under audit confirms nothing.
 - **A floor is a pair**: file + full-suite name diff at the same commit, reported together.
+
