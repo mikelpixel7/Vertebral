@@ -69,7 +69,7 @@
 		"esbuild": "0.28.2",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
-		"ws": "8.21.0",
+		"ws": "8.23.1",
 		"yaml": "2.9.0"
 	},
 	"devDependencies": {
