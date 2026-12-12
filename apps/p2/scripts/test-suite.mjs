@@ -43,8 +43,9 @@ const browserOn = process.argv.includes("--browser");
 const HEAVY_MS = 20000;
 
 /** Known-failing files, one per line, `#` for comments: path, a tab, then `n=p=X f=Y` as measured, or `HANG`, then
-the names of the tests that failed, as JSON, when the baseline records them. Counts alone cannot tell a file that keeps
-its own failure from a file that swapped one failure for another of the same size. */
+the names of the tests that failed, as JSON, then an optional `os=` list. Counts alone cannot tell a file that keeps its
+own failure from a file that swapped one failure for another of the same size, and an entry measured on one OS cannot
+govern another: without that, a file failing only on Windows is reported "fixed" on Linux every run. */
 const baseline = new Map(
 	FLAGS.baseline
 		? readFileSync(FLAGS.baseline, "utf8")
@@ -52,12 +53,14 @@ const baseline = new Map(
 				.map((line) => line.trimEnd())
 				.filter((line) => line && !line.startsWith("#"))
 				.map((line) => line.split("\t"))
-				.map(([file, recorded = "", names]) => [
+				.map(([file, recorded = "", names, os]) => [
 					file,
 					{
 						fail: Number(/f=(\d+)/.exec(recorded)?.[1] ?? 0),
 						hang: /\bHANG\b/.test(recorded),
 						names: names ? JSON.parse(names) : null,
+						// Absent means every platform; present means only the listed ones govern.
+						os: os?.startsWith("os=") ? os.slice(3).split(",") : null,
 					},
 				])
 		: [],
@@ -198,9 +201,11 @@ const failed = (row) => row.status === "FAIL" || row.status === "HANG";
 // a regression wearing a known file's name, which is the one hole a name-only list leaves. A hang is never "as recorded"
 // unless a hang is what was recorded, and a file that fails less than recorded is worth saying out loud so the list
 // shrinks instead of growing stale.
+/** Whether a baseline entry governs this platform: one measured on Windows does not speak for Linux. */
+const governs = (recorded) => Boolean(recorded) && (!recorded.os || recorded.os.includes(process.platform));
 const regressions = rows.filter((row) => {
 	const recorded = baseline.get(row.file);
-	if (!recorded) return failed(row);
+	if (!governs(recorded)) return failed(row);
 	if (row.status === "HANG") return !recorded.hang;
 	if (row.status === "OK") return false;
 	// A file that grew a failure is worse; a file whose failures changed names swapped one defect for another, which
@@ -211,16 +216,16 @@ const regressions = rows.filter((row) => {
 	}
 	return row.fail > recorded.fail;
 });
-const fixed = rows.filter((row) => baseline.has(row.file) && row.status === "OK");
+const fixed = rows.filter((row) => governs(baseline.get(row.file)) && row.status === "OK");
 const improved = rows.filter((row) => {
 	const recorded = baseline.get(row.file);
-	if (!recorded || row.status !== "FAIL" || recorded.hang) return false;
+	if (!governs(recorded) || row.status !== "FAIL" || recorded.hang) return false;
 	if (recorded.names && row.names.length > 0) {
 		return row.names.every((name) => recorded.names.includes(name)) && row.fail < recorded.fail;
 	}
 	return row.fail < recorded.fail;
 });
-const known = rows.filter((row) => failed(row) && baseline.has(row.file) && !regressions.includes(row));
+const known = rows.filter((row) => failed(row) && !regressions.includes(row) && governs(baseline.get(row.file)));
 // An instrument that cannot tell "no tests" from "could not read the output" reports the first when the second is true.
 // If not one file yielded a count, the parse is broken and every count-based judgement below is disabled and said so,
 // rather than naming 241 innocent files as empty.
@@ -258,12 +263,14 @@ for (const row of bad) {
 	const recorded = baseline.get(row.file);
 	process.stderr.write(
 		`\n=== REGRESSION ${row.file} (${Math.round(row.wall / 1000)}s)` +
-			(recorded
+			(governs(recorded)
 				? `: recorded f=${recorded.fail}${recorded.hang ? " HANG" : ""}, now ${row.status} f=${row.fail}` +
 					(recorded.names && row.names.length
 						? ` — new: ${row.names.filter((n) => !recorded.names.includes(n)).join(", ") || "none"}`
 						: "")
-				: ": not in the baseline") +
+				: recorded
+					? `: recorded only on ${recorded.os?.join("/") ?? "?"}, not on ${process.platform}`
+					: ": not in the baseline") +
 			" ===\n",
 	);
 	const lines = row.output.split("\n");
