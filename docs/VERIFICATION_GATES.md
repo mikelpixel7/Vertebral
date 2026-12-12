@@ -68,6 +68,11 @@ subset floor is never accepted alone (it is paired with a full-suite name diff a
 ## Standing countermeasures
 
 - **Mutation first.** No instrument counts until it has been shown to FAIL on the defect it exists to catch.
+- **A lane meeting a new platform has no baseline there.** It must be able to run and report without failing on unknown
+  debt or passing as if it had verified something. `--bootstrap` prints every file a gating run would reject and exits 0,
+  and says so on its own output line. The alternative — shipping a gating lane whose baseline was measured on another OS —
+  produces a red job nobody can distinguish from a real regression. Recorded when the browser lane was added on
+  2026-12-12 ahead of its first Linux measurement.
 - **Never bypass the product path.** An instrument that opens raw storage where it claims to test the host is a forged
   instrument, even when it passes.
 - **Measure the scope, don't read the name.** Quote the command with the result.

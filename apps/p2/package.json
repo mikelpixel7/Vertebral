@@ -13,7 +13,8 @@
 		"check": "node ../../scripts/biome-check.mjs && tsc --noEmit",
 		"format": "node ../../scripts/biome-check.mjs --write",
 		"test": "node scripts/test-suite.mjs --baseline=test/p2-known-failing.tsv",
-		"tui": "node --import ./src/source.ts src/hosts/tui.ts"
+		"tui": "node --import ./src/source.ts src/hosts/tui.ts",
+		"test:browser": "node scripts/test-suite.mjs --browser --baseline=test/p2-browser-known-failing.tsv --bootstrap"
 	},
 	"engines": {
 		"node": ">=22.19.0"

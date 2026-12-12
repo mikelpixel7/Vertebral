@@ -1,0 +1,7 @@
+# Known-failing files for the BROWSER lane, same format as p2-known-failing.tsv:
+# path, a tab, then `FAIL n=p=X f=Y` or `HANG`, then the failing test names as JSON,
+# then an optional `os=` list so an entry measured on one platform does not govern another.
+#
+# Seeded from measurement, never from expectation. While this file has no rows for a platform the lane
+# runs with --bootstrap: it reports every file that would fail and exits 0, so the measurement lands
+# instead of a lane that cannot pass. Remove --bootstrap from package.json once rows exist here.

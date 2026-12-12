@@ -28,6 +28,9 @@ const FLAGS = {
 	timings: "test/p2-timings.tsv",
 	browser: "",
 	"write-baseline": "",
+	// A lane meeting a platform for the first time has no baseline there yet. It must be able to run and report
+	// without either failing on unknown debt or passing as if it had verified something.
+	bootstrap: "",
 };
 for (const arg of process.argv.slice(2)) {
 	const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -37,8 +40,10 @@ for (const arg of process.argv.slice(2)) {
 const wallTimeout = Number(FLAGS.timeout) * 1000;
 const testTimeout = Number(FLAGS["test-timeout"]);
 const jobs = Math.max(1, Number(FLAGS.jobs));
-/** A flag that takes no value: its presence is what it means. */
+/** A flag that takes no value: its presence is what it means. FLAGS.bootstrap is "" for a valueless flag, which
+ * is falsy, so testing FLAGS.bootstrap silently disabled the mode. Verified by running it, not by reading it. */
 const browserOn = process.argv.includes("--browser");
+const bootstrap = process.argv.includes("--bootstrap");
 /** A file measured at or above this wall time runs alone rather than in the pool. */
 const HEAVY_MS = 20000;
 
@@ -302,4 +307,13 @@ process.stderr.write(
 		` — ${known.length} known-failing, ${regressions.length} regression(s), ${improved.length} improved, ${fixed.length} fixed` +
 		`\n${Math.round(rows.reduce((sum, row) => sum + row.wall, 0) / 1000)}s of test time\n`,
 );
-process.exit(regressions.length ? 1 : 0);
+if (bootstrap) {
+	const wouldFail = regressions.map((row) => `  ${row.file} — ${row.status} f=${row.fail}`).join("\n");
+	process.stderr.write(
+		`\nBOOTSTRAP: this lane is measuring, not gating. ${regressions.length} file(s) would fail it:\n` +
+			`${wouldFail || "  (none)"}\n` +
+			`Fill the baseline from this output on this platform, then drop --bootstrap. Until then a green` +
+			` result here means the suite ran, not that it passed.\n`,
+	);
+}
+process.exit(bootstrap || !regressions.length ? 0 : 1);
