@@ -1,6 +1,9 @@
 # Files that fail, measured 2026-12-12 by running every file of apps/p2 one at a time on Windows, isolated.
 # scripts/test-suite.mjs treats a failure listed here as known debt and any other failure as a regression, so this
 # list can only shrink: delete a line when its file passes and the runner will tell you it has.
+# The recorded counts are enforced, not decoration: a listed file that fails exactly as recorded is known debt, one
+# that fails MORE (a new failing test inside a known file) is a regression and fails the job, and one that fails less
+# or passes is reported so the line is tightened or deleted. A HANG is never "as recorded" unless a hang was recorded.
 # The counts are the ones measured, not a target. 5 of these were HANG before every file was bounded, 1 is the
 # Windows path-separator class (agent-plugins), and the rest are their own defects, unowned and not disguised.
 

@@ -21,7 +21,7 @@ for (const arg of process.argv.slice(2)) {
 const wallTimeout = Number(FLAGS.timeout) * 1000;
 const testTimeout = Number(FLAGS["test-timeout"]);
 
-/** Known-failing files, one per line, `#` for comments: path, then optionally a tab and the class or reason. */
+/** Known-failing files, one per line, `#` for comments: path, a tab, then `n=p=X f=Y` as measured, or `HANG`. */
 const baseline = new Map(
 	FLAGS.baseline
 		? readFileSync(FLAGS.baseline, "utf8")
@@ -29,7 +29,10 @@ const baseline = new Map(
 				.map((line) => line.trimEnd())
 				.filter((line) => line && !line.startsWith("#"))
 				.map((line) => line.split("\t"))
-				.map(([file, reason]) => [file, reason ?? ""])
+				.map(([file, recorded = ""]) => [
+					file,
+					{ fail: Number(/f=(\d+)/.exec(recorded)?.[1] ?? 0), hang: /\bHANG\b/.test(recorded) },
+				])
 		: [],
 );
 
@@ -96,11 +99,22 @@ for (const file of files) {
 
 const tally = (status) => rows.filter((row) => row.status === status).length;
 const failed = (row) => row.status === "FAIL" || row.status === "HANG";
-// A known-failing file may keep failing until it is fixed; one that fails without being known is a regression, and that
-// is the only thing this run is allowed to call fatal. A known failure that passes is worth saying out loud, not fatal.
-const regressions = rows.filter((row) => failed(row) && !baseline.has(row.file));
-const fixed = rows.filter((row) => row.status === "OK" && baseline.has(row.file));
-const known = rows.filter((row) => failed(row) && baseline.has(row.file));
+// A known-failing file may keep failing — but only by as much as it was measured failing. Growing a new failing test is
+// a regression wearing a known file's name, which is the one hole a name-only list leaves. A hang is never "as recorded"
+// unless a hang is what was recorded, and a file that fails less than recorded is worth saying out loud so the list
+// shrinks instead of growing stale.
+const regressions = rows.filter((row) => {
+	const recorded = baseline.get(row.file);
+	if (!recorded) return failed(row);
+	if (row.status === "HANG") return !recorded.hang;
+	return row.status === "FAIL" && row.fail > recorded.fail;
+});
+const fixed = rows.filter((row) => baseline.has(row.file) && row.status === "OK");
+const improved = rows.filter((row) => {
+	const recorded = baseline.get(row.file);
+	return recorded && row.status === "FAIL" && !recorded.hang && row.fail < recorded.fail;
+});
+const known = rows.filter((row) => failed(row) && baseline.has(row.file) && !regressions.includes(row));
 if (FLAGS.tsv) {
 	const tsv = rows.map((row) => `${row.file}\t${row.status}\t${row.wall}\tn=p=${row.pass} f=${row.fail}`).join("\n");
 	writeFileSync(FLAGS.tsv, `${tsv}\n`, "utf8");
@@ -114,12 +128,25 @@ if (skipped.length) {
 
 const bad = regressions;
 for (const row of bad) {
-	process.stderr.write(`\n=== ${row.status} ${row.file} (${Math.round(row.wall / 1000)}s) ===\n`);
+	const recorded = baseline.get(row.file);
+	process.stderr.write(
+		`\n=== REGRESSION ${row.file} (${Math.round(row.wall / 1000)}s)` +
+			(recorded
+				? `: recorded f=${recorded.fail}${recorded.hang ? " HANG" : ""}, now ${row.status} f=${row.fail}`
+				: ": not in the baseline") +
+			" ===\n",
+	);
 	const lines = row.output.split("\n");
 	const named = lines.filter((line) => /^\u2716|\berror\b|\bError\b/.test(line)).slice(0, 6);
 	process.stderr.write(`${named.join("\n") || lines.slice(-6).join("\n")}\n`);
 }
 
+if (improved.length) {
+	process.stderr.write(`\nFailing, but less than recorded — tighten the baseline:\n`);
+	for (const row of improved) {
+		process.stderr.write(`  ${row.file} — recorded f=${baseline.get(row.file).fail}, now f=${row.fail}\n`);
+	}
+}
 if (fixed.length) {
 	process.stderr.write(`\nKnown-failing but passing now, so remove them from the baseline:\n`);
 	for (const row of fixed) process.stderr.write(`  ${row.file}\n`);
@@ -135,6 +162,6 @@ if (FLAGS["write-baseline"]) {
 
 process.stderr.write(
 	`\n${rows.length} files: ${tally("OK")} OK, ${tally("FAIL")} FAIL, ${tally("HANG")} HANG, ${tally("SKIP")} SKIP` +
-		` — ${known.length} known-failing, ${regressions.length} regression(s), ${fixed.length} fixed\n`,
+		` — ${known.length} known-failing, ${regressions.length} regression(s), ${improved.length} improved, ${fixed.length} fixed\n`,
 );
 process.exit(regressions.length ? 1 : 0);
