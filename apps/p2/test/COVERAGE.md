@@ -41,3 +41,32 @@ node scripts/test-suite.mjs --jobs=4 --tsv=/tmp/run.tsv
 
 The runner passes `P2_BROWSER_TESTS=0` to every child so that the lane means the same thing on every OS, rather than
 depending on which host happens to have Chromium.
+
+## The browser suite, measured 2026-12-12 on Windows with the system Chrome (`CHROMIUM_BIN`), `--jobs=2`
+
+Run for the first time, because until today this host had no Chromium and these files silently ran nothing.
+
+| | files | OK | FAIL | test time | wall |
+|---|---|---|---|---|---|
+| browser-only (ran nothing without a browser) | 59 | 34 | **25** | 1815s | 916s |
+| mixed (browser + non-browser tests) | 14 | 8 | 6 | 274s | 169s |
+
+Wall per file: median 16s, max 162s, two files over 120s (`ui-command-menu-workspace` 162s,
+`ui-sidebar` 148s). **25 of 59 browser files fail on first contact** — the suite has never been run on this host, so
+this is unmeasured debt being measured for the first time, not a regression.
+
+**The 14 mixed files do not need splitting.** Nine of them ran more tests with a browser than without (e.g.
+`telemetry-traces` 3 → 5 passed, `web-protocol-mismatch` 1 → 3), and the other five kept their non-browser passes while
+gaining a failing browser test. So one invocation with `P2_BROWSER_TESTS=1` carries both modes; the reason to keep the
+browser lane separate is wall time and a separate baseline, not mechanics.
+
+Reproduce:
+
+```bash
+cd apps/p2
+CHROMIUM_BIN=/path/to/chrome node scripts/test-suite.mjs --browser --jobs=2 --tsv=/tmp/browser.tsv
+```
+
+**Not measured, and not going to be guessed:** Chromium install wall time on `ubuntu-latest`. This host already had
+Chrome; there is no Linux here to time an install on. That number decides whether the browser lane fits inside a job
+ceiling, and it has to come from a Linux runner.

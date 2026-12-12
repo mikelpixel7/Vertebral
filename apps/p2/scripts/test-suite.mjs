@@ -26,6 +26,7 @@ const FLAGS = {
 	redo: "",
 	baseline: "",
 	timings: "test/p2-timings.tsv",
+	browser: "",
 	"write-baseline": "",
 };
 for (const arg of process.argv.slice(2)) {
@@ -36,10 +37,14 @@ for (const arg of process.argv.slice(2)) {
 const wallTimeout = Number(FLAGS.timeout) * 1000;
 const testTimeout = Number(FLAGS["test-timeout"]);
 const jobs = Math.max(1, Number(FLAGS.jobs));
+/** A flag that takes no value: its presence is what it means. */
+const browserOn = process.argv.includes("--browser");
 /** A file measured at or above this wall time runs alone rather than in the pool. */
 const HEAVY_MS = 20000;
 
-/** Known-failing files, one per line, `#` for comments: path, a tab, then `n=p=X f=Y` as measured, or `HANG`. */
+/** Known-failing files, one per line, `#` for comments: path, a tab, then `n=p=X f=Y` as measured, or `HANG`, then
+the names of the tests that failed, as JSON, when the baseline records them. Counts alone cannot tell a file that keeps
+its own failure from a file that swapped one failure for another of the same size. */
 const baseline = new Map(
 	FLAGS.baseline
 		? readFileSync(FLAGS.baseline, "utf8")
@@ -47,9 +52,13 @@ const baseline = new Map(
 				.map((line) => line.trimEnd())
 				.filter((line) => line && !line.startsWith("#"))
 				.map((line) => line.split("\t"))
-				.map(([file, recorded = ""]) => [
+				.map(([file, recorded = "", names]) => [
 					file,
-					{ fail: Number(/f=(\d+)/.exec(recorded)?.[1] ?? 0), hang: /\bHANG\b/.test(recorded) },
+					{
+						fail: Number(/f=(\d+)/.exec(recorded)?.[1] ?? 0),
+						hang: /\bHANG\b/.test(recorded),
+						names: names ? JSON.parse(names) : null,
+					},
 				])
 		: [],
 );
@@ -117,7 +126,7 @@ const runFile = (file) =>
 				cwd: HERE,
 				// Browser UI tests need Chromium, a browser lane and their own diagnosis; this lane is the non-browser
 				// suite on every OS, so that a recorded baseline means the same thing wherever it runs.
-				env: { ...process.env, P2_BROWSER_TESTS: "0" },
+				env: { ...process.env, P2_BROWSER_TESTS: browserOn ? "1" : "0" },
 				stdio: ["ignore", "pipe", "pipe"],
 			},
 		);
@@ -134,8 +143,22 @@ const runFile = (file) =>
 			clearTimeout(timer);
 			const wall = Date.now() - started;
 			const count = (label) => Number(new RegExp(`^\\u2139 ${label} (\\d+)`, "m").exec(output)?.[1] ?? 0);
+			// The spec reporter prints every failure once in its "✖ failing tests:" summary, with the full name path; the
+			// lines before it name the describe block that failed as well, which is not a failing test.
+			const summary = output.split(/^\u2716 failing tests:\s*$/m)[1] ?? "";
+			const names = [
+				...new Set([...summary.matchAll(/^\s*\u2716 (.+?) \(\d+(?:\.\d+)?ms\)\s*$/gm)].map((m) => m[1])),
+			].sort();
 			const status = timedOut ? "HANG" : code === 0 ? "OK" : "FAIL";
-			done({ file, status, wall, pass: count("pass"), fail: count("fail"), output: status === "OK" ? "" : output });
+			done({
+				file,
+				status,
+				wall,
+				pass: count("pass"),
+				fail: count("fail"),
+				names,
+				output: status === "OK" ? "" : output,
+			});
 		});
 	});
 
@@ -147,7 +170,7 @@ const finish = (row) => {
 
 for (const file of files) {
 	const reason = EXCLUDED.get(file);
-	if (reason) finish({ file, status: "SKIP", wall: 0, pass: 0, fail: 0, reason });
+	if (reason) finish({ file, status: "SKIP", wall: 0, pass: 0, fail: 0, names: [], reason });
 }
 const runnable = files.filter((file) => !EXCLUDED.has(file));
 const heavy = runnable.filter((file) => (timings.get(file) ?? 0) >= HEAVY_MS);
@@ -175,18 +198,34 @@ const regressions = rows.filter((row) => {
 	const recorded = baseline.get(row.file);
 	if (!recorded) return failed(row);
 	if (row.status === "HANG") return !recorded.hang;
-	return row.status === "FAIL" && row.fail > recorded.fail;
+	if (row.status === "OK") return false;
+	// A file that grew a failure is worse; a file whose failures changed names swapped one defect for another, which
+	// is exactly what a count alone cannot see. Only when the baseline records names, and only when this run could
+	// read them, so an unparseable failure falls back to the count rather than inventing a swap.
+	if (recorded.names && row.names.length > 0) {
+		return row.names.some((name) => !recorded.names.includes(name));
+	}
+	return row.fail > recorded.fail;
 });
 const fixed = rows.filter((row) => baseline.has(row.file) && row.status === "OK");
 const improved = rows.filter((row) => {
 	const recorded = baseline.get(row.file);
-	return recorded && row.status === "FAIL" && !recorded.hang && row.fail < recorded.fail;
+	if (!recorded || row.status !== "FAIL" || recorded.hang) return false;
+	if (recorded.names && row.names.length > 0) {
+		return row.names.every((name) => recorded.names.includes(name)) && row.fail < recorded.fail;
+	}
+	return row.fail < recorded.fail;
 });
 const known = rows.filter((row) => failed(row) && baseline.has(row.file) && !regressions.includes(row));
 // A file that ran no tests at all is not evidence of anything, and it must never pass for a green file in silence.
 const empty = rows.filter((row) => row.status === "OK" && row.pass === 0 && row.fail === 0);
 if (FLAGS.tsv) {
-	const tsv = rows.map((row) => `${row.file}\t${row.status}\t${row.wall}\tn=p=${row.pass} f=${row.fail}`).join("\n");
+	const tsv = rows
+		.map(
+			(row) =>
+				`${row.file}\t${row.status}\t${row.wall}\tn=p=${row.pass} f=${row.fail}\t${JSON.stringify(row.names)}`,
+		)
+		.join("\n");
 	writeFileSync(FLAGS.tsv, `${tsv}\n`, "utf8");
 }
 
@@ -206,7 +245,10 @@ for (const row of bad) {
 	process.stderr.write(
 		`\n=== REGRESSION ${row.file} (${Math.round(row.wall / 1000)}s)` +
 			(recorded
-				? `: recorded f=${recorded.fail}${recorded.hang ? " HANG" : ""}, now ${row.status} f=${row.fail}`
+				? `: recorded f=${recorded.fail}${recorded.hang ? " HANG" : ""}, now ${row.status} f=${row.fail}` +
+					(recorded.names && row.names.length
+						? ` — new: ${row.names.filter((n) => !recorded.names.includes(n)).join(", ") || "none"}`
+						: "")
 				: ": not in the baseline") +
 			" ===\n",
 	);
@@ -228,7 +270,7 @@ if (fixed.length) {
 if (FLAGS["write-baseline"]) {
 	const lines = rows
 		.filter((row) => failed(row))
-		.map((row) => `${row.file}\t${row.status} n=p=${row.pass} f=${row.fail}`)
+		.map((row) => `${row.file}\t${row.status} n=p=${row.pass} f=${row.fail}\t${JSON.stringify(row.names)}`)
 		.join("\n");
 	writeFileSync(FLAGS["write-baseline"], `${lines}\n`, "utf8");
 	process.stderr.write(`\nWrote ${rows.filter(failed).length} known-failing files to ${FLAGS["write-baseline"]}\n`);
