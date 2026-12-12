@@ -146,3 +146,32 @@ jobs:
       # regressions against packages/coding-agent/test/mcp-conformance/baseline.json.
       - name: MCP client conformance
         run: npm run test:mcp-conformance
+
+  # apps/p2 had no CI: its 251 test files were only ever run by hand, and the whole set cannot run in one invocation —
+  # a few files never exit, so a single `node --test` stalls forever. scripts/test-suite.mjs runs them one file at a
+  # time, each bounded, and compares against test/p2-known-failing.tsv: a file already known to fail may keep failing
+  # until it is fixed, and any other failure fails the job. The list is the debt, and it shrinks.
+  p2:
+    name: test (apps/p2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # The tests resolve workspace packages to sources, but a build keeps this job's failures about p2 and not about
+      # an artifact some other step would have produced.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm run test --workspace apps/p2

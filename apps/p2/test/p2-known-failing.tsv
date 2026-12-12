@@ -1,0 +1,52 @@
+# Files that fail, measured 2026-12-12 by running every file of apps/p2 one at a time on Windows, isolated.
+# scripts/test-suite.mjs treats a failure listed here as known debt and any other failure as a regression, so this
+# list can only shrink: delete a line when its file passes and the runner will tell you it has.
+# The counts are the ones measured, not a target. 5 of these were HANG before every file was bounded, 1 is the
+# Windows path-separator class (agent-plugins), and the rest are their own defects, unowned and not disguised.
+
+test/p2/agent-plugins.test.ts	n=p=6 f=1
+test/p2/backup-radius.test.ts	n=p=2 f=1
+test/p2/chat-contracts.test.ts	n=p=5 f=1
+test/p2/chat-mode-fixture.test.ts	n=p=3 f=1
+test/p2/codemode.test.ts	n=p=3 f=1
+test/p2/context-files.test.ts	n=p=2 f=1
+test/p2/dev-modules.test.ts	n=p=2 f=1
+test/p2/dev.test.ts	n=p=0 f=2
+test/p2/devices.test.ts	n=p=5 f=4
+test/p2/discord.test.ts	n=p=33 f=1
+test/p2/envs.test.ts	n=p=2 f=1
+test/p2/familiar.test.ts	n=p=4 f=1
+test/p2/fetch.test.ts	n=p=1 f=1
+test/p2/files.test.ts	n=p=8 f=1
+test/p2/harness-models.test.ts	n=p=2 f=2
+test/p2/host-dirs.test.ts	n=p=2 f=1
+test/p2/lifecycle.test.ts	n=p=3 f=2
+test/p2/locations.test.ts	n=p=1 f=1
+test/p2/logs.test.ts	n=p=9 f=1
+test/p2/mcp-sign-in.test.ts	n=p=4 f=1
+test/p2/mcp.test.ts	n=p=6 f=11
+test/p2/plugins.test.ts	n=p=2 f=1
+test/p2/pre-files-data.test.ts	n=p=0 f=1
+test/p2/project-coordinators.test.ts	n=p=10 f=2
+test/p2/projects.test.ts	n=p=12 f=1
+test/p2/prompt.test.ts	n=p=1 f=2
+test/p2/proxy-marker.test.ts	n=p=0 f=0
+test/p2/relocate-worker.test.ts	n=p=0 f=5
+test/p2/relocate.test.ts	n=p=11 f=3
+test/p2/remote-env-keys.test.ts	n=p=0 f=3
+test/p2/rollups.test.ts	n=p=11 f=1
+test/p2/sandboxes.test.ts	n=p=6 f=2
+test/p2/server-name.test.ts	n=p=2 f=2
+test/p2/session-start.test.ts	n=p=4 f=1
+test/p2/shell.test.ts	n=p=1 f=2
+test/p2/socket-limits.test.ts	n=p=1 f=1
+test/p2/subagent-cwd.test.ts	n=p=0 f=1
+test/p2/subagents.test.ts	n=p=10 f=2
+test/p2/tool-ui-example.test.ts	n=p=2 f=1
+test/p2/tui-actions.test.ts	n=p=3 f=1
+test/p2/tui-attach.test.ts	n=p=2 f=2
+test/p2/tui-p11.test.ts	n=p=14 f=1
+test/p2/tui-settings.test.ts	n=p=6 f=1
+test/p2/tui.test.ts	n=p=4 f=2
+test/p2/workspace-environment.test.ts	n=p=3 f=1
+test/p2/workspace.test.ts	n=p=1 f=0
