@@ -12,7 +12,14 @@ const severities = ["info", "low", "moderate", "high", "critical"];
 /** @type {Record<string, { package: string; reason: string }>} */
 const acceptedAdvisories = {};
 
-const result = spawnSync("npm", ["audit", "--omit=dev", "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+// Windows ships npm as a .cmd shim, which spawn cannot start without a shell. The workflow calls
+// this script directly, so npm_execpath is not set and the shim is the only handle available.
+const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+const result = spawnSync(npmCommand, ["audit", "--omit=dev", "--json"], {
+	encoding: "utf8",
+	maxBuffer: 64 * 1024 * 1024,
+	shell: process.platform === "win32",
+});
 if (result.error) {
 	throw result.error;
 }

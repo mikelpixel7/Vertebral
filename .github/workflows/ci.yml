@@ -3,8 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    # The release commit is pushed together with the next commit, so a push to main never builds it; the tag run does,
-    # and preview-packages.yml releases its packages on pkg.earendil.com.
+    # The release commit is pushed together with the next commit, so a push to main never builds it; the tag run does.
     tags: ['v*.*.*']
   pull_request:
     branches: [main]
@@ -32,7 +31,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Previews are published for main, release tags and PRs from branches of this repo only (see preview-packages.yml).
+      # Previews are packed as a workflow artifact for main, release tags and PRs from branches of this repo only.
+      # Nothing uploads them to a third-party registry: this repository has no preview channel of its own.
       - name: Pack preview packages
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -51,6 +51,15 @@ jobs:
 
       - name: Check
         run: npm run check
+
+      # The app trees are outside the root tsconfig, so a stale @earendil-works/p3 specifier survived a
+      # green pipeline until the p2 cloud bundle hit it at build time. Hydrate first: the p2 web UI
+      # imports pi-ai, whose generated model data is not committed.
+      - name: Typecheck the apps
+        run: |
+          npm run hydrate:model-data
+          (cd apps/p2 && npx --no-install tsc --noEmit)
+          (cd apps/p3 && npx --no-install tsc --noEmit)
 
       # The checkout has no tags; the released changelog sections are compared with the newest release tag.
       - name: Fetch the newest release tag
