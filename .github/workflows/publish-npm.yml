@@ -22,6 +22,11 @@ on:
         description: "Version that must match packages/coding-agent/package.json (e.g. 1.8.3). Leave blank to use the manifest."
         type: string
         required: false
+      tag:
+        description: "npm dist-tag. Defaults to next: 0.1.0 is older than the 1.8.0 already on the registry, and npm
+          refuses to move latest backwards. Promote on purpose later with: npm dist-tag add @vertebral/cli@<version> latest"
+        type: string
+        default: next
 
 permissions:
   contents: read
@@ -95,14 +100,18 @@ jobs:
 
       - name: Publish (dry run)
         if: ${{ inputs.dry_run }}
-        run: node scripts/publish-workspaces.mjs --dry-run
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node scripts/publish-workspaces.mjs --dry-run --tag "$TAG"
 
       # Internal packages must exist on the registry before the CLI, so this publishes the
       # whole stack in dependency order. A failure stops the run: versions that already
       # reached the registry cannot be withdrawn, only deprecated.
       - name: Publish
         if: ${{ !inputs.dry_run }}
-        run: node scripts/publish-workspaces.mjs
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node scripts/publish-workspaces.mjs --tag "$TAG"
 
       - name: Summary
         if: always()
