@@ -179,7 +179,9 @@ describe("chat-mode on a bare session host", () => {
 		const text = JSON.stringify(asked?.model?.[0]?.content);
 		assert.match(text, /Owner: lunch first\? \[attached: menu\.txt\]\\nAlice \(guest\): yes\\n<\/chat>/);
 		assert.match(text, /Alice \(guest\) mentioned you:\\n@pi which place\?/);
-		assert.match(text, /menu\.txt \(menu\.txt, 1 bytes\)/, "attachments are listed by path");
+		// Listed by path, as a file of no image type is marked (`chat/worker.ts:144`). The path is the fixture's temporary
+		// one, so this matches its tail rather than a separator: `digest.ts:118` names attachments, it never sizes them.
+		assert.match(text, /<file name=\[File #1\] path=[^>]*menu\.txt/, "attachments are listed by path");
 		assert.equal(await until(mode.waiting, (value) => value === 0), 0, "the mention passed the chat on");
 		// An ordinary input with chat mode off is a p2.input entry with the same kind of data.
 		await mode.set({ enabled: false }, BACKGROUND_CONTEXT);
