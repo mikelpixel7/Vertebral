@@ -4,7 +4,7 @@
 // a group's body near an edge to split that group on that side, onto its middle to move into it; the drop's place is
 // shown while dragging, Escape cancels. A click on a tab shows it.
 
-import { CloseIcon, useMessages } from "@earendil-works/p3/v1/web";
+import { CloseIcon, useMessages } from "@vertebral/p3/v1/web";
 import { Fragment, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import type { Pane, PaneLayoutProps } from "./contract.web.tsx";
 import { messages } from "./messages.ts";

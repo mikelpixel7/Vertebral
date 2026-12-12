@@ -1,6 +1,5 @@
 // The Providers sheet (any owner): sign in to model providers, refresh their catalogs, sign out.
 
-import type { AuthEvent } from "@earendil-works/pi-ai";
 import { BACKGROUND_CONTEXT, contribute, defineFacet, type Ref } from "@p2/app/v1";
 import {
 	CheckIcon,
@@ -19,6 +18,7 @@ import {
 	useRoute,
 	useSheet,
 } from "@p2/app/v1/web";
+import type { AuthEvent } from "@vertebral/pi-ai";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type LoginState, ProviderLogin } from "./contract.ts";
 

@@ -2,8 +2,8 @@
 // icon), the plugin's title for the add-thing picker (`PluginTitles`), and its texts for whoever renders its labels.
 // Who may draw is the things plugin's grants, edited in its Settings view.
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
-import { EditIcon } from "@earendil-works/p3/v1/web";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
+import { EditIcon } from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web` (see `board-view.tsx`).
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
 import { BoardView } from "./board-view.tsx";

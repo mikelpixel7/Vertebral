@@ -3,8 +3,8 @@
 // navigator, the add-thing picker and the invite dialog. A plain workspace has no view of its own: it opens in the
 // Settings view (decision 74).
 
-import { defineFacet, keyedEntries, type TableItem, Translations } from "@earendil-works/p3/v1";
-import { Components, componentOf, FolderIcon } from "@earendil-works/p3/v1/web";
+import { defineFacet, keyedEntries, type TableItem, Translations } from "@vertebral/p3/v1";
+import { Components, componentOf, FolderIcon } from "@vertebral/p3/v1/web";
 import { AddThingDialog } from "./add-thing.tsx";
 import {
 	AddThing,

@@ -4,8 +4,8 @@
 // `attach` answers); Watch and Use withheld take the list away at once and end the socket.
 
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import type { Reference } from "@earendil-works/p3/v1";
-import { CloseIcon, useHold, useLive, useMessages, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+import type { Reference } from "@vertebral/p3/v1";
+import { CloseIcon, useHold, useLive, useMessages, useRefState, useWatch } from "@vertebral/p3/v1/web";
 import { useMemo, useState } from "react";
 import { useWorkLocation } from "../environments/contract.web.tsx";
 import { type ThingViewProps, useAction } from "../things/contract.web.tsx";

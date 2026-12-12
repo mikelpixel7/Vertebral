@@ -5,7 +5,7 @@
 // greyed; hidden folded). Every entry opens its target in the main area through `onOpen`; nothing here navigates.
 
 import { Collapsible, SideNavigation } from "@earendil-works/elanor-react";
-import { Me } from "@earendil-works/p3/v1";
+import { Me } from "@vertebral/p3/v1";
 import {
 	ChevronRightIcon,
 	DescriptionIcon,
@@ -18,7 +18,7 @@ import {
 	useMessages,
 	useRegistry,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { type ComponentType, type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { type Party, partyKey } from "./contract.ts";
 import { ThingParts, useNames, useScreenId } from "./contract.web.tsx";

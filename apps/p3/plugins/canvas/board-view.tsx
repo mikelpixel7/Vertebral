@@ -14,8 +14,8 @@ import {
 	type Translator,
 	type With,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import { useHold, useLive, useMessages, usePageState, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1";
+import { useHold, useLive, useMessages, usePageState, useRefState, useWatch } from "@vertebral/p3/v1/web";
 import { memo, useEffect, useState } from "react";
 import { type Caller, Me } from "../things/contract.ts";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base

@@ -13,8 +13,8 @@ import {
 	SelectionControlAndLabel,
 	Stack,
 } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT, withGranted } from "@earendil-works/p3/v1";
-import { CloseIcon, useHold, useLive, useMessages, useWatch } from "@earendil-works/p3/v1/web";
+import { BACKGROUND_CONTEXT, withGranted } from "@vertebral/p3/v1";
+import { CloseIcon, useHold, useLive, useMessages, useWatch } from "@vertebral/p3/v1/web";
 import { useState } from "react";
 import { partyKey } from "./contract.ts";
 import { useErrorText } from "./contract.web.tsx";

@@ -4,15 +4,15 @@
 // the server's scripts (a plugin's change applies in place; a new base bundle reloads the page); Radius Cloud Brain's
 // page (built offline by scripts/cloud-bundle.ts, its Chord URL in `#root`'s `data-pi-bootstrap`) is static: refused
 // by a server on a newer link protocol, it stops reconnecting and says it is outdated.
-import * as schema from "@earendil-works/pi-schema";
+import * as schema from "@vertebral/pi-schema";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import * as ReactDom from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../web/elanor.css";
 import "../../web/style.css";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { startPage } from "@earendil-works/chord/web";
+import { BACKGROUND_CONTEXT } from "@vertebral/chord/context";
+import { startPage } from "@vertebral/chord/web";
 import * as api from "../../api/v1/index.ts";
 import * as apiWeb from "../../api/v1/web.ts";
 import { Access } from "../../runtime/access.ts";
@@ -34,7 +34,7 @@ const MODULES: Readonly<Record<(typeof WEB_PACKAGES)[number], unknown>> = {
 	react: React,
 	"react/jsx-runtime": jsx,
 	"react-dom": ReactDom,
-	"@earendil-works/pi-schema": schema,
+	"@vertebral/pi-schema": schema,
 };
 
 /**

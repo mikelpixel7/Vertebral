@@ -14,7 +14,7 @@ import {
 	useLive,
 	useMessages,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web` (see `frame.tsx`).
 import { useNames } from "../things/contract.web.tsx";
 import { ThingInfo, Workspace } from "../things/workspace.ts";

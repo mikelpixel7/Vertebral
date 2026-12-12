@@ -2,8 +2,8 @@
 // view is mounted (taken off the board when it goes), and the others on the board, following the board's `motion`
 // events and dropping pointers that stood still.
 
-import { BACKGROUND_CONTEXT, type EventMember } from "@earendil-works/p3/v1";
-import { useEvents } from "@earendil-works/p3/v1/web";
+import { BACKGROUND_CONTEXT, type EventMember } from "@vertebral/p3/v1";
+import { useEvents } from "@vertebral/p3/v1/web";
 import { useEffect, useRef, useState } from "react";
 import type { Caller } from "../things/contract.ts";
 import type { Motion, Pointer } from "./kind.ts";

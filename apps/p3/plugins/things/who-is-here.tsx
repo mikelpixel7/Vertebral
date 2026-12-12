@@ -3,7 +3,7 @@
 // here may be removed, and "Invite" adds people.
 
 import { Button, SelectionControlAndLabel, Switch } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT, withGranted } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT, withGranted } from "@vertebral/p3/v1";
 import {
 	GroupIcon,
 	PersonAddIcon,
@@ -13,7 +13,7 @@ import {
 	useLive,
 	useMessages,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { useState } from "react";
 import { partyKey } from "./contract.ts";
 import { useErrorText, useScreenId } from "./contract.web.tsx";

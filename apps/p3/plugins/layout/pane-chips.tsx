@@ -4,7 +4,7 @@
 // in (unless the person asked for reduced motion). No splits and no dragging here, but the same tree: a pane opened
 // here shows in its group on a wider screen.
 
-import { CloseIcon, useMessages } from "@earendil-works/p3/v1/web";
+import { CloseIcon, useMessages } from "@vertebral/p3/v1/web";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import type { Pane, PaneLayoutProps } from "./contract.web.tsx";
 import { messages } from "./messages.ts";

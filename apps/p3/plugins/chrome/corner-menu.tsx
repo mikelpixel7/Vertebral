@@ -10,7 +10,7 @@ import {
 	targetPath,
 	useComponent,
 	useMessages,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { useState } from "react";
 // Other plugins' web contracts by path, never through `/v1/web` (see `frame.tsx`).
 import { Navigator } from "../things/contract.web.tsx";

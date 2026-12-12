@@ -10,8 +10,8 @@ import {
 	type MessageData,
 	type MessagesOf,
 	type Translator,
-} from "@earendil-works/p3/v1";
-import { useHold, useLive, useMessages, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1";
+import { useHold, useLive, useMessages, useRefState, useWatch } from "@vertebral/p3/v1/web";
 import { useState } from "react";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.

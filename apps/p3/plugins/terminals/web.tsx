@@ -2,8 +2,8 @@
 // kind has once (`ThingParts`: its title and icon), the plugin's title for the add-thing picker (`PluginTitles`) and
 // its catalogs (`Translations`).
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
-import { TerminalIcon } from "@earendil-works/p3/v1/web";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
+import { TerminalIcon } from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";

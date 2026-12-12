@@ -1,7 +1,7 @@
 // The transcript plugin's web facet: the session kind's view (`Views`, decision 59: the transcript and the session's
 // things as panes), and its texts as `Translations` for whoever renders its view's title.
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
 // Other plugins' web contracts by path, never through `/v1/web` (see `session-view.tsx`).
 import { Views } from "../things/contract.web.tsx";
 import { messages } from "./messages.ts";

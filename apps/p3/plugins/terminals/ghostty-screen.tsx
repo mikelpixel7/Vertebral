@@ -22,8 +22,8 @@
 // output is selected, rows are not redrawn: replacing a row's spans would drop the selection the moment the program
 // printed. On a touch screen a row of keys phones lack (Esc, Tab, arrows, sticky Ctrl and Alt) sits below.
 
-import { BACKGROUND_CONTEXT, reportError } from "@earendil-works/p3/v1";
-import { useMessages } from "@earendil-works/p3/v1/web";
+import { BACKGROUND_CONTEXT, reportError } from "@vertebral/p3/v1";
+import { useMessages } from "@vertebral/p3/v1/web";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { Ghostty, type KeyInput, type MouseInput, type VtTerminal } from "./ghostty.ts";
 import { drawRow, hex } from "./ghostty-rows.ts";

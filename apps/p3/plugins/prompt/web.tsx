@@ -2,7 +2,7 @@
 // their titles) and its texts (`Translations`), so the things plugin's Settings view shows its tick labels in words,
 // not their keys.
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.
 import { ThingParts } from "../things/contract.web.tsx";

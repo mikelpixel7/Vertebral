@@ -5,7 +5,7 @@
 // read-only.
 
 import { Button, PageHeader, Tabs } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT, withGranted } from "@earendil-works/p3/v1";
+import { BACKGROUND_CONTEXT, withGranted } from "@vertebral/p3/v1";
 import {
 	DeleteIcon,
 	navigate,
@@ -19,7 +19,7 @@ import {
 	usePageState,
 	useRefState,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { useEffect, useState } from "react";
 import { Invite, useErrorText, useNames } from "./contract.web.tsx";
 import { page } from "./page-messages.ts";

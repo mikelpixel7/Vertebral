@@ -9,8 +9,8 @@ import type {
 	ToolCall,
 	ToolResultMessage,
 	UserMessage,
-} from "@earendil-works/p3/v1/web";
-import { useMessages } from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
+import { useMessages } from "@vertebral/p3/v1/web";
 import styles from "./entries.module.css";
 import { messages } from "./messages.ts";
 

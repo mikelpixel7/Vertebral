@@ -4,7 +4,7 @@
 // admitted by the caller's answer: its denial is the link's message; a workspace below addressed as a thing goes to its
 // own address); a workspace as `Workspace` says it.
 
-import type { RefState } from "@earendil-works/p3/v1";
+import type { RefState } from "@vertebral/p3/v1";
 import {
 	redirect,
 	type Target,
@@ -16,7 +16,7 @@ import {
 	useRegistry,
 	useRoute,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { type ComponentType, useEffect } from "react";
 import {
 	type GroupViewProps,

@@ -5,7 +5,7 @@
 // none: the transcript); the layout is the person's on this device, per session, in page state (through reloads of
 // this plugin) and the browser's storage (through page loads).
 
-import { Me } from "@earendil-works/p3/v1";
+import { Me } from "@vertebral/p3/v1";
 import {
 	navigate,
 	redirect,
@@ -18,7 +18,7 @@ import {
 	useRegistry,
 	useRoute,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { useEffect, useMemo, useRef } from "react";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet (a component token would be `undefined`).

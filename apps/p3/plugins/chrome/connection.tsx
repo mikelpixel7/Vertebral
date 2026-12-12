@@ -1,7 +1,7 @@
 // The page's connection to its server as the chrome shows it: a light and a word (connected, connecting, offline).
 
-import type { ConnectionState } from "@earendil-works/p3/v1";
-import { useMessages } from "@earendil-works/p3/v1/web";
+import type { ConnectionState } from "@vertebral/p3/v1";
+import { useMessages } from "@vertebral/p3/v1/web";
 import styles from "./frame.module.css";
 import { messages } from "./messages.ts";
 

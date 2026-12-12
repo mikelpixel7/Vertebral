@@ -5,12 +5,12 @@
 // dark follow the system through Elanor's tokens, so Chord's own themes are off.
 
 import "./page.css";
-import { startPage } from "@earendil-works/chord/web";
+import { startPage } from "@vertebral/chord/web";
 import * as Elanor from "@earendil-works/elanor-react";
-import * as v1 from "@earendil-works/p3/v1";
-import { type ConnectionState, contribute, defineFacet, keyedEntries, type P3Principal } from "@earendil-works/p3/v1";
-import * as v1web from "@earendil-works/p3/v1/web";
-import { Components, HostProvider, PageConnection, PageRoot, useRegistry } from "@earendil-works/p3/v1/web";
+import * as v1 from "@vertebral/p3/v1";
+import { type ConnectionState, contribute, defineFacet, keyedEntries, type P3Principal } from "@vertebral/p3/v1";
+import * as v1web from "@vertebral/p3/v1/web";
+import { Components, HostProvider, PageConnection, PageRoot, useRegistry } from "@vertebral/p3/v1/web";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
@@ -57,8 +57,8 @@ function Root() {
 void startPage<P3Principal>({
 	connect: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/chord`),
 	modules: {
-		"@earendil-works/p3/v1": v1,
-		"@earendil-works/p3/v1/web": v1web,
+		"@vertebral/p3/v1": v1,
+		"@vertebral/p3/v1/web": v1web,
 		react: React,
 		"react/jsx-runtime": jsx,
 		"@earendil-works/elanor-react": Elanor,

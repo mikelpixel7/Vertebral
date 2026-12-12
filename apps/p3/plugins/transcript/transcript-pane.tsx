@@ -12,9 +12,9 @@ import {
 	Transcript,
 	type Translator,
 	withGranted,
-} from "@earendil-works/p3/v1";
-import type { ConversationView, LiveState } from "@earendil-works/p3/v1/web";
-import { useHold, useLive, useMessages, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1";
+import type { ConversationView, LiveState } from "@vertebral/p3/v1/web";
+import { useHold, useLive, useMessages, useRefState, useWatch } from "@vertebral/p3/v1/web";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Composer } from "./composer.tsx";
 import { type EntriesReader, useEarlier } from "./earlier.ts";

@@ -2,8 +2,8 @@
 // the session's location when the workspace is a session's (its kind says so), else this device's machine at its
 // root. Files and Terminals open there.
 
-import { BACKGROUND_CONTEXT, type Reference, SessionObject, ThisDevice, Workspace } from "@earendil-works/p3/v1";
-import { useHold, useHost, useLive, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+import { BACKGROUND_CONTEXT, type Reference, SessionObject, ThisDevice, Workspace } from "@vertebral/p3/v1";
+import { useHold, useHost, useLive, useRefState, useWatch } from "@vertebral/p3/v1/web";
 import { useEffect, useState } from "react";
 
 /** Where a view works: not known yet, a machine thing's id and a folder on it, or a session whose row the person may

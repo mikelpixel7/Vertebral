@@ -1,7 +1,7 @@
 // The machine's view (`Views`): its name and status (ready, or unavailable while its type is not installed). The
 // folders in use and their sessions come with `inUse` (ERNDL-1172).
 
-import { useHold, useLive, useMessages, useRefState, useWatch } from "@earendil-works/p3/v1/web";
+import { useHold, useLive, useMessages, useRefState, useWatch } from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web`.
 import type { ThingViewProps } from "../things/contract.web.tsx";
 import { Machine } from "./kind.ts";

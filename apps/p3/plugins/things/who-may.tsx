@@ -12,7 +12,7 @@ import {
 	type MessagesOf,
 	type Translator,
 	withGranted,
-} from "@earendil-works/p3/v1";
+} from "@vertebral/p3/v1";
 import {
 	CancelIcon,
 	CheckIcon,
@@ -22,7 +22,7 @@ import {
 	useMessages,
 	useRefState,
 	useWatch,
-} from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1/web";
 import { useState } from "react";
 import { kindOfMakeTick, MAKE_ANY, makeTick, OPEN, type Party, partyKey } from "./contract.ts";
 import { useErrorText, useMessageText, useNames } from "./contract.web.tsx";

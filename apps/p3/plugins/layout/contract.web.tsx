@@ -3,7 +3,7 @@
 // pure functions: make one, open or activate a pane, keep only known panes, read one back from storage). Dragging,
 // resizing and closing are the component's. `/v1/web` re-exports this file for third-party plugins.
 
-import { defineComponent } from "@earendil-works/p3/v1/web";
+import { defineComponent } from "@vertebral/p3/v1/web";
 import type { ReactNode } from "react";
 import type { PaneNode } from "./tree.ts";
 

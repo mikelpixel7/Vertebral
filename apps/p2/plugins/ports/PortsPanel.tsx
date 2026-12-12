@@ -1,6 +1,6 @@
-import type { Static } from "@earendil-works/pi-schema";
 import { BACKGROUND_CONTEXT, liveWith } from "@p2/app/v1";
 import { CopyButton, errorText, Sheet, Switch, useObject, useOptimisticCall, useReadable } from "@p2/app/v1/web";
+import type { Static } from "@vertebral/pi-schema";
 import { useState } from "react";
 import { type ForwardSchema, PORTS_OWNER, Ports } from "./contract.ts";
 

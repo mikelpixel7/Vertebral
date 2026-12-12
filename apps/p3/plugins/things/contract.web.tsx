@@ -18,12 +18,12 @@ import {
 	type MessageData,
 	type TableItem,
 	Translations,
-} from "@earendil-works/p3/v1";
-import { defineComponent, type Target, useMessages, usePageState, useRegistry } from "@earendil-works/p3/v1/web";
+} from "@vertebral/p3/v1";
+import { defineComponent, type Target, useMessages, usePageState, useRegistry } from "@vertebral/p3/v1/web";
 import { type ComponentType, useCallback, useState } from "react";
 import { page } from "./page-messages.ts";
 
-export type { Target } from "@earendil-works/p3/v1/web";
+export type { Target } from "@vertebral/p3/v1/web";
 
 /**
  * The page's id for the lists it holds (a list contract's `view`: `Roots`, `WorkspaceContents`, ...): one per page, so

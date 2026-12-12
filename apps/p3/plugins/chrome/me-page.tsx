@@ -2,8 +2,8 @@
 // sign-ins, identities, preferences), each shown only to the person.
 
 import { PageHeader } from "@earendil-works/elanor-react";
-import { Me } from "@earendil-works/p3/v1";
-import { useHold, useLive, useMessages, useRegistry, useWatch } from "@earendil-works/p3/v1/web";
+import { Me } from "@vertebral/p3/v1";
+import { useHold, useLive, useMessages, useRegistry, useWatch } from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web` (see `frame.tsx`).
 import { MeSections } from "../things/contract.web.tsx";
 import styles from "./frame.module.css";

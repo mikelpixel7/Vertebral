@@ -1,7 +1,7 @@
 // The page's test kinds on the page: their texts, their icons and the wall's view, which takes the whole page.
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
-import { DescriptionIcon, EditIcon, ThingParts, type ThingViewProps, Views } from "@earendil-works/p3/v1/web";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
+import { DescriptionIcon, EditIcon, ThingParts, type ThingViewProps, Views } from "@vertebral/p3/v1/web";
 import { useEffect } from "react";
 import { messages, NoteKind, WallKind } from "./contract.ts";
 

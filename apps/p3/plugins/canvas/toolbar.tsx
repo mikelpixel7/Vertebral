@@ -3,7 +3,7 @@
 // who may not draw sees Clear alone). It holds no state of its own: the board view owns what is picked.
 
 import { Button, Input, SegmentedControl } from "@earendil-works/elanor-react";
-import { useMessages } from "@earendil-works/p3/v1/web";
+import { useMessages } from "@vertebral/p3/v1/web";
 import styles from "./board-view.module.css";
 import type { Picked } from "./drawing.tsx";
 import { messages } from "./messages.ts";

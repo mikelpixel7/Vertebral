@@ -4,7 +4,7 @@
 // and commit. Text is placed when its tap ends. A gesture the browser cancels (a touch taken over by a scroll or the
 // system) is dropped, never committed. A viewer's pointer only travels.
 
-import type { Context, Reference, With } from "@earendil-works/p3/v1";
+import type { Context, Reference, With } from "@vertebral/p3/v1";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import {
 	BOARD_HEIGHT,

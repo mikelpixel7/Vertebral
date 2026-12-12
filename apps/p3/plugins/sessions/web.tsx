@@ -1,8 +1,8 @@
 // The sessions plugin's web facet: what the session kind has once on the page (`ThingParts`: its icon and its create
 // step, `new-session.tsx`) and its texts. Its view is the transcript plugin's.
 
-import { defineFacet, Translations } from "@earendil-works/p3/v1";
-import { SettingsIcon } from "@earendil-works/p3/v1/web";
+import { defineFacet, Translations } from "@vertebral/p3/v1";
+import { SettingsIcon } from "@vertebral/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.
 import { ThingParts } from "../things/contract.web.tsx";
