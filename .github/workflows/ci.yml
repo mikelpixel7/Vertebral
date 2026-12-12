@@ -8,12 +8,14 @@ on:
   pull_request:
     branches: [main]
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build-check:
+    # Cancelling a superseded run is right for a fast job and wrong for a slow one. These cheap jobs keep it; the p2
+    # lane below does not, because a 17-minute lane cancelled by the next commit is a lane that never completes, and a
+    # gate that never completes measures nothing.
+    concurrency:
+      group: ci-${{ github.ref }}-build-check
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -73,6 +75,9 @@ jobs:
   # Tests are split across parallel jobs so the slowest suites do not run back to back.
   test:
     name: test (${{ matrix.name }})
+    concurrency:
+      group: ci-${{ github.ref }}-test-${{ matrix.name }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -128,6 +133,9 @@ jobs:
           npm run test --if-present "${args[@]}"
 
   mcp-conformance:
+    concurrency:
+      group: ci-${{ github.ref }}-mcp-conformance
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -153,6 +161,12 @@ jobs:
   # until it is fixed, and any other failure fails the job. The list is the debt, and it shrinks.
   p2:
     name: test (apps/p2)
+    # Deliberately not cancellable. This lane runs the suite file by file and takes about 17 minutes; letting a doc push
+    # cancel it means the suite is never verified on Linux at all, and a Windows-only baseline stays the only truth
+    # there is. Superseded runs may queue and finish; a stale result that exists beats a fresh run that never does.
+    concurrency:
+      group: ci-${{ github.ref }}-p2
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
