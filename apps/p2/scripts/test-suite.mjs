@@ -1,18 +1,33 @@
-// Runs p2's tests one file at a time, each bounded, and reports what each file did.
+// Runs p2's tests file by file, each bounded, and reports what each file did.
 //
 // A single `--test` invocation over all 251 files is not usable here: some files leave handles open after their tests
 // finish, so the runner never exits, and one file's hang costs the whole run. Bounding every file separately turns a
 // hang into a named line rather than a silent stall, and `--test-force-exit` lets a file that finished its tests exit
 // even when something still holds the loop.
 //
+// Files are run in a pool, but not all of them at once: a file measured at 20s or more runs alone, one at a time,
+// because the long files are where CPU contention turns a generous timeout into a spurious failure. The timings that
+// decide this are recorded in test/p2-timings.tsv; a wrong guess there costs time, never correctness — the outcome of
+// every file is what the gate reads.
+//
 // Excluded files are printed with the reason they are excluded. The job may shrink for a documented reason; it may
 // never shrink quietly.
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const HERE = resolve(import.meta.dirname, "..");
-const FLAGS = { timeout: 180, "test-timeout": 60000, tsv: "", only: "", redo: "", baseline: "", "write-baseline": "" };
+const FLAGS = {
+	timeout: 180,
+	"test-timeout": 60000,
+	jobs: 4,
+	tsv: "",
+	only: "",
+	redo: "",
+	baseline: "",
+	timings: "test/p2-timings.tsv",
+	"write-baseline": "",
+};
 for (const arg of process.argv.slice(2)) {
 	const [key, ...rest] = arg.replace(/^--/, "").split("=");
 	if (!(key in FLAGS)) throw new Error(`unknown flag --${key}`);
@@ -20,6 +35,9 @@ for (const arg of process.argv.slice(2)) {
 }
 const wallTimeout = Number(FLAGS.timeout) * 1000;
 const testTimeout = Number(FLAGS["test-timeout"]);
+const jobs = Math.max(1, Number(FLAGS.jobs));
+/** A file measured at or above this wall time runs alone rather than in the pool. */
+const HEAVY_MS = 20000;
 
 /** Known-failing files, one per line, `#` for comments: path, a tab, then `n=p=X f=Y` as measured, or `HANG`. */
 const baseline = new Map(
@@ -33,6 +51,17 @@ const baseline = new Map(
 					file,
 					{ fail: Number(/f=(\d+)/.exec(recorded)?.[1] ?? 0), hang: /\bHANG\b/.test(recorded) },
 				])
+		: [],
+);
+
+/** Measured wall times, used only to decide which files run alone. */
+const timings = new Map(
+	existsSync(join(HERE, FLAGS.timings))
+		? readFileSync(join(HERE, FLAGS.timings), "utf8")
+				.split("\n")
+				.filter((line) => line && !line.startsWith("#"))
+				.map((line) => line.split("\t"))
+				.map(([file, wall]) => [file, Number(wall) || 0])
 		: [],
 );
 
@@ -67,35 +96,74 @@ const files = readdirSync(join(HERE, "test/p2"))
 	.filter((file) => !redo || redo.has(file))
 	.sort();
 
+/** Runs one file in its own process and turns what it did into a row, whatever it did. */
+const runFile = (file) =>
+	new Promise((done) => {
+		const started = Date.now();
+		let output = "";
+		let timedOut = false;
+		const child = spawn(
+			process.execPath,
+			[
+				"--import",
+				"./src/source.ts",
+				"--test",
+				"--test-concurrency=1",
+				`--test-timeout=${testTimeout}`,
+				"--test-force-exit",
+				file,
+			],
+			{
+				cwd: HERE,
+				// Browser UI tests need Chromium, a browser lane and their own diagnosis; this lane is the non-browser
+				// suite on every OS, so that a recorded baseline means the same thing wherever it runs.
+				env: { ...process.env, P2_BROWSER_TESTS: "0" },
+				stdio: ["ignore", "pipe", "pipe"],
+			},
+		);
+		const timer = setTimeout(() => {
+			timedOut = true;
+			child.kill("SIGKILL");
+		}, wallTimeout);
+		const collect = (chunk) => {
+			if (output.length < 64 * 1024 * 1024) output += chunk;
+		};
+		child.stdout.on("data", collect);
+		child.stderr.on("data", collect);
+		child.on("close", (code) => {
+			clearTimeout(timer);
+			const wall = Date.now() - started;
+			const count = (label) => Number(new RegExp(`^\\u2139 ${label} (\\d+)`, "m").exec(output)?.[1] ?? 0);
+			const status = timedOut ? "HANG" : code === 0 ? "OK" : "FAIL";
+			done({ file, status, wall, pass: count("pass"), fail: count("fail"), output: status === "OK" ? "" : output });
+		});
+	});
+
 const rows = [];
+const finish = (row) => {
+	rows.push(row);
+	process.stderr.write(`${row.status.padEnd(4)} ${row.file} ${Math.round(row.wall / 1000)}s\n`);
+};
+
 for (const file of files) {
 	const reason = EXCLUDED.get(file);
-	if (reason) {
-		rows.push({ file, status: "SKIP", wall: 0, pass: 0, fail: 0, reason });
-		continue;
-	}
-	const started = Date.now();
-	const run = spawnSync(
-		process.execPath,
-		[
-			"--import",
-			"./src/source.ts",
-			"--test",
-			"--test-concurrency=1",
-			`--test-timeout=${testTimeout}`,
-			"--test-force-exit",
-			file,
-		],
-		{ cwd: HERE, encoding: "utf8", timeout: wallTimeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 },
-	);
-	const wall = Date.now() - started;
-	const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
-	const count = (label) => Number(new RegExp(`^\\u2139 ${label} (\\d+)`, "m").exec(output)?.[1] ?? 0);
-	const killed = run.error?.code === "ETIMEDOUT" || run.signal === "SIGKILL";
-	const status = killed ? "HANG" : run.status === 0 ? "OK" : "FAIL";
-	rows.push({ file, status, wall, pass: count("pass"), fail: count("fail"), output: status === "OK" ? "" : output });
-	process.stderr.write(`${status.padEnd(4)} ${file} ${Math.round(wall / 1000)}s\n`);
+	if (reason) finish({ file, status: "SKIP", wall: 0, pass: 0, fail: 0, reason });
 }
+const runnable = files.filter((file) => !EXCLUDED.has(file));
+const heavy = runnable.filter((file) => (timings.get(file) ?? 0) >= HEAVY_MS);
+const light = runnable.filter((file) => !heavy.includes(file));
+
+process.stderr.write(
+	`${runnable.length} files to run: ${heavy.length} alone (measured ${HEAVY_MS / 1000}s or more), ${light.length} in a pool of ${jobs}\n`,
+);
+for (const file of heavy) finish(await runFile(file));
+let next = 0;
+await Promise.all(
+	Array.from({ length: Math.min(jobs, light.length) }, async () => {
+		while (next < light.length) finish(await runFile(light[next++]));
+	}),
+);
+rows.sort((a, b) => a.file.localeCompare(b.file));
 
 const tally = (status) => rows.filter((row) => row.status === status).length;
 const failed = (row) => row.status === "FAIL" || row.status === "HANG";
@@ -115,6 +183,8 @@ const improved = rows.filter((row) => {
 	return recorded && row.status === "FAIL" && !recorded.hang && row.fail < recorded.fail;
 });
 const known = rows.filter((row) => failed(row) && baseline.has(row.file) && !regressions.includes(row));
+// A file that ran no tests at all is not evidence of anything, and it must never pass for a green file in silence.
+const empty = rows.filter((row) => row.status === "OK" && row.pass === 0 && row.fail === 0);
 if (FLAGS.tsv) {
 	const tsv = rows.map((row) => `${row.file}\t${row.status}\t${row.wall}\tn=p=${row.pass} f=${row.fail}`).join("\n");
 	writeFileSync(FLAGS.tsv, `${tsv}\n`, "utf8");
@@ -124,6 +194,10 @@ const skipped = rows.filter((row) => row.status === "SKIP");
 if (skipped.length) {
 	process.stderr.write(`\nExcluded, with reasons:\n`);
 	for (const row of skipped) process.stderr.write(`  ${row.file} — ${row.reason}\n`);
+}
+if (empty.length) {
+	process.stderr.write(`\nRan no tests at all (${empty.length}), so they prove nothing either way:\n`);
+	for (const row of empty) process.stderr.write(`  ${row.file}\n`);
 }
 
 const bad = regressions;
@@ -162,6 +236,7 @@ if (FLAGS["write-baseline"]) {
 
 process.stderr.write(
 	`\n${rows.length} files: ${tally("OK")} OK, ${tally("FAIL")} FAIL, ${tally("HANG")} HANG, ${tally("SKIP")} SKIP` +
-		` — ${known.length} known-failing, ${regressions.length} regression(s), ${improved.length} improved, ${fixed.length} fixed\n`,
+		` — ${known.length} known-failing, ${regressions.length} regression(s), ${improved.length} improved, ${fixed.length} fixed` +
+		`\n${Math.round(rows.reduce((sum, row) => sum + row.wall, 0) / 1000)}s of test time\n`,
 );
 process.exit(regressions.length ? 1 : 0);
